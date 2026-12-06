@@ -31,8 +31,10 @@ async function copyText(t) {
   try { await navigator.clipboard.writeText(t); }
   catch { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
 }
+const MIME_BY_EXT = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/opus', flac: 'audio/flac', weba: 'audio/webm', mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
+const mimeFor = file => { const ext = (file.name.split('.').pop() || '').toLowerCase(); return (file.type && /^(audio|video)\//.test(file.type) && file.type !== 'audio/x-m4a' && file.type !== 'audio/mp3') ? file.type : (MIME_BY_EXT[ext] || file.type || 'application/octet-stream'); };
 const upload = async (url, file) => {
-  const r = await fetch(url, { method: 'POST', headers: { 'x-admin-code': code, 'Content-Type': file.type || 'application/octet-stream' }, body: file });
+  const r = await fetch(url, { method: 'POST', headers: { 'x-admin-code': code, 'Content-Type': mimeFor(file) }, body: file });
   const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Upload failed'); return d;
 };
 
@@ -136,6 +138,7 @@ async function checkYt(url) {
 }
 async function showYt(card, url) {
   const el = card.querySelector('[data-yt]'); if (!el) return;
+  if (url && url.startsWith('/media/')) { el.textContent = '\u2713 Uploaded file \u2014 it will play'; el.className = 'hint ytStatus good'; return; }
   if (!url || !/^https?:\/\//i.test(url)) { el.textContent = ''; el.className = 'hint ytStatus'; return; }
   el.textContent = 'Checking the video…'; el.className = 'hint ytStatus';
   const r = await checkYt(url);
@@ -193,12 +196,12 @@ function showEditor(focusIdx) {
           <div class="box"><div class="sectT">Clip &mdash; film or song excerpt</div>
             <input class="input" data-f="murl" placeholder="YouTube link, direct .mp3/.mp4 link, or upload a file" value="${esc(m ? m.url : '')}"><div class="hint ytStatus" data-yt></div>
             <div class="clipRow">
-              <label class="btn-ghost small upl">Upload file<input type="file" accept="audio/*,video/*" data-f="mfile" hidden></label>
+              <label class="btn-ghost small upl">${q.kind === 'melody' ? 'Upload audio' : 'Upload audio / video'}<input type="file" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.ogg,.flac,.mp4,.webm,.mov" data-f="mfile" hidden></label>
               <div class="mini"><span class="label">From (sec)</span><input class="input" type="number" min="0" data-f="mstart" value="${m ? m.start || 0 : 0}"></div>
               <div class="mini"><span class="label">To (sec)</span><input class="input" type="number" min="0" data-f="mend" value="${m ? m.end || 0 : 0}"></div>
             </div>
             <label class="check"><input type="checkbox" data-f="maudio" ${m && m.audioOnly ? 'checked' : ''}> Sound only (hide the picture)</label>
-            <div class="hint">&ldquo;To&rdquo; = 0 plays until the end.</div></div>
+            <div class="hint">Audio: mp3, m4a, wav, ogg, flac &middot; Video: mp4, webm &middot; up to 40 MB. &ldquo;To&rdquo; = 0 plays until the end.</div></div>
         </div>
         <div class="setRow">
           <div class="mini"><span class="label">Type</span><select class="input" data-f="type">${(() => { const cur = q.kind || q.type; return [['choice','Multiple choice'],['tf','True / False'],['text','Text answer'],['movie','Guess the movie clip'],['melody','Guess the melody']].map(([v, n]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${n}</option>`).join(''); })()}</select></div>
