@@ -24,21 +24,39 @@ $('gateBtn').onclick = enter;
 $('adminCode').addEventListener('keydown', e => { if (e.key === 'Enter') enter(); });
 if (code) enter();
 
+const linkFor = id => location.origin + '/play.html?quiz=' + id;
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); }
+  catch { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+}
 async function showList() {
   quiz = null;
   const list = await (await fetch('/api/quizzes')).json();
-  $('app').innerHTML = `<h1>Your quizzes</h1><p class="muted">Quizzes are started from the quiz room: join a room with the admin code and choose one.</p>
+  $('app').innerHTML = `<h1>Your quizzes</h1>
+    <p class="muted">Share a quiz link with the team. Turn a quiz <b>Active</b> to let people in, <b>Inactive</b> to close it. For a live game with a host, open the Quiz room from the home page.</p>
     <div class="toolbar"><button id="newBtn" class="btn-primary">+ New quiz</button><button id="impBtn" class="btn-ghost">Import JSON</button></div>
-    ${list.length ? list.map(q => `<div class="qrow card"><div class="info"><div class="t">${esc(q.title)}</div><div class="d">${q.count} question(s)${q.description ? ' · ' + esc(q.description) : ''}</div></div>
-      <button class="btn-ghost small" data-act="edit" data-id="${q.id}">Edit</button><button class="btn-ghost small" data-act="exp" data-id="${q.id}">Export</button><button class="btn-ghost small" data-act="del" data-id="${q.id}">Delete</button></div>`).join('')
+    ${list.length ? list.map(q => `<div class="qrow card"><div class="info"><div class="t">${esc(q.title)} <span class="badge ${q.active ? 'on' : 'off'}">${q.active ? 'Active' : 'Inactive'}</span></div>
+      <div class="d">${q.count} question(s)${q.description ? ' · ' + esc(q.description) : ''}</div></div>
+      <div class="acts">
+        <button class="btn-primary small" data-act="link" data-id="${q.id}">Copy link</button>
+        <button class="btn-ghost small" data-act="toggle" data-id="${q.id}" data-on="${q.active ? 1 : 0}">${q.active ? 'Deactivate' : 'Activate'}</button>
+        <button class="btn-ghost small" data-act="edit" data-id="${q.id}">Edit</button>
+        <button class="btn-ghost small" data-act="res" data-id="${q.id}" data-t="${esc(q.title)}">Results</button>
+        <button class="btn-ghost small" data-act="dup" data-id="${q.id}">Duplicate</button>
+        <button class="btn-ghost small" data-act="exp" data-id="${q.id}">Export</button>
+        <button class="btn-ghost small" data-act="del" data-id="${q.id}">Delete</button></div></div>`).join('')
       : '<p class="muted">No quizzes yet. Create the first one.</p>'}
-    <p class="muted" style="margin-top:20px">Tip: use Export to keep a backup. On free hosting the saved quizzes can be reset when the service is redeployed; Import restores them.</p>`;
+    <p class="muted" style="margin-top:20px">Tip: use Export to keep a backup. On free hosting, quizzes created here can be reset when the service is redeployed; Import restores them.</p>`;
   $('newBtn').onclick = () => { quiz = { title: '', description: '', questions: [blankQ('choice')] }; showEditor(); };
   $('impBtn').onclick = () => $('importFile').click();
   $('app').querySelectorAll('button[data-act]').forEach(b => b.onclick = async () => {
     const id = b.dataset.id, act = b.dataset.act;
     try {
+      if (act === 'link') { await copyText(linkFor(id)); toast('Link copied: ' + linkFor(id)); }
+      if (act === 'toggle') { await api('POST', `/api/quizzes/${id}/active`, { active: b.dataset.on !== '1' }); showList(); }
       if (act === 'edit') { quiz = await api('GET', '/api/quizzes/' + id); showEditor(); }
+      if (act === 'res') showResults(id, b.dataset.t);
+      if (act === 'dup') { const q = await api('GET', '/api/quizzes/' + id); delete q.id; q.title += ' (copy)'; await api('POST', '/api/quizzes', q); toast('Duplicated (inactive)'); showList(); }
       if (act === 'exp') {
         const q = await api('GET', '/api/quizzes/' + id);
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(q, null, 2)], { type: 'application/json' }));
@@ -47,6 +65,25 @@ async function showList() {
       if (act === 'del' && confirm('Delete this quiz?')) { await api('DELETE', '/api/quizzes/' + id); toast('Deleted'); showList(); }
     } catch (e) { toast(e.message, true); }
   });
+}
+async function showResults(id, title) {
+  let rows = [];
+  try { rows = await api('GET', `/api/quizzes/${id}/results`); } catch (e) { return toast(e.message, true); }
+  const fmt = t => new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+  $('app').innerHTML = `<h1>Results</h1><p class="muted">${esc(title)} · ${rows.length} attempt(s)</p>
+    <div class="toolbar"><button id="rBack" class="btn-ghost">&larr; Back</button>${rows.length ? '<button id="rCsv" class="btn-ghost">Download CSV</button><button id="rClr" class="btn-ghost">Clear results</button>' : ''}</div>
+    ${rows.length ? `<div class="card" style="overflow:auto"><table class="rtab"><thead><tr><th>#</th><th>Name</th><th>Telegram</th><th>Score</th><th>Correct</th><th>Mode</th><th>Date</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.telegram || '')}</td><td><b>${r.score}</b></td><td>${r.correct}/${r.total}</td><td>${r.mode}</td><td>${fmt(r.at)}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="muted">Nobody has played this quiz yet.</p>'}`;
+  $('rBack').onclick = showList;
+  if (rows.length) {
+    $('rClr').onclick = async () => { if (confirm('Delete all results of this quiz?')) { await api('DELETE', `/api/quizzes/${id}/results`); showResults(id, title); } };
+    $('rCsv').onclick = () => {
+      const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const csv = ['Place,Name,Telegram,Score,Correct,Total,Mode,Date'].concat(rows.map((r, i) => [i + 1, r.name, r.telegram, r.score, r.correct, r.total, r.mode, new Date(r.at).toISOString()].map(q).join(','))).join('\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'results.csv'; a.click();
+    };
+  }
 }
 $('importFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;

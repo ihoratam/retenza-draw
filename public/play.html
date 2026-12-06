@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retenza Quiz</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="quiz.css">
+</head>
+<body>
+<nav>
+  <a class="brand" href="/" title="All games"><img src="logo.png" alt=""><span>Retenza <span class="gradient-text">Quiz</span></span></a>
+  <div class="navR"><button id="bgmBtn" class="btn-ghost" title="Music on/off" hidden>&#128266;</button><input id="bgmVol" type="range" min="0" max="100" step="1" title="Music volume" hidden></div>
+</nav>
+<div class="soloWrap">
+  <div id="stage" class="card fade-up"><div class="stripe"></div><div id="screen"><div class="pad center"><p class="muted">Loading…</p></div></div></div>
+</div>
+<script src="quizcommon.js"></script>
+<script src="playsolo.js"></script>
+</body>
+</html>

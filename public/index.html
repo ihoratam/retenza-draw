@@ -35,6 +35,15 @@
       <div class="tFoot"><span>Room code needed</span><b>Start &rarr;</b></div>
     </a>
   </div>
+  <div id="hubQuizzes" class="hubQuizzes" hidden><div class="label">Open quizzes</div><div id="hubList" class="tiles"></div></div>
 </div>
+<script>
+fetch('/api/quizzes').then(r => r.json()).then(l => {
+  const a = l.filter(q => q.active); if (!a.length) return;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  document.getElementById('hubList').innerHTML = a.map(q => `<a class="tile" href="play.html?quiz=${q.id}"><div class="tIcon">&#9733;</div><h2>${esc(q.title)}</h2><p>${q.count} questions${q.description ? ' · ' + esc(q.description) : ''}</p><div class="tFoot"><span>Self-paced</span><b>Start &rarr;</b></div></a>`).join('');
+  document.getElementById('hubQuizzes').hidden = false;
+}).catch(() => {});
+</script>
 </body>
 </html>

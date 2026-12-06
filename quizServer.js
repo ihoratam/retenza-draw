@@ -32,7 +32,7 @@ function addSeeds() {
   try {
     for (const f of fs.readdirSync(path.join(__dirname, 'seed')).filter(f => f.endsWith('.json'))) {
       const q = JSON.parse(fs.readFileSync(path.join(__dirname, 'seed', f), 'utf8'));
-      if (q.id && !quizzes.some(x => x.id === q.id)) { quizzes.push({ id: q.id, ...sanitize(q) }); changed = true; }
+      if (q.id && !quizzes.some(x => x.id === q.id)) { quizzes.push({ id: q.id, active: q.active === true, ...sanitize(q) }); changed = true; }
     }
   } catch (e) { if (e.code !== 'ENOENT') console.error('[quiz] seed failed:', e.message); }
   if (changed) save();
@@ -93,25 +93,110 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     } catch (e) { res.status(500).json({ error: 'Could not save the file' }); }
   });
   app.get('/api/admin-check', guard, (req, res) => res.json({ ok: true }));
-  app.get('/api/quizzes', (req, res) => res.json(quizzes.map(q => ({ id: q.id, title: q.title, description: q.description, count: q.questions.length }))));
+  app.get('/api/quizzes', (req, res) => res.json(quizzes.map(q => ({ id: q.id, title: q.title, description: q.description, count: q.questions.length, active: !!q.active }))));
   app.get('/api/quizzes/:id', guard, (req, res) => {
     const q = quizzes.find(x => x.id === req.params.id);
     q ? res.json(q) : res.status(404).json({ error: 'Not found' });
   });
   app.post('/api/quizzes', guard, json, (req, res) => {
-    const q = { id: crypto.randomUUID(), ...sanitize(req.body || {}) };
+    const q = { id: crypto.randomUUID(), active: false, ...sanitize(req.body || {}) };
     if (!q.questions.length) return res.status(400).json({ error: 'Add at least one complete question' });
     quizzes.push(q); save(); res.json(q);
   });
   app.put('/api/quizzes/:id', guard, json, (req, res) => {
     const i = quizzes.findIndex(x => x.id === req.params.id);
     if (i < 0) return res.status(404).json({ error: 'Not found' });
-    const q = { id: quizzes[i].id, ...sanitize(req.body || {}) };
+    const q = { id: quizzes[i].id, active: !!quizzes[i].active, ...sanitize(req.body || {}) };
     if (!q.questions.length) return res.status(400).json({ error: 'Add at least one complete question' });
     quizzes[i] = q; save(); res.json(q);
   });
   app.delete('/api/quizzes/:id', guard, (req, res) => {
     quizzes = quizzes.filter(x => x.id !== req.params.id); save(); res.json({ ok: true });
+  });
+
+  // ---------- activate / deactivate, results, shareable solo play ----------
+  const RESULTS_FILE = path.join(DATA_DIR, 'results.json');
+  let results = [];
+  try { results = JSON.parse(fs.readFileSync(RESULTS_FILE, 'utf8')); if (!Array.isArray(results)) results = []; } catch { results = []; }
+  const saveResults = () => { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(RESULTS_FILE, JSON.stringify(results.slice(-5000))); } catch (e) { console.error('[quiz] results save failed:', e.message); } };
+  const board = quizId => {
+    const best = new Map();
+    results.filter(x => x.quizId === quizId).forEach(x => {
+      const k = x.name.toLowerCase(), b = best.get(k);
+      if (!b || x.score > b.score || (x.score === b.score && (x.ms || 1e9) < (b.ms || 1e9))) best.set(k, x);
+    });
+    return [...best.values()].sort((a, b) => b.score - a.score || (a.ms || 1e9) - (b.ms || 1e9));
+  };
+  function recordLive(r) {
+    if (!r.quiz) return;
+    r.players.forEach(p => results.push({ id: crypto.randomUUID(), quizId: r.quizId, name: p.name, telegram: '', score: p.score, correct: p.correct, total: r.quiz.questions.length, ms: 0, mode: 'live', at: Date.now() }));
+    saveResults();
+  }
+
+  app.post('/api/quizzes/:id/active', guard, json, (req, res) => {
+    const q = quizzes.find(x => x.id === req.params.id);
+    if (!q) return res.status(404).json({ error: 'Not found' });
+    q.active = !!(req.body && req.body.active); save(); res.json({ id: q.id, active: q.active });
+  });
+  app.get('/api/quizzes/:id/results', guard, (req, res) => {
+    res.json(results.filter(x => x.quizId === req.params.id).sort((a, b) => b.score - a.score || (a.ms || 1e9) - (b.ms || 1e9)));
+  });
+  app.delete('/api/quizzes/:id/results', guard, (req, res) => {
+    results = results.filter(x => x.quizId !== req.params.id); saveResults(); res.json({ ok: true });
+  });
+
+  // solo play through a shared link: the server keeps the answers, the browser only gets the questions
+  const attempts = new Map();
+  setInterval(() => { const old = Date.now() - 3 * 3600 * 1000; attempts.forEach((a, k) => { if (a.at < old) attempts.delete(k); }); }, 10 * 60 * 1000).unref();
+  const summary = a => {
+    const b = board(a.quiz.id), rank = b.findIndex(x => x.name.toLowerCase() === a.name.toLowerCase()) + 1;
+    return { score: a.score, correct: a.correct, total: a.quiz.questions.length, rank, participants: b.length, leaderboard: b.slice(0, 10).map(x => ({ name: x.name, score: x.score, correct: x.correct, total: x.total })) };
+  };
+  app.get('/api/play/attempt/:aid/question', (req, res) => {
+    const a = attempts.get(req.params.aid);
+    if (!a) return res.status(404).json({ error: 'Session expired' });
+    if (a.done) return res.json({ done: true, ...summary(a) });
+    const q = a.quiz.questions[a.qi];
+    if (!a.shownAt) a.shownAt = Date.now();
+    res.json({ index: a.qi + 1, total: a.quiz.questions.length, type: q.type, text: q.text, image: q.image, options: q.options, time: q.time, media: q.media || null,
+      timeLeft: Math.max(0, Math.ceil(q.time - (Date.now() - a.shownAt) / 1000)), score: a.score });
+  });
+  app.post('/api/play/attempt/:aid/answer', json, (req, res) => {
+    const a = attempts.get(req.params.aid);
+    if (!a || a.done) return res.status(404).json({ error: 'Session expired' });
+    if (!a.shownAt) return res.status(400).json({ error: 'Question not shown yet' });
+    const q = a.quiz.questions[a.qi], ms = Date.now() - a.shownAt;
+    let value = req.body ? req.body.value : null, answered = false, ok = false, gain = 0;
+    if (ms <= q.time * 1000 + 1500 && value != null && value !== '') {
+      if (q.type === 'choice') { value = parseInt(value); answered = value >= 0 && value < q.options.length; }
+      else { value = str(value, 60); answered = value !== ''; }
+      if (answered && isCorrect(q, value)) { ok = true; gain = 500 + Math.round(500 * Math.max(0, 1 - ms / (q.time * 1000))); }
+    }
+    a.score += gain; if (ok) a.correct++; a.totalMs += Math.min(ms, q.time * 1000);
+    const out = { answered, correct: ok, gain, score: a.score, correctIndex: q.type === 'choice' ? q.correct : null, answers: q.answers };
+    a.qi++; a.shownAt = 0;
+    if (a.qi >= a.quiz.questions.length) {
+      a.done = true;
+      results.push({ id: crypto.randomUUID(), quizId: a.quiz.id, name: a.name, telegram: a.telegram, score: a.score, correct: a.correct, total: a.quiz.questions.length, ms: a.totalMs, mode: 'solo', at: Date.now() });
+      saveResults(); out.done = true; Object.assign(out, summary(a));
+    }
+    res.json(out);
+  });
+  app.get('/api/play/:id', (req, res) => {
+    const q = quizzes.find(x => x.id === req.params.id);
+    if (!q) return res.status(404).json({ error: 'Quiz not found' });
+    res.json({ id: q.id, title: q.title, description: q.description, count: q.questions.length, active: !!q.active, leaderboard: board(q.id).slice(0, 3).map(x => ({ name: x.name, score: x.score })) });
+  });
+  app.post('/api/play/:id/start', json, (req, res) => {
+    const q = quizzes.find(x => x.id === req.params.id);
+    if (!q) return res.status(404).json({ error: 'Quiz not found' });
+    if (!q.active) return res.status(403).json({ error: 'This quiz is not active right now' });
+    const name = str(req.body && req.body.name, 30);
+    if (!name) return res.status(400).json({ error: 'Enter your name' });
+    const aid = crypto.randomBytes(12).toString('hex');
+    attempts.set(aid, { aid, quiz: JSON.parse(JSON.stringify(q)), name, telegram: str(req.body.telegram, 40), score: 0, correct: 0, totalMs: 0, qi: 0, shownAt: 0, done: false, at: Date.now() });
+    console.log(`[quiz solo] ${name} started "${q.title}"`);
+    res.json({ aid, total: q.questions.length });
   });
 
   // ---------- live game ----------
@@ -181,7 +266,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     }, 1000);
   }
   function endGame(r) {
-    stop(r); r.phase = 'end'; emitState(r);
+    stop(r); r.phase = 'end'; emitState(r); recordLive(r);
   }
 
   function room(code) {
@@ -232,7 +317,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     socket.on('next', () => { if (mustBeAdmin() && r.phase === 'reveal') nextQuestion(r); });
     socket.on('skip', () => { if (mustBeAdmin() && r.phase === 'question') endQuestion(r); });
     socket.on('backToLobby', () => { if (mustBeAdmin() && r.phase === 'end') { r.phase = 'lobby'; r.players.forEach(p => { p.score = 0; p.correct = 0; }); emitState(r); } });
-    socket.on('stopGame', () => { if (mustBeAdmin() && ['question', 'reveal'].includes(r.phase)) { stop(r); r.phase = 'end'; emitState(r); } });
+    socket.on('stopGame', () => { if (mustBeAdmin() && ['question', 'reveal'].includes(r.phase)) endGame(r); });
 
     socket.on('answer', value => {
       if (!r || !me || r.phase !== 'question' || r.answers.has(me.pid)) return;

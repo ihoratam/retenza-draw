@@ -110,3 +110,15 @@ textarea.input { resize: vertical; min-height: 60px; font-family: inherit; }
 .clip.hideVid .clipBox, .clip.hideVid video { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
 .clip .listen { padding: 18px 28px; border-radius: 14px; background: var(--accent-dim); border: 1px solid rgba(99,102,241,.3); color: var(--accent-light); font-weight: 800; }
 #bgmVol { width: 90px; accent-color: #818cf8; }
+
+/* dashboard rows, badges, results table, solo page */
+.qrow { flex-wrap: wrap; } .qrow .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.badge { display: inline-block; margin-left: 8px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; vertical-align: middle; }
+.badge.on { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-bd); }
+.badge.off { background: rgba(255,255,255,.06); color: var(--text-secondary); border: 1px solid rgba(255,255,255,.08); }
+.rtab { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rtab th { text-align: left; padding: 10px 12px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid rgba(255,255,255,.08); }
+.rtab td { padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,.04); color: var(--text-primary); }
+.soloWrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 60px; }
+.hubQuizzes { max-width: 760px; margin: 40px auto 0; }
+.hubQuizzes .label { text-align: center; margin-bottom: 14px; }
