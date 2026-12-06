@@ -7,9 +7,19 @@ DB=quiz
 DBUSER=quiz
 PASS="$(openssl rand -hex 24)"
 
+# do not touch a server that already hosts something
+if systemctl is-active --quiet postgresql 2>/dev/null; then
+  echo "PostgreSQL is already running on this server. This script changes its network settings and restarts it."
+  read -r -p "Continue anyway? [y/N] " ANSWER
+  [ "$ANSWER" = "y" ] || { echo "Stopped. Nothing was changed."; exit 1; }
+fi
+if ss -ltn 2>/dev/null | grep -qE ':(80|443)\s'; then
+  echo "Note: a web server is already listening on this machine. It will not be touched."
+fi
+
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y postgresql postgresql-contrib ufw openssl curl
+apt-get install -y postgresql postgresql-contrib openssl curl
 
 PGVER="$(ls /etc/postgresql | sort -V | tail -n 1)"
 CONF="/etc/postgresql/$PGVER/main"
@@ -37,10 +47,10 @@ END
 SQL
 sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$DB'" | grep -q 1 || sudo -u postgres createdb -O "$DBUSER" "$DB"
 
-# firewall: SSH and the database port only
-ufw allow OpenSSH
-ufw allow 5432/tcp
-ufw --force enable
+# firewall: we do not switch it on (that could cut off other services). If ufw is already active, just open the database port.
+if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
+  ufw allow 5432/tcp
+fi
 
 # daily backup, the last 7 days are kept in /var/backups/quiz
 mkdir -p /var/backups/quiz && chown postgres:postgres /var/backups/quiz
