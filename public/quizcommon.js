@@ -3,6 +3,24 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
+// ---------- question text: background as paragraphs, the question itself big ----------
+// Lines typed with Enter become paragraphs (the last one is the big question).
+// A long one-line text is split by sentences: sentences before the last "?" sentence are the background,
+// the "?" sentence is the question, anything after it is a small note.
+function fmtQuestion(text) {
+  const t = String(text || '').trim();
+  const lines = t.split(/\n+/).map(s => s.trim()).filter(Boolean);
+  let before = [], main = t, after = [];
+  if (lines.length > 1) { before = lines.slice(0, -1); main = lines[lines.length - 1]; }
+  else {
+    const s = (t.match(/[^.!?\u2026]+[.!?\u2026]+["\u00bb)]*|[^.!?\u2026]+$/g) || [t]).map(x => x.trim()).filter(Boolean);
+    let k = -1; s.forEach((x, i) => { if (/\?["\u00bb)]*$/.test(x)) k = i; });
+    if (s.length > 1 && k >= 0) { before = s.slice(0, k); main = s[k]; after = s.slice(k + 1); }
+  }
+  const paras = a => a.map(x => '<p>' + esc(x) + '</p>').join('');
+  return (before.length ? '<div class="qctx">' + paras(before) + '</div>' : '') + '<h2 class="qtext">' + esc(main) + '</h2>' + (after.length ? '<div class="qnote">' + paras(after) + '</div>' : '');
+}
+
 // ---------- clips (YouTube link or audio/video file) ----------
 function ytId(u) { const m = String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([\w-]{11})/); return m ? m[1] : null; }
 function mediaHtml(m) {

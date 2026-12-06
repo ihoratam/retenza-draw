@@ -37,7 +37,7 @@ function sanitize(q) {
   const questions = (Array.isArray(q.questions) ? q.questions : []).slice(0, 100).map(x => {
     const type = x.type === 'text' ? 'text' : 'choice';
     const out = {
-      type, text: str(x.text, 300),
+      type, text: str(x.text, 500),
       image: typeof x.image === 'string' && x.image.startsWith('data:image/') && x.image.length < 700000 ? x.image : '',
       time: Math.min(120, Math.max(5, parseInt(x.time) || 20)),
       options: [], correct: 0, answers: []

@@ -181,7 +181,8 @@ function showEditor(focusIdx) {
         <span class="chips"><span class="chip">${TYPE_NAME[q.type]}</span><span class="chip chipT">${q.time}s</span>${q.image ? '<span class="chip">Image</span>' : ''}${m ? '<span class="chip">Clip</span>' : ''}</span>
         <span class="caret">&#9656;</span></div>
       <div class="qbody">
-        <div class="sect"><div class="sectT">Question</div><textarea class="input" data-f="text" maxlength="300" rows="3" placeholder="Type the question">${esc(q.text)}</textarea></div>
+        <div class="sect"><div class="sectT">Question</div><textarea class="input" data-f="text" maxlength="500" rows="4" placeholder="Type the question">${esc(q.text)}</textarea>
+          <div class="hint">Long text is split automatically: the background becomes a paragraph and the sentence with &ldquo;?&rdquo; becomes the big question. To set it yourself, press Enter for a new paragraph &mdash; the last line is the big question.</div></div>
         <div class="sect"><div class="sectT">Answers</div>${answers}</div>
         <div class="sect two">
           <div class="box"><div class="sectT">Image</div>${imgBox}</div>
