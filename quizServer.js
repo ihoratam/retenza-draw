@@ -79,6 +79,19 @@ module.exports = function attach(app, io, ADMIN_CODE) {
       res.json({ url: '/media/' + name });
     } catch (e) { res.status(500).json({ error: 'Could not save the file' }); }
   });
+  // tells the builder whether a YouTube video can be embedded (many official videos block it)
+  app.get('/api/yt-check', guard, async (req, res) => {
+    const u = String(req.query.url || '');
+    if (!/^https?:\/\/((www|m|music)\.)?(youtube\.com|youtu\.be)\//i.test(u)) return res.json({ ok: null, reason: '' });
+    if (typeof fetch !== 'function') return res.json({ ok: null, reason: 'Could not check this link' });
+    try {
+      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(u), { signal: AbortSignal.timeout(8000) });
+      if (r.ok) { const d = await r.json().catch(() => ({})); return res.json({ ok: true, title: d.title || '' }); }
+      if (r.status === 401 || r.status === 403) return res.json({ ok: false, reason: 'The owner has disabled embedding for this video. It will not play in the quiz. Pick another video or upload a file.' });
+      if (r.status === 404) return res.json({ ok: false, reason: 'Video not found, or it is private.' });
+      res.json({ ok: null, reason: 'Could not check this link' });
+    } catch { res.json({ ok: null, reason: 'Could not check this link' }); }
+  });
   app.get('/api/admin-check', guard, (req, res) => res.json({ ok: true }));
   app.get('/api/quizzes', (req, res) => res.json(quizzes.map(q => ({ id: q.id, title: q.title, description: q.description, count: q.questions.length, active: !!q.active }))));
   app.get('/api/quizzes/:id', guard, (req, res) => {

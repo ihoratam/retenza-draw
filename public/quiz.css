@@ -238,3 +238,5 @@ textarea.input { resize: vertical; min-height: 60px; font-family: inherit; }
 body.done nav, body.done .soloWrap { display: none; }
 .thanks { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: 20px; text-align: center; }
 .thanks h1 { margin: 0; font-size: clamp(44px, 13vw, 160px); line-height: 1.05; font-weight: 900; letter-spacing: -.02em; }
+
+.ytStatus.good { color: var(--ok); } .ytStatus.bad { color: #f87171; }

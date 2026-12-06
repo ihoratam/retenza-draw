@@ -18,7 +18,7 @@ async function init() {
   document.title = info.title + ' · Retenza';
   // continue an unfinished attempt after a page reload
   const saved = sessionStorage.getItem(KEY);
-  if (saved) { aid = saved; try { return await loadQuestion(); } catch { sessionStorage.removeItem(KEY); aid = null; } }
+  if (saved) { aid = saved; Bgm.start(); try { return await loadQuestion(); } catch { sessionStorage.removeItem(KEY); aid = null; } }
   if (!info.active) return msg('This quiz is not active', 'It is closed right now. Ask the host to open it, then reload this page.');
   setScreen(`<div class="pad center">
     <div class="label">Retenza · Quiz</div><h2 class="bigTitle gradient-text">${esc(info.title)}</h2>

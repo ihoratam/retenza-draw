@@ -57,9 +57,9 @@ async function showList() {
         <button class="btn-ghost small danger" data-act="del" data-id="${q.id}">Delete</button></div></div>`).join('')
       : '<p class="muted">No quizzes yet. Create the first one.</p>'}
     <div class="panel card" style="margin-top:24px"><div class="sectT">Background music</div>
-      <div class="bgmRow">${st.bgm ? `<audio controls preload="none" src="${st.bgm}"></audio><button id="bgmDel" class="btn-ghost small danger">Remove</button>` : '<span class="muted">No track uploaded yet.</span>'}
+      <div class="bgmRow">${st.bgm ? `<audio controls preload="none" src="${st.bgm}"></audio><button id="bgmDel" class="btn-ghost small danger">Remove</button>` : '<span class="muted">No track uploaded &mdash; the built-in New Year tune is used.</span>'}
         <label class="btn-primary small upl">${st.bgm ? 'Replace track' : 'Upload track'}<input id="bgmFile" type="file" accept="audio/*" hidden></label></div>
-      <div class="hint">Plays quietly in the background of the quiz and pauses while a clip is playing. Players can mute it. On free hosting an uploaded track is lost when the service is redeployed; for a permanent one put a file named <b>quiz-music.mp3</b> into the <b>public</b> folder.</div></div>
+      <div class="hint">Starts by itself when a player presses Start, plays quietly and pauses while a clip is playing. Players can mute it. <b>If you upload nothing, a built-in New Year tune (Jingle Bells) plays.</b> On free hosting an uploaded track is lost when the service is redeployed; for a permanent one put a file named <b>quiz-music.mp3</b> into the <b>public</b> folder.</div></div>
     <p class="hint" style="margin-top:16px">Tip: use Export to keep a backup of a quiz. On free hosting, quizzes created here can be reset when the service is redeployed; Import restores them.</p>`;
 
   $('newBtn').onclick = () => { quiz = { title: '', description: '', questions: [{ ...blankQ('choice'), _open: true }] }; showEditor(); };
@@ -124,6 +124,21 @@ function blankQ(type) {
   if (type === 'tf') return { type: 'tf', text: '', image: '', time: 15, options: ['True', 'False'], correct: 0, answers: [] };
   return { type: 'choice', text: '', image: '', time: 20, options: ['', '', '', ''], correct: 0, answers: [] };
 }
+const ytCache = {};
+async function checkYt(url) {
+  if (url in ytCache) return ytCache[url];
+  try { ytCache[url] = await api('GET', '/api/yt-check?url=' + encodeURIComponent(url)); } catch { ytCache[url] = { ok: null, reason: '' }; }
+  return ytCache[url];
+}
+async function showYt(card, url) {
+  const el = card.querySelector('[data-yt]'); if (!el) return;
+  if (!url || !/youtu/i.test(url)) { el.textContent = ''; el.className = 'hint ytStatus'; return; }
+  el.textContent = 'Checking the video…'; el.className = 'hint ytStatus';
+  const r = await checkYt(url);
+  if (card.querySelector('[data-f=murl]').value.trim() !== url) return; // the field changed meanwhile
+  el.className = 'hint ytStatus ' + (r.ok === true ? 'good' : r.ok === false ? 'bad' : '');
+  el.textContent = r.ok === true ? '\u2713 Can be embedded' + (r.title ? ': ' + r.title : '') : r.ok === false ? '\u2717 ' + r.reason : (r.reason || '');
+}
 const TYPE_NAME = { choice: 'Multiple choice', tf: 'True / False', text: 'Text answer' };
 
 function moveQ(from, to) {
@@ -171,7 +186,7 @@ function showEditor(focusIdx) {
         <div class="sect two">
           <div class="box"><div class="sectT">Image</div>${imgBox}</div>
           <div class="box"><div class="sectT">Clip &mdash; film or song excerpt</div>
-            <input class="input" data-f="murl" placeholder="YouTube link, or upload a file" value="${esc(m ? m.url : '')}">
+            <input class="input" data-f="murl" placeholder="YouTube link, or upload a file" value="${esc(m ? m.url : '')}"><div class="hint ytStatus" data-yt></div>
             <div class="clipRow">
               <label class="btn-ghost small upl">Upload file<input type="file" accept="audio/*,video/*" data-f="mfile" hidden></label>
               <div class="mini"><span class="label">From (sec)</span><input class="input" type="number" min="0" data-f="mstart" value="${m ? m.start || 0 : 0}"></div>
@@ -234,7 +249,7 @@ function showEditor(focusIdx) {
       else if (f === 'opt') el.oninput = () => (q.options[k] = el.value);
       else if (f === 'correct' || f === 'tfc') el.onchange = () => { q.correct = k; mark(k); };
       else if (f === 'answers') el.oninput = () => (q.answers = el.value.split('\n'));
-      else if (f === 'murl') el.oninput = () => { const v = el.value.trim(); if (!v) delete q.media; else q.media = { ...(q.media || { start: 0, end: 0, audioOnly: false }), url: v }; };
+      else if (f === 'murl') el.oninput = () => { const v = el.value.trim(); if (!v) delete q.media; else q.media = { ...(q.media || { start: 0, end: 0, audioOnly: false }), url: v }; clearTimeout(el._t); el._t = setTimeout(() => showYt(card, v), 600); };
       else if (f === 'mstart') el.oninput = () => { if (q.media) q.media.start = +el.value || 0; };
       else if (f === 'mend') el.oninput = () => { if (q.media) q.media.end = +el.value || 0; };
       else if (f === 'maudio') el.onchange = () => { if (q.media) q.media.audioOnly = el.checked; };
@@ -247,6 +262,7 @@ function showEditor(focusIdx) {
       };
       else if (f === 'img') el.onchange = async () => { const file = el.files[0]; if (!file) return; try { q.image = await shrink(file); showEditor(); } catch { toast('Could not read the image', true); } };
     });
+    if (q.media && q.media.url) showYt(card, q.media.url);
     card.querySelectorAll('[data-a]').forEach(b => b.onclick = e => {
       e.preventDefault();
       const a = b.dataset.a, k = +b.dataset.k;
@@ -286,6 +302,9 @@ async function save() {
   const bad = body.questions.findIndex(q => !q.text.trim() || (q.type === 'choice' && q.options.filter(o => o.trim()).length < 2) || (q.type === 'text' && !q.answers.some(a => a.trim())));
   if (!body.title.trim()) return toast('Give the quiz a title', true);
   if (bad >= 0) { quiz.questions[bad]._open = true; showEditor(bad); return toast(`Question ${bad + 1} is incomplete`, true); }
+  const blocked = [];
+  for (let i = 0; i < body.questions.length; i++) { const u = body.questions[i].media && body.questions[i].media.url; if (u && /youtu/i.test(u)) { const r = await checkYt(u); if (r.ok === false) blocked.push(i + 1); } }
+  if (blocked.length && !confirm('The YouTube video in question ' + blocked.join(', ') + ' cannot be embedded and will not play. Save anyway?')) return;
   // keep the correct option pointing at the right text after empty options are dropped
   body.questions.forEach(q => { if (q.type === 'choice') { const right = q.options[q.correct]; q.options = q.options.filter(o => o.trim()); q.correct = Math.max(0, q.options.indexOf(right)); } });
   try {
