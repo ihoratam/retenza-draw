@@ -285,3 +285,8 @@ body.done nav, body.done .soloWrap { display: none; }
   .pad.qscreen { padding: 22px 18px 30px; } .pad.qscreen .qmain { padding-top: 24px; gap: 20px; }
   .pad.qscreen .qmain .qtext { font-size: 20px; } .pad.qscreen .qmain .opts { grid-template-columns: 1fr; }
 }
+
+/* quiz pages: no grid squares in the background, a soft glow instead */
+body.plain { background-image: radial-gradient(1000px 440px at 50% -10%, rgba(99,102,241,.09), transparent 62%), radial-gradient(700px 360px at 88% 112%, rgba(139,92,246,.05), transparent 60%); background-color: var(--bg-base); background-attachment: fixed; }
+/* the note under the question was too dark to read */
+.qnote p { font-size: 15px; line-height: 1.55; color: #a7b2c7; }
