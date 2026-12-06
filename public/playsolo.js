@@ -16,8 +16,9 @@ async function init() {
   let info;
   try { info = await jget('/api/play/' + encodeURIComponent(quizId)); } catch (e) { return msg('Quiz not found', 'This quiz does not exist or was removed.'); }
   document.title = info.title + ' · Retenza';
-  // a page reload always starts the quiz from the beginning (an unfinished attempt is simply dropped)
-  sessionStorage.removeItem(KEY);
+  // continue an unfinished attempt after a page reload
+  const saved = sessionStorage.getItem(KEY);
+  if (saved) { aid = saved; Bgm.start(); try { return await loadQuestion(); } catch { sessionStorage.removeItem(KEY); aid = null; } }
   if (!info.active) return msg('This quiz is not active', 'It is closed right now. Ask the host to open it, then reload this page.');
   setScreen(`<div class="pad center">
     <div class="label">Retenza · Quiz</div><h2 class="bigTitle gradient-text">${esc(info.title)}</h2>
@@ -36,7 +37,7 @@ async function init() {
     localStorage.setItem('sname', name); localStorage.setItem('stg', tg);
     try {
       const d = await jpost('/api/play/' + encodeURIComponent(quizId) + '/start', { name, telegram: tg });
-      aid = d.aid; Bgm.start(); await loadQuestion();
+      aid = d.aid; sessionStorage.setItem(KEY, aid); Bgm.start(); await loadQuestion();
     } catch (e) { $('serr').textContent = e.message; $('serr').hidden = false; }
   };
   $('sgo').onclick = go; $('sname').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
