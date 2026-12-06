@@ -216,20 +216,32 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     if (q.type === 'choice') return Number.isInteger(value) && value === q.correct;
     return typeof value === 'string' && q.answers.some(a => norm(a) === norm(value));
   }
+  // with a clip, the answer clock starts when the sound really starts (the browser tells us); if it never does, after 12 s anyway
+  const clockOf = (a, q) => { if (q.media && !a.t0 && a.shownAt && Date.now() - a.shownAt > 12000) a.t0 = a.shownAt + 12000; };
   app.get('/api/play/attempt/:aid/question', (req, res) => {
     const a = attempts.get(req.params.aid);
     if (!a) return res.status(404).json({ error: 'Session expired' });
     if (a.done) return res.json({ done: true, ...summary(a) });
     const q = a.quiz.questions[a.qi];
-    if (!a.shownAt) a.shownAt = Date.now();
+    if (!a.shownAt) { a.shownAt = Date.now(); a.t0 = q.media ? 0 : a.shownAt; }
+    clockOf(a, q);
     res.json({ index: a.qi + 1, total: a.quiz.questions.length, type: q.type, text: q.text, image: q.image, options: q.options, time: q.time, media: q.media || null, kind: q.kind || '',
-      timeLeft: Math.max(0, Math.ceil(q.time - (Date.now() - a.shownAt) / 1000)) });
+      timeLeft: a.t0 ? Math.max(0, Math.ceil(q.time - (Date.now() - a.t0) / 1000)) : q.time, clockStarted: !!a.t0 });
+  });
+  app.post('/api/play/attempt/:aid/started', (req, res) => {
+    const a = attempts.get(req.params.aid);
+    if (!a || a.done || !a.shownAt) return res.status(404).json({ error: 'Session expired' });
+    const q = a.quiz.questions[a.qi]; clockOf(a, q);
+    if (!a.t0) a.t0 = Date.now();
+    res.json({ timeLeft: Math.max(0, Math.ceil(q.time - (Date.now() - a.t0) / 1000)) });
   });
   app.post('/api/play/attempt/:aid/answer', json, (req, res) => {
     const a = attempts.get(req.params.aid);
     if (!a || a.done) return res.status(404).json({ error: 'Session expired' });
     if (!a.shownAt) return res.status(400).json({ error: 'Question not shown yet' });
-    const q = a.quiz.questions[a.qi], ms = Date.now() - a.shownAt;
+    const q = a.quiz.questions[a.qi], now = Date.now();
+    clockOf(a, q); if (!a.t0) a.t0 = now; // answered before the sound started: the clock starts now
+    const ms = now - a.t0;
     let value = req.body ? req.body.value : null, answered = false, ok = false, gain = 0;
     if (ms <= q.time * 1000 + 1500 && value != null && value !== '') {
       if (q.type === 'choice') { value = parseInt(value); answered = value >= 0 && value < q.options.length; }
@@ -238,7 +250,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     }
     a.score += gain; if (ok) a.correct++; a.totalMs += Math.min(ms, q.time * 1000);
     const out = { answered }; // right/wrong and points are not revealed during the quiz
-    a.qi++; a.shownAt = 0;
+    a.qi++; a.shownAt = 0; a.t0 = 0;
     if (a.qi >= a.quiz.questions.length) {
       a.done = true;
       results.push({ id: crypto.randomUUID(), quizId: a.quiz.id, name: a.name, telegram: a.telegram, score: a.score, correct: a.correct, total: a.quiz.questions.length, ms: a.totalMs, mode: 'solo', at: Date.now() });
@@ -258,7 +270,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const name = str(req.body && req.body.name, 30);
     if (!name) return res.status(400).json({ error: 'Enter your name' });
     const aid = crypto.randomBytes(12).toString('hex');
-    attempts.set(aid, { aid, quiz: JSON.parse(JSON.stringify(q)), name, telegram: str(req.body.telegram, 40), score: 0, correct: 0, totalMs: 0, qi: 0, shownAt: 0, done: false, at: Date.now() });
+    attempts.set(aid, { aid, quiz: JSON.parse(JSON.stringify(q)), name, telegram: str(req.body.telegram, 40), score: 0, correct: 0, totalMs: 0, qi: 0, shownAt: 0, t0: 0, done: false, at: Date.now() });
     console.log(`[quiz solo] ${name} started "${q.title}"`);
     res.json({ aid, total: q.questions.length });
   });

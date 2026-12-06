@@ -53,7 +53,7 @@ async function loadQuestion() {
 function renderQuestion(q) {
   Bgm.duck(!!q.media);
   setScreen(`<div class="pad qscreen">
-    <div class="qtop"><span class="label">Question ${q.index} / ${q.total}</span><span></span><span id="tm" class="timer">${q.timeLeft}s</span></div>
+    <div class="qtop"><span class="label">Question ${q.index} / ${q.total}</span><span id="clockNote" class="label">${q.media && !q.clockStarted ? 'Timer starts with the sound' : ''}</span><span id="tm" class="timer">${q.timeLeft}s</span></div>
     <div class="bar"><i id="bf" style="transition:none;width:${q.timeLeft / q.time * 100}%"></i></div>
     <div class="qmain">${q.kind ? '<div class="kindTag">' + (q.kind === 'melody' ? 'Guess the melody' : 'Guess the movie') + '</div>' : ''}${fmtQuestion(q.text)}
     ${q.image ? `<img class="qimg" src="${q.image}" alt="">` : ''}
@@ -65,15 +65,27 @@ function renderQuestion(q) {
     <div id="fb"></div></div>`);
   if (q.type === 'choice') screen().querySelectorAll('.opt').forEach(b => b.onclick = () => submit(+b.dataset.i));
   else { const send = () => { const v = $('ans').value.trim(); if (v) submit(v); }; $('sendAns').onclick = send; $('ans').addEventListener('keydown', e => { if (e.key === 'Enter') send(); }); $('ans').focus(); }
-  startMedia(q.media);
-  // countdown
+  // the countdown starts when the clip really starts to play, not while it is still loading
   clearInterval(timerId);
-  const end = Date.now() + q.timeLeft * 1000;
-  timerId = setInterval(() => {
-    const left = Math.max(0, (end - Date.now()) / 1000);
-    const tm = $('tm'), bf = $('bf'); if (tm) tm.textContent = Math.ceil(left) + 's'; if (bf) bf.style.width = left / q.time * 100 + '%';
-    if (left <= 0) { clearInterval(timerId); submit(null); }
-  }, 200);
+  let clockOn = false, safety = null;
+  const runClock = left => {
+    if (clockOn) return; clockOn = true; clearTimeout(safety);
+    const note = $('clockNote'); if (note) note.textContent = '';
+    const end = Date.now() + left * 1000;
+    timerId = setInterval(() => {
+      const rest = Math.max(0, (end - Date.now()) / 1000);
+      const tm = $('tm'), bf = $('bf'); if (tm) tm.textContent = Math.ceil(rest) + 's'; if (bf) bf.style.width = rest / q.time * 100 + '%';
+      if (rest <= 0) { clearInterval(timerId); submit(null); }
+    }, 200);
+  };
+  if (q.media && !q.clockStarted) {
+    const go = () => {
+      if (clockOn || cur !== q) return;
+      fetch('/api/play/attempt/' + aid + '/started', { method: 'POST' }).then(r => r.json()).then(d => runClock(d.timeLeft != null ? d.timeLeft : q.time)).catch(() => runClock(q.time));
+    };
+    safety = setTimeout(go, 10000); // if the sound never starts, the clock starts anyway
+    startMedia(q.media, go);
+  } else { startMedia(q.media); runClock(q.timeLeft); }
 }
 
 async function submit(value) {

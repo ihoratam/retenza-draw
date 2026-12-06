@@ -35,11 +35,12 @@ function mediaHtml(m, kind) {
   if (id) return `<div class="clip${hide}" data-yt="${id}"><div class="clipBox"><iframe id="ytf" allow="autoplay; encrypted-media" referrerpolicy="origin" tabindex="-1"></iframe><div class="clipTop"></div><div class="clipShield"></div></div>${card}${btn}</div>`;
   return `<div class="clip${hide}">${video ? '<video id="mel" playsinline></video>' : '<audio id="mel"></audio>'}${card}${btn}</div>`;
 }
-function startMedia(m) {
+function startMedia(m, onStarted) {
   if (!m) return;
   const box = document.querySelector('.clip'); if (!box) return;
   const yt = box.dataset.yt, start = m.start || 0, dur = m.end > start ? m.end - start : 0;
-  let tick = null;
+  let tick = null, started = false, ytPlayAt = 0;
+  const fireStart = () => { if (!started) { started = true; if (onStarted) onStarted(); } };
   // shows what is going on in the audio card; returns false when the card is gone (the question changed)
   const ui = (state, elapsed, total) => {
     const eq = $('eq'), sub = $('audSub'), fill = $('audFill'), bar = $('audBar');
@@ -54,14 +55,32 @@ function startMedia(m) {
     clearInterval(tick); clearTimeout(box._t); ui('starting', 0, dur);
     if (yt) {
       const cb = box.querySelector('.clipBox'); cb.classList.remove('ended');
-      const q = new URLSearchParams({ autoplay: 1, start, rel: 0, playsinline: 1, modestbranding: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, cc_load_policy: 0 });
+      const q = new URLSearchParams({ enablejsapi: 1, origin: location.origin, autoplay: 1, start, rel: 0, playsinline: 1, modestbranding: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, cc_load_policy: 0 });
       if (m.end) q.set('end', m.end);
       $('ytf').src = 'https://www.youtube-nocookie.com/embed/' + yt + '?' + q + '&_=' + Date.now();
+      // ask the player to tell us when it really plays, so the answer clock can start at that moment
+      if (!box._ytListen) {
+        box._ytListen = true;
+        const onMsg = ev => {
+          if (!$('ytf')) { window.removeEventListener('message', onMsg); return; }
+          try { if (!/youtube(-nocookie)?\.com$/.test(new URL(ev.origin).hostname)) return; } catch { return; }
+          let d; try { d = JSON.parse(ev.data); } catch { return; }
+          const st = d.event === 'onStateChange' ? d.info : (d.event === 'infoDelivery' && d.info ? d.info.playerState : undefined);
+          if (st === 1) { if (!ytPlayAt) ytPlayAt = Date.now(); fireStart(); }
+        };
+        window.addEventListener('message', onMsg);
+      }
+      ytPlayAt = 0;
+      const hs = setInterval(() => { const f = $('ytf'); if (!f || started) return clearInterval(hs); try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch {} }, 400);
+      setTimeout(() => clearInterval(hs), 8000);
+      setTimeout(fireStart, 6000); // if the player never reports, do not hold the clock any longer
       // when the excerpt is over, hide the player so nobody can see what comes next or the suggested videos
       if (dur) box._t = setTimeout(() => { cb.classList.add('ended'); const f = $('ytf'); if (f) f.src = 'about:blank'; }, dur * 1000 + 1500);
       const t0 = Date.now() + 1200; // the player needs a moment to start
       tick = setInterval(() => {
-        const e = (Date.now() - t0) / 1000;
+        const base = ytPlayAt || (started ? t0 : 0);
+        if (!base) return;
+        const e = (Date.now() - base) / 1000;
         if (e < 0) return;
         if (dur && e >= dur) { clearInterval(tick); ui('done', dur, dur); return; }
         if (!ui('playing', e, dur)) clearInterval(tick);
@@ -74,7 +93,9 @@ function startMedia(m) {
     const seek = () => { if (start) el.currentTime = start; };
     if (el.readyState >= 1) seek(); else el.addEventListener('loadedmetadata', seek, { once: true });
     el.onended = () => { clearInterval(tick); ui('done', 0, 0); };
+    el.addEventListener('playing', fireStart, { once: true });
     const run = () => {
+      fireStart();
       tick = setInterval(() => {
         const end = m.end || (isFinite(el.duration) ? el.duration : 0), total = end > start ? end - start : 0;
         if (m.end && el.currentTime >= m.end) { el.pause(); clearInterval(tick); ui('done', total, total); return; }
