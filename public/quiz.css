@@ -215,3 +215,13 @@ textarea.input { resize: vertical; min-height: 60px; font-family: inherit; }
 .endLine { margin: 4px 0 28px; font-size: 18px; color: var(--text-secondary); }
 .endScore { display: inline-flex; flex-direction: column; gap: 6px; padding: 18px 40px; border-radius: 16px; background: var(--accent-dim); border: 1px solid rgba(99,102,241,.3); }
 .endScore b { font-size: 40px; font-weight: 900; color: #fff; }
+
+/* question + answers form one centred block; bigger clips */
+.pad.qscreen { min-height: min(560px, calc(100vh - 130px)); }
+.pad.qscreen .qmain { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 28px; padding: 24px 0 8px; }
+.pad.qscreen .qmain .qtext { margin: 0; }
+.pad.qscreen .qmain .opts, .pad.qscreen .qmain .textAns { margin: 0; padding: 0; }
+.pad.qscreen .qmain .qimg, .pad.qscreen .qmain .clip { margin: 0 auto; width: 100%; }
+.clipBox { max-width: 860px; }
+.clip video { width: 100%; max-width: 860px; }
+.soloWrap { max-width: 940px; }

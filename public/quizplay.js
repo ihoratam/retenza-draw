@@ -107,13 +107,13 @@ function renderQuestion(el) {
   el.innerHTML = `<div class="pad qscreen">
     <div class="qtop"><span class="label">Question ${q.index} / ${q.total}</span><span id="ansCnt" class="label">${st ? answeredText() : ''}</span><span id="tm" class="timer">${q.timeLeft}s</span></div>
     <div class="bar"><i id="bf" style="width:${q.timeLeft / q.time * 100}%"></i></div>
-    <h2 class="qtext">${esc(q.text)}</h2>
+    <div class="qmain"><h2 class="qtext">${esc(q.text)}</h2>
     ${q.image ? `<img class="qimg" src="${q.image}" alt="">` : ''}
     ${mediaHtml(q.media)}
     ${q.type === 'choice'
       ? `<div class="opts">${q.options.map((o, i) => `<button class="opt c${i}" data-i="${i}"><span class="ltr">${LETTERS[i]}</span><span>${esc(o)}</span></button>`).join('')}</div>`
       : `<div class="textAns"><input id="ans" class="input" placeholder="Type your answer…" maxlength="60" autocomplete="off"><button id="sendAns" class="btn-primary">Send</button></div>`}
-    <div id="lockMsg" class="lockMsg" hidden>Answer locked. Waiting for the others…</div>
+    <div id="lockMsg" class="lockMsg" hidden>Answer locked. Waiting for the others…</div></div>
     ${me.isAdmin ? '<div class="hostRow"><button id="skipBtn" class="btn-ghost">End question now</button><button id="stopBtn" class="btn-ghost">Stop quiz</button></div>' : ''}
   </div>`;
   if (q.type === 'choice') el.querySelectorAll('.opt').forEach(b => b.onclick = () => { if (answered) return; myAnswer = +b.dataset.i; socket.emit('answer', myAnswer); });
