@@ -20,6 +20,7 @@ async function init() {
   const saved = sessionStorage.getItem(KEY);
   if (saved) { aid = saved; Bgm.start(); try { return await loadQuestion(); } catch { sessionStorage.removeItem(KEY); aid = null; } }
   if (!info.active) return msg('This quiz is not active', 'It is closed right now. Ask the host to open it, then reload this page.');
+  const bgm = await fetch('/api/settings').then(r => r.json()).then(x => x.bgm).catch(() => null);
   setScreen(`<div class="pad center">
     <div class="label">Retenza · Quiz</div><h2 class="bigTitle gradient-text">${esc(info.title)}</h2>
     ${info.description ? `<p class="waitMsg">${esc(info.description)}</p>` : ''}
@@ -29,7 +30,8 @@ async function init() {
       <input id="stg" class="input" placeholder="Telegram (optional)" maxlength="40" value="${esc(localStorage.getItem('stg') || '')}">
       <div id="serr" class="qerr" hidden></div>
       <button id="sgo" class="btn-primary">Start quiz</button>
-    </div></div>`);
+    </div>
+    ${bgm ? '' : '<p class="creditLine">Music: &ldquo;Jingle Bells (Calm)&rdquo; by Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener">incompetech.com</a>)<br>Licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">Creative Commons: By Attribution 3.0</a></p>'}</div>`);
   const go = async () => {
     const name = $('sname').value.trim(), tg = $('stg').value.trim();
     if (!name) { $('serr').textContent = 'Enter your name'; $('serr').hidden = false; return; }

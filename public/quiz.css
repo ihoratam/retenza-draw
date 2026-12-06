@@ -240,3 +240,14 @@ body.done nav, body.done .soloWrap { display: none; }
 .thanks h1 { margin: 0; font-size: clamp(44px, 13vw, 160px); line-height: 1.05; font-weight: 900; letter-spacing: -.02em; }
 
 .ytStatus.good { color: var(--ok); } .ytStatus.bad { color: #f87171; }
+
+/* the video cannot be paused, scrubbed or opened: a transparent shield sits on top of it */
+.clipBox { position: relative; }
+.clipShield { position: absolute; inset: 0; z-index: 2; cursor: default; background: transparent; }
+.creditLine { margin-top: 22px; font-size: 11px; line-height: 1.5; color: var(--text-muted); }
+.creditLine a { color: var(--text-secondary); text-decoration: underline; }
+
+/* hide the video title (it can give the answer away) and the player once the excerpt is over */
+.clipTop { position: absolute; left: 0; right: 0; top: 0; height: 17%; background: #000; z-index: 3; pointer-events: none; }
+.clipBox.ended .clipShield { background: #000; display: grid; place-items: center; color: var(--text-secondary); font-weight: 700; }
+.clipBox.ended .clipShield::after { content: 'Clip finished'; }

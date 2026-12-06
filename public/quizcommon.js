@@ -8,7 +8,7 @@ function ytId(u) { const m = String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:wa
 function mediaHtml(m) {
   if (!m) return '';
   const hide = m.audioOnly ? ' hideVid' : '', id = ytId(m.url), btn = '<button id="replay" class="btn-ghost small">&#8635; Replay</button>';
-  if (id) return `<div class="clip${hide}" data-yt="${id}"><div class="clipBox"><iframe id="ytf" allow="autoplay; encrypted-media" allowfullscreen referrerpolicy="origin"></iframe></div>${m.audioOnly ? '<div class="listen">Listen to the clip…</div>' : ''}${btn}</div>`;
+  if (id) return `<div class="clip${hide}" data-yt="${id}"><div class="clipBox"><iframe id="ytf" allow="autoplay; encrypted-media" referrerpolicy="origin" tabindex="-1"></iframe><div class="clipTop"></div><div class="clipShield"></div></div>${m.audioOnly ? '<div class="listen">Listen to the clip…</div>' : ''}${btn}</div>`;
   const video = /\.(mp4|webm|mov)(\?|#|$)/i.test(m.url);
   return `<div class="clip${hide}">${video ? '<video id="mel" playsinline></video>' : '<audio id="mel"></audio><div class="listen">Listen to the clip…</div>'}${btn}</div>`;
 }
@@ -17,9 +17,12 @@ function startMedia(m) {
   const box = document.querySelector('.clip'); if (!box) return;
   const play = () => {
     if (box.dataset.yt) {
-      const q = new URLSearchParams({ autoplay: 1, start: m.start || 0, rel: 0, playsinline: 1, modestbranding: 1 });
+      clearTimeout(box._t); const cb = box.querySelector('.clipBox'); cb.classList.remove('ended');
+      const q = new URLSearchParams({ autoplay: 1, start: m.start || 0, rel: 0, playsinline: 1, modestbranding: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, cc_load_policy: 0 });
       if (m.end) q.set('end', m.end);
       $('ytf').src = 'https://www.youtube-nocookie.com/embed/' + box.dataset.yt + '?' + q + '&_=' + Date.now();
+      // when the excerpt is over, hide the player so nobody can see what comes next or the suggested videos
+      if (m.end > (m.start || 0)) box._t = setTimeout(() => { cb.classList.add('ended'); const f = $('ytf'); if (f) f.src = 'about:blank'; }, (m.end - (m.start || 0)) * 1000 + 1500);
       return;
     }
     const el = $('mel'); if (!el) return;

@@ -57,9 +57,9 @@ async function showList() {
         <button class="btn-ghost small danger" data-act="del" data-id="${q.id}">Delete</button></div></div>`).join('')
       : '<p class="muted">No quizzes yet. Create the first one.</p>'}
     <div class="panel card" style="margin-top:24px"><div class="sectT">Background music</div>
-      <div class="bgmRow">${st.bgm ? `<audio controls preload="none" src="${st.bgm}"></audio><button id="bgmDel" class="btn-ghost small danger">Remove</button>` : '<span class="muted">No track uploaded &mdash; the built-in New Year tune is used.</span>'}
+      <div class="bgmRow">${st.bgm ? `<audio controls preload="none" src="${st.bgm}"></audio><button id="bgmDel" class="btn-ghost small danger">Remove</button>` : '<span class="muted">No track uploaded &mdash; the bundled New Year track is used.</span>'}
         <label class="btn-primary small upl">${st.bgm ? 'Replace track' : 'Upload track'}<input id="bgmFile" type="file" accept="audio/*" hidden></label></div>
-      <div class="hint">Starts by itself when a player presses Start, plays quietly and pauses while a clip is playing. Players can mute it. <b>If you upload nothing, a built-in New Year tune (Jingle Bells) plays.</b> On free hosting an uploaded track is lost when the service is redeployed; for a permanent one put a file named <b>quiz-music.mp3</b> into the <b>public</b> folder.</div></div>
+      <div class="hint">Starts by itself when a player presses Start, plays quietly and pauses while a clip is playing. Players can mute it. <b>If you upload nothing, a bundled New Year track (&ldquo;Jingle Bells (Calm)&rdquo;, Kevin MacLeod, CC BY 3.0) plays.</b> On free hosting an uploaded track is lost when the service is redeployed; for a permanent one put a file named <b>quiz-music.mp3</b> into the <b>public</b> folder.</div></div>
     <p class="hint" style="margin-top:16px">Tip: use Export to keep a backup of a quiz. On free hosting, quizzes created here can be reset when the service is redeployed; Import restores them.</p>`;
 
   $('newBtn').onclick = () => { quiz = { title: '', description: '', questions: [{ ...blankQ('choice'), _open: true }] }; showEditor(); };
