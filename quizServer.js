@@ -1,4 +1,4 @@
-// Quiz module: quiz storage + REST API for the builder + live game on the /quiz Socket.IO namespace.
+// Quiz module: quiz storage, builder API, shareable link quizzes with results.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -7,24 +7,11 @@ const express = require('express');
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const FILE = path.join(DATA_DIR, 'quizzes.json');
 
-const SAMPLE = [{
-  id: 'new-year-sample',
-  title: 'New Year Quiz (sample)',
-  description: 'A short warm-up quiz. Edit it or create your own in the builder.',
-  questions: [
-    { type: 'choice', text: 'Какой салат считается главным на русском новогоднем столе?', image: '', options: ['Цезарь', 'Оливье', 'Греческий', 'Винегрет'], correct: 1, answers: [], time: 20 },
-    { type: 'choice', text: 'В какой стране Новый год наступает первым (из крупных стран)?', image: '', options: ['Новая Зеландия', 'Япония', 'Австралия', 'Россия'], correct: 0, answers: [], time: 20 },
-    { type: 'choice', text: 'Верно ли, что шампанское нужно открывать с громким хлопком?', image: '', options: ['True', 'False'], correct: 1, answers: [], time: 15 },
-    { type: 'text', text: 'Как зовут внучку Деда Мороза?', image: '', options: [], correct: 0, answers: ['Снегурочка'], time: 25 },
-    { type: 'choice', text: 'Сколько ударов делают куранты Спасской башни в полночь?', image: '', options: ['10', '12', '24', '7'], correct: 1, answers: [], time: 20 },
-    { type: 'text', text: 'Какой фрукт традиционно ассоциируется с новогодним столом? (оранжевый, цитрус)', image: '', options: [], correct: 0, answers: ['мандарин', 'мандарины'], time: 25 }
-  ]
-}];
 
 let quizzes = [];
 function load() {
   try { quizzes = JSON.parse(fs.readFileSync(FILE, 'utf8')); if (!Array.isArray(quizzes)) throw 0; }
-  catch { quizzes = SAMPLE; save(); }
+  catch { quizzes = []; save(); }
 }
 // Quizzes bundled in the repo (seed/*.json) are added on start-up if missing, so they survive redeploys on hosts with a temporary disk.
 function addSeeds() {
@@ -145,11 +132,6 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     });
     return [...best.values()].sort((a, b) => b.score - a.score || (a.ms || 1e9) - (b.ms || 1e9));
   };
-  function recordLive(r) {
-    if (!r.quiz) return;
-    r.players.forEach(p => results.push({ id: crypto.randomUUID(), quizId: r.quizId, name: p.name, telegram: '', score: p.score, correct: p.correct, total: r.quiz.questions.length, ms: 0, mode: 'live', at: Date.now() }));
-    saveResults();
-  }
 
   app.post('/api/quizzes/:id/active', guard, json, (req, res) => {
     const q = quizzes.find(x => x.id === req.params.id);
@@ -217,153 +199,9 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     res.json({ aid, total: q.questions.length });
   });
 
-  // ---------- live game ----------
-  const nsp = io.of('/quiz');
-  const rooms = new Map();
-  const REVEAL_TIME = 7;
-
-  const publicState = r => ({
-    code: r.code, phase: r.phase, quizId: r.quizId, quizTitle: r.quiz ? r.quiz.title : null,
-    qIndex: r.qi + 1, qTotal: r.quiz ? r.quiz.questions.length : 0,
-    players: [...r.players.values()].map(p => ({ id: p.id, name: p.name, score: p.score, correct: p.correct, online: p.online, isAdmin: p.isAdmin, answered: r.answers.has(p.pid) }))
-  });
-  const emitState = r => nsp.to(r.code).emit('state', publicState(r));
-  const stop = r => { clearInterval(r.timer); r.timer = null; };
-  const questionPayload = r => {
-    const q = r.quiz.questions[r.qi];
-    return { index: r.qi + 1, total: r.quiz.questions.length, type: q.type, text: q.text, image: q.image, options: q.options, time: q.time, timeLeft: r.timeLeft, media: q.media || null };
-  };
-
-  function startGame(r) {
-    r.players.forEach(p => { p.score = 0; p.correct = 0; });
-    r.qi = -1;
-    nextQuestion(r);
-  }
-  function nextQuestion(r) {
-    stop(r);
-    if (++r.qi >= r.quiz.questions.length) return endGame(r);
-    const q = r.quiz.questions[r.qi];
-    r.phase = 'question'; r.answers = new Map(); r.timeLeft = q.time; r.startedAt = Date.now();
-    emitState(r);
-    nsp.to(r.code).emit('question', questionPayload(r));
-    r.timer = setInterval(() => {
-      r.timeLeft--;
-      nsp.to(r.code).emit('tick', r.timeLeft);
-      if (r.timeLeft <= 0) endQuestion(r);
-    }, 1000);
-  }
+  // answer check shared by the link quizzes
   function isCorrect(q, value) {
     if (q.type === 'choice') return Number.isInteger(value) && value === q.correct;
     return typeof value === 'string' && q.answers.some(a => norm(a) === norm(value));
   }
-  function endQuestion(r) {
-    if (r.phase !== 'question') return;
-    stop(r);
-    const q = r.quiz.questions[r.qi];
-    const counts = q.options.map(() => 0);
-    const gains = {};
-    r.players.forEach(p => {
-      const a = r.answers.get(p.pid);
-      let gain = 0;
-      if (a) {
-        if (q.type === 'choice' && Number.isInteger(a.value) && counts[a.value] !== undefined) counts[a.value]++;
-        if (isCorrect(q, a.value)) {
-          const frac = Math.max(0, 1 - a.ms / (q.time * 1000));
-          gain = 500 + Math.round(500 * frac); p.score += gain; p.correct++;
-        }
-      }
-      gains[p.id] = { gain, answered: !!a, correct: !!a && gain > 0, value: a ? a.value : null };
-    });
-    r.phase = 'reveal'; r.timeLeft = REVEAL_TIME;
-    emitState(r);
-    nsp.to(r.code).emit('reveal', { correct: q.type === 'choice' ? q.correct : null, answers: q.answers, counts, gains, last: r.qi + 1 >= r.quiz.questions.length });
-    r.timer = setInterval(() => {
-      r.timeLeft--;
-      nsp.to(r.code).emit('tick', r.timeLeft);
-      if (r.timeLeft <= 0) nextQuestion(r);
-    }, 1000);
-  }
-  function endGame(r) {
-    stop(r); r.phase = 'end'; emitState(r); recordLive(r);
-  }
-
-  function room(code) {
-    if (!rooms.has(code)) rooms.set(code, { code, players: new Map(), phase: 'lobby', quizId: null, quiz: null, qi: -1, answers: new Map(), timeLeft: 0, timer: null, idle: null });
-    return rooms.get(code);
-  }
-
-  nsp.on('connection', socket => {
-    let r = null, me = null;
-    const mustBeAdmin = () => r && me && me.isAdmin;
-
-    socket.on('join', ({ name, code, admin, pid } = {}) => {
-      name = str(name, 20); code = str(code, 12).toUpperCase(); pid = str(pid, 40);
-      if (!name || !code || !pid) return socket.emit('joinError', 'Enter your name and room code');
-      r = room(code); clearTimeout(r.idle);
-      const wantAdmin = admin && admin === ADMIN_CODE;
-      if (admin && !wantAdmin) { r = null; return socket.emit('joinError', 'Wrong admin code'); }
-      me = r.players.get(pid);
-      if (me) { // reconnect: take over
-        if (me.socketId && me.socketId !== socket.id) nsp.sockets.get(me.socketId)?.disconnect(true);
-        me.socketId = socket.id; me.online = true; me.name = name;
-      } else {
-        let n = name, k = 2;
-        while ([...r.players.values()].some(p => p.name.toLowerCase() === n.toLowerCase())) n = `${name} (${k++})`;
-        me = { pid, id: crypto.randomBytes(4).toString('hex'), name: n, score: 0, correct: 0, online: true, isAdmin: false, socketId: socket.id };
-        r.players.set(pid, me);
-      }
-      if (wantAdmin) me.isAdmin = true;
-      socket.join(r.code);
-      socket.emit('joined', { id: me.id, isAdmin: me.isAdmin, code: r.code });
-      emitState(r);
-      if (r.phase === 'question') socket.emit('question', { ...questionPayload(r), answered: r.answers.has(pid) });
-      console.log(`[quiz join] ${me.name} -> ${r.code}${me.isAdmin ? ' (admin)' : ''}`);
-    });
-
-    socket.on('selectQuiz', id => {
-      if (!mustBeAdmin() || !['lobby', 'end'].includes(r.phase)) return;
-      const q = quizzes.find(x => x.id === id);
-      if (!q) return;
-      r.quizId = q.id; r.quiz = q; r.phase = 'lobby'; emitState(r);
-    });
-    socket.on('start', () => {
-      if (!mustBeAdmin() || !['lobby', 'end'].includes(r.phase) || !r.quiz) return;
-      // use the freshest copy of the quiz (it may have been edited since it was selected)
-      r.quiz = quizzes.find(x => x.id === r.quizId) || r.quiz;
-      startGame(r);
-    });
-    socket.on('next', () => { if (mustBeAdmin() && r.phase === 'reveal') nextQuestion(r); });
-    socket.on('skip', () => { if (mustBeAdmin() && r.phase === 'question') endQuestion(r); });
-    socket.on('backToLobby', () => { if (mustBeAdmin() && r.phase === 'end') { r.phase = 'lobby'; r.players.forEach(p => { p.score = 0; p.correct = 0; }); emitState(r); } });
-    socket.on('stopGame', () => { if (mustBeAdmin() && ['question', 'reveal'].includes(r.phase)) endGame(r); });
-
-    socket.on('answer', value => {
-      if (!r || !me || r.phase !== 'question' || r.answers.has(me.pid)) return;
-      const q = r.quiz.questions[r.qi];
-      if (q.type === 'choice') { value = parseInt(value); if (!(value >= 0 && value < q.options.length)) return; }
-      else value = str(value, 60);
-      if (value === '') return;
-      r.answers.set(me.pid, { value, ms: Date.now() - r.startedAt });
-      socket.emit('answered');
-      emitState(r);
-      if ([...r.players.values()].filter(p => p.online).every(p => r.answers.has(p.pid))) endQuestion(r);
-    });
-
-    socket.on('disconnect', () => {
-      if (!r || !me || me.socketId !== socket.id) return;
-      me.online = false;
-      const cur = r, who = me;
-      console.log(`[quiz leave] ${who.name} <- ${cur.code}`);
-      // in the lobby, forget players who don't come back quickly; during a game keep their score
-      setTimeout(() => {
-        if (!who.online && cur.phase === 'lobby' && cur.players.get(who.pid) === who) { cur.players.delete(who.pid); emitState(cur); }
-      }, 15000);
-      emitState(cur);
-      if (cur.phase === 'question' && [...cur.players.values()].some(p => p.online) &&
-          [...cur.players.values()].filter(p => p.online).every(p => cur.answers.has(p.pid))) endQuestion(cur);
-      if (![...cur.players.values()].some(p => p.online)) {
-        cur.idle = setTimeout(() => { stop(cur); rooms.delete(cur.code); }, 10 * 60 * 1000);
-      }
-    });
-  });
 };
