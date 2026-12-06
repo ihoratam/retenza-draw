@@ -9,7 +9,7 @@ async function jpost(url, body) {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
   const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || 'Error'), { status: r.status }); return d;
 }
-const msg = (title, text) => setScreen(`<div class="pad center"><h2 class="bigTitle">${esc(title)}</h2><p class="waitMsg">${esc(text)}</p><a class="btn-ghost" href="/" style="display:inline-block">&larr; All games</a></div>`);
+const msg = (title, text) => setScreen(`<div class="pad center"><h2 class="bigTitle">${esc(title)}</h2><p class="waitMsg">${esc(text)}</p></div>`);
 
 async function init() {
   if (!quizId) return msg('Quiz not found', 'This link is not complete. Ask the host for the correct link.');
@@ -90,13 +90,10 @@ async function submit(value) {
 
 function showEnd(r) {
   Bgm.duck(false); clearInterval(timerId);
-  const rows = r.leaderboard.map((p, i) => ({ ...p, place: i + 1 }));
-  const mine = r.rank ? `You are <b>#${r.rank}</b> of ${r.participants}` : '';
-  setScreen(`<div class="pad center"><div class="label">Quiz finished</div><h2 class="gradient-text bigTitle">${r.score} points</h2>
-    <p class="waitMsg">${r.correct} of ${r.total} correct${mine ? ' · ' + mine : ''}</p>
-    <div class="label" style="margin:18px 0 8px">Leaderboard</div>
-    <div class="fullBoard" style="margin-top:0">${rows.map(p => `<div class="mb"><span class="pl">${p.place}</span><span class="nm">${esc(p.name)}</span><span class="muted">${p.correct}/${p.total}</span><b>${p.score}</b></div>`).join('')}</div>
-    <div class="hostRow"><a class="btn-ghost" href="/">&larr; All games</a></div></div>`);
+  setScreen(`<div class="pad center endBox">
+    <h2 class="gradient-text bigTitle">Thank you!</h2>
+    <p class="endLine">You're all done.</p>
+    <div class="endScore"><span class="label">Your score</span><b>${r.score}</b></div></div>`);
   sessionStorage.removeItem(KEY);
 }
 
