@@ -62,7 +62,9 @@ async function showList() {
       <div class="bgmRow">${st.bgm ? `<audio controls preload="none" src="${st.bgm}"></audio><button id="bgmDel" class="btn-ghost small danger">Remove</button>` : '<span class="muted">No background music. Upload a track if you want one.</span>'}
         <label class="btn-primary small upl">${st.bgm ? 'Replace track' : 'Upload track'}<input id="bgmFile" type="file" accept="audio/*" hidden></label></div>
       <div class="hint">Optional. If you upload a track, it starts by itself when a player presses Start, plays quietly and pauses while a clip is playing. Players can mute it. Without an uploaded track there is no background music. Uploaded files are kept permanently only when a database is connected.</div></div>
-    <p class="hint" style="margin-top:16px">Tip: use Export to keep a backup of a quiz. On free hosting, quizzes created here can be reset when the service is redeployed; Import restores them.</p>`;
+    ${storageMode === 'files'
+      ? '<p class="hint" style="margin-top:16px">Tip: use Export to keep a backup of a quiz. While the storage is temporary, quizzes created here can be reset when the service restarts; Import restores them.</p>'
+      : '<p class="hint" style="margin-top:16px">Storage: database. Quizzes, images, clips, uploaded files and results are saved permanently.</p>'}`;
 
   $('newBtn').onclick = () => { quiz = { title: '', description: '', questions: [{ ...blankQ('choice'), _open: true }] }; showEditor(); };
   $('impBtn').onclick = () => $('importFile').click();
