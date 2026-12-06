@@ -89,12 +89,11 @@ async function submit(value) {
   setTimeout(() => loadQuestion().catch(e => msg('Connection problem', e.message)), 250);
 }
 
-function showEnd(r) {
-  Bgm.duck(false); clearInterval(timerId);
-  setScreen(`<div class="pad center endBox">
-    <h2 class="gradient-text bigTitle">Thank you!</h2>
-    <p class="endLine">You're all done.</p></div>`);
+function showEnd() {
+  clearInterval(timerId); Bgm.duck(true); // music stops at the end
   sessionStorage.removeItem(KEY);
+  document.body.classList.add('done');
+  document.body.insertAdjacentHTML('beforeend', '<div class="thanks"><h1 class="gradient-text">Thank you!</h1></div>');
 }
 
 init();

@@ -233,3 +233,8 @@ textarea.input { resize: vertical; min-height: 60px; font-family: inherit; }
 @keyframes snowFall { to { transform: translateY(calc(100vh + 80px)); } }
 @keyframes snowSway { from { transform: translateX(-14px) rotate(-20deg); } to { transform: translateX(14px) rotate(20deg); } }
 .hub, .soloWrap, .qwrap, #login { position: relative; z-index: 1; }
+
+/* final screen: only "Thank you!" across the whole screen */
+body.done nav, body.done .soloWrap { display: none; }
+.thanks { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: 20px; text-align: center; }
+.thanks h1 { margin: 0; font-size: clamp(44px, 13vw, 160px); line-height: 1.05; font-weight: 900; letter-spacing: -.02em; }
