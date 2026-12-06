@@ -70,6 +70,12 @@ function showEditor() {
       <button class="btn-ghost small" data-a="up">&uarr;</button><button class="btn-ghost small" data-a="down">&darr;</button><button class="btn-ghost small" data-a="dup">Duplicate</button><button class="btn-ghost small" data-a="del">Delete</button></div>
     <div class="field"><textarea class="input" data-f="text" maxlength="300" placeholder="Question text">${esc(q.text)}</textarea></div>
     <div class="field">${q.image ? `<img class="imgPrev" src="${q.image}" alt=""><div><button class="btn-ghost small" data-a="rmimg">Remove image</button></div>` : `<label class="btn-ghost small" style="align-self:flex-start;cursor:pointer">+ Add image<input type="file" accept="image/*" data-f="img" hidden></label>`}</div>
+    <div class="field"><div class="label">Clip (optional) — a film or song excerpt: YouTube link, or upload an audio/video file</div>
+      <input class="input" data-f="murl" placeholder="https://www.youtube.com/watch?v=…  or upload a file below" value="${esc(q.media ? q.media.url : '')}">
+      <div class="optRow" style="flex-wrap:wrap"><label class="btn-ghost small" style="cursor:pointer">Upload audio/video<input type="file" accept="audio/*,video/*" data-f="mfile" hidden></label>
+        <span class="label">from, sec</span><input class="input" type="number" min="0" data-f="mstart" value="${q.media ? q.media.start || 0 : 0}" style="flex:none;width:80px">
+        <span class="label">to, sec (0 = until the end)</span><input class="input" type="number" min="0" data-f="mend" value="${q.media ? q.media.end || 0 : 0}" style="flex:none;width:80px">
+        <label class="label" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-f="maudio" ${q.media && q.media.audioOnly ? 'checked' : ''}> Sound only (hide the picture)</label></div></div>
     ${q.type === 'choice' ? `<div class="label" style="margin-bottom:8px">Options (select the correct one)</div>
         ${q.options.map((o, k) => `<div class="optRow"><input type="radio" name="c${i}" ${q.correct === k ? 'checked' : ''} data-f="correct" data-k="${k}"><input class="input" data-f="opt" data-k="${k}" maxlength="100" placeholder="Option ${k + 1}" value="${esc(o)}">${q.options.length > 2 ? `<button class="btn-ghost small" data-a="rmopt" data-k="${k}">&times;</button>` : ''}</div>`).join('')}
         ${q.options.length < 6 ? '<button class="btn-ghost small" data-a="addopt">+ Add option</button>' : ''}`
@@ -96,13 +102,27 @@ function showEditor() {
     const i = +card.dataset.i, q = quiz.questions[i];
     card.querySelectorAll('[data-f]').forEach(el => {
       const f = el.dataset.f, k = +el.dataset.k;
-      if (f === 'type') el.onchange = () => { const nq = blankQ(el.value); nq.text = q.text; nq.image = q.image; nq.time = q.time; quiz.questions[i] = nq; showEditor(); };
+      if (f === 'type') el.onchange = () => { const nq = blankQ(el.value); nq.text = q.text; nq.image = q.image; nq.time = q.time; if (q.media) nq.media = q.media; quiz.questions[i] = nq; showEditor(); };
       else if (f === 'time') el.oninput = () => (q.time = +el.value);
       else if (f === 'text') el.oninput = () => (q.text = el.value);
       else if (f === 'opt') el.oninput = () => (q.options[k] = el.value);
       else if (f === 'correct') el.onchange = () => (q.correct = k);
       else if (f === 'tfc') el.onchange = () => (q.correct = k);
       else if (f === 'answers') el.oninput = () => (q.answers = el.value.split('\n'));
+      else if (f === 'murl') el.oninput = () => { const v = el.value.trim(); if (!v) delete q.media; else q.media = { ...(q.media || { start: 0, end: 0, audioOnly: false }), url: v }; };
+      else if (f === 'mstart') el.oninput = () => { if (q.media) q.media.start = +el.value || 0; };
+      else if (f === 'mend') el.oninput = () => { if (q.media) q.media.end = +el.value || 0; };
+      else if (f === 'maudio') el.onchange = () => { if (q.media) q.media.audioOnly = el.checked; };
+      else if (f === 'mfile') el.onchange = async () => {
+        const file = el.files[0]; if (!file) return;
+        if (file.size > 40 * 1024 * 1024) return toast('File is larger than 40 MB', true);
+        toast('Uploading…');
+        try {
+          const r = await fetch('/api/media', { method: 'POST', headers: { 'x-admin-code': code, 'Content-Type': file.type || 'application/octet-stream' }, body: file });
+          const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Upload failed');
+          q.media = { ...(q.media || { start: 0, end: 0, audioOnly: false }), url: d.url }; toast('Uploaded'); showEditor();
+        } catch (err) { toast(err.message, true); }
+      };
       else if (f === 'img') el.onchange = async () => { const file = el.files[0]; if (!file) return; try { q.image = await shrink(file); showEditor(); } catch { toast('Could not read the image', true); } };
     });
     card.querySelectorAll('[data-a]').forEach(b => b.onclick = e => {

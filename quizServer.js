@@ -26,6 +26,17 @@ function load() {
   try { quizzes = JSON.parse(fs.readFileSync(FILE, 'utf8')); if (!Array.isArray(quizzes)) throw 0; }
   catch { quizzes = SAMPLE; save(); }
 }
+// Quizzes bundled in the repo (seed/*.json) are added on start-up if missing, so they survive redeploys on hosts with a temporary disk.
+function addSeeds() {
+  let changed = false;
+  try {
+    for (const f of fs.readdirSync(path.join(__dirname, 'seed')).filter(f => f.endsWith('.json'))) {
+      const q = JSON.parse(fs.readFileSync(path.join(__dirname, 'seed', f), 'utf8'));
+      if (q.id && !quizzes.some(x => x.id === q.id)) { quizzes.push({ id: q.id, ...sanitize(q) }); changed = true; }
+    }
+  } catch (e) { if (e.code !== 'ENOENT') console.error('[quiz] seed failed:', e.message); }
+  if (changed) save();
+}
 function save() {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -44,6 +55,10 @@ function sanitize(q) {
       time: Math.min(120, Math.max(5, parseInt(x.time) || 20)),
       options: [], correct: 0, answers: []
     };
+    const m = x.media;
+    if (m && typeof m.url === 'string' && /^(\/media\/[\w.\-]+|https?:\/\/\S+)$/.test(m.url.trim()) && m.url.length < 400) {
+      out.media = { url: m.url.trim(), start: Math.min(7200, Math.max(0, parseInt(m.start) || 0)), end: Math.min(7200, Math.max(0, parseInt(m.end) || 0)), audioOnly: !!m.audioOnly };
+    }
     if (type === 'choice') {
       out.options = (Array.isArray(x.options) ? x.options : []).map(o => str(o, 100)).filter(Boolean).slice(0, 6);
       out.correct = Math.min(Math.max(0, parseInt(x.correct) || 0), Math.max(0, out.options.length - 1));
@@ -58,11 +73,25 @@ function sanitize(q) {
 const norm = s => String(s).toLowerCase().replace(/ё/g, 'е').replace(/[.,!?;:"'«»()]/g, '').replace(/\s+/g, ' ').trim();
 
 module.exports = function attach(app, io, ADMIN_CODE) {
-  load();
+  load(); addSeeds();
   const isAdmin = req => req.get('x-admin-code') === ADMIN_CODE;
   const guard = (req, res, next) => (isAdmin(req) ? next() : res.status(403).json({ error: 'Wrong admin code' }));
   const json = express.json({ limit: '5mb' });
 
+  // clips uploaded from the builder (audio/video). Note: on hosts with a temporary disk they are lost on redeploy.
+  const MEDIA_DIR = path.join(DATA_DIR, 'media');
+  const EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+  app.use('/media', express.static(MEDIA_DIR));
+  app.post('/api/media', guard, express.raw({ type: () => true, limit: '40mb' }), (req, res) => {
+    const ext = EXT[String(req.get('content-type') || '').split(';')[0].toLowerCase()];
+    if (!ext || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Unsupported file. Use mp3, m4a, wav, ogg, mp4 or webm (max 40 MB).' });
+    try {
+      fs.mkdirSync(MEDIA_DIR, { recursive: true });
+      const name = crypto.randomBytes(8).toString('hex') + '.' + ext;
+      fs.writeFileSync(path.join(MEDIA_DIR, name), req.body);
+      res.json({ url: '/media/' + name });
+    } catch (e) { res.status(500).json({ error: 'Could not save the file' }); }
+  });
   app.get('/api/admin-check', guard, (req, res) => res.json({ ok: true }));
   app.get('/api/quizzes', (req, res) => res.json(quizzes.map(q => ({ id: q.id, title: q.title, description: q.description, count: q.questions.length }))));
   app.get('/api/quizzes/:id', guard, (req, res) => {
@@ -99,7 +128,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   const stop = r => { clearInterval(r.timer); r.timer = null; };
   const questionPayload = r => {
     const q = r.quiz.questions[r.qi];
-    return { index: r.qi + 1, total: r.quiz.questions.length, type: q.type, text: q.text, image: q.image, options: q.options, time: q.time, timeLeft: r.timeLeft };
+    return { index: r.qi + 1, total: r.quiz.questions.length, type: q.type, text: q.text, image: q.image, options: q.options, time: q.time, timeLeft: r.timeLeft, media: q.media || null };
   };
 
   function startGame(r) {

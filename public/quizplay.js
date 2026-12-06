@@ -36,7 +36,7 @@ socket.on('joinError', t => { joined = null; sessionStorage.removeItem('qjoin');
 socket.on('joined', info => {
   me = info;
   sessionStorage.setItem('qjoin', JSON.stringify(joined));
-  $('login').hidden = true; $('game').hidden = false;
+  $('login').hidden = true; $('game').hidden = false; Bgm.start();
   $('roomInfo').textContent = 'Room ' + info.code + (info.isAdmin ? ' · host' : '');
   screenKey = '';
 });
@@ -87,6 +87,7 @@ function renderScreen() {
 }
 
 async function renderLobby(el) {
+  Bgm.duck(false);
   const admin = me.isAdmin;
   el.innerHTML = `<div class="pad center">
     <div class="label">Room code</div><div class="bigCode">${esc(st.code)}</div>
@@ -111,6 +112,7 @@ function renderQuestion(el) {
     <div class="bar"><i id="bf" style="width:${q.timeLeft / q.time * 100}%"></i></div>
     <h2 class="qtext">${esc(q.text)}</h2>
     ${q.image ? `<img class="qimg" src="${q.image}" alt="">` : ''}
+    ${mediaHtml(q.media)}
     ${q.type === 'choice'
       ? `<div class="opts">${q.options.map((o, i) => `<button class="opt c${i}" data-i="${i}"><span class="ltr">${LETTERS[i]}</span><span>${esc(o)}</span></button>`).join('')}</div>`
       : `<div class="textAns"><input id="ans" class="input" placeholder="Type your answer…" maxlength="60" autocomplete="off"><button id="sendAns" class="btn-primary">Send</button></div>`}
@@ -124,6 +126,7 @@ function renderQuestion(el) {
   }
   if (me.isAdmin) { $('skipBtn').onclick = () => socket.emit('skip'); $('stopBtn').onclick = () => confirm('Stop the quiz now?') && socket.emit('stopGame'); }
   if (answered) lockAnswer();
+  Bgm.duck(!!q.media); startMedia(q.media);
 }
 function lockAnswer() {
   const el = $('screen');
@@ -133,6 +136,7 @@ function lockAnswer() {
 }
 
 function renderReveal(el) {
+  Bgm.duck(false);
   const q = curQ, g = rv.gains[me.id] || { gain: 0, answered: false };
   const top = ranks(sorted()).slice(0, 5);
   const verdict = g.gain > 0 ? `<div class="verdict ok">Correct! +${g.gain} points</div>` : g.answered ? '<div class="verdict bad">Not this time</div>' : '<div class="verdict bad">Time is up — no answer</div>';
@@ -152,6 +156,7 @@ function renderReveal(el) {
 }
 
 function renderEnd(el) {
+  Bgm.duck(false);
   const list = ranks(sorted());
   const podium = list.filter(p => p.place <= 3);
   el.innerHTML = `<div class="pad center">
@@ -162,3 +167,55 @@ function renderEnd(el) {
   </div>`;
   if (me.isAdmin) { $('againBtn').onclick = () => socket.emit('start'); $('lobbyBtn').onclick = () => socket.emit('backToLobby'); }
 }
+
+// ---------- clips (YouTube link or audio/video file) ----------
+function ytId(u) { const m = String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([\w-]{11})/); return m ? m[1] : null; }
+function mediaHtml(m) {
+  if (!m) return '';
+  const id = ytId(m.url);
+  const hide = m.audioOnly ? ' hideVid' : '';
+  if (id) return `<div class="clip${hide}" data-yt="${id}"><div class="clipBox"><iframe id="ytf" allow="autoplay; encrypted-media" allowfullscreen referrerpolicy="origin"></iframe></div>${m.audioOnly ? '<div class="listen">Listen to the clip…</div>' : ''}<button id="replay" class="btn-ghost small">&#8635; Replay</button></div>`;
+  const video = /\.(mp4|webm|mov)(\?|#|$)/i.test(m.url);
+  return `<div class="clip${hide}">${video ? '<video id="mel" playsinline></video>' : ''}${!video || m.audioOnly ? '' : ''}${video ? '' : '<audio id="mel"></audio><div class="listen">Listen to the clip…</div>'}<button id="replay" class="btn-ghost small">&#8635; Replay</button></div>`;
+}
+function startMedia(m) {
+  if (!m) return;
+  const box = document.querySelector('.clip'); if (!box) return;
+  const play = () => {
+    const yt = box.dataset.yt;
+    if (yt) {
+      const f = $('ytf'); const q = new URLSearchParams({ autoplay: 1, start: m.start || 0, rel: 0, playsinline: 1, modestbranding: 1 });
+      if (m.end) q.set('end', m.end);
+      f.src = 'https://www.youtube-nocookie.com/embed/' + yt + '?' + q + '&_=' + Date.now();
+      return;
+    }
+    const el = $('mel'); if (!el) return;
+    if (!el.src) el.src = m.url;
+    el.currentTime = m.start || 0;
+    el.ontimeupdate = () => { if (m.end && el.currentTime >= m.end) { el.pause(); } };
+    const p = el.play(); if (p && p.catch) p.catch(() => {});
+  };
+  $('replay').onclick = play;
+  play();
+}
+
+// ---------- background music (optional: put a file named quiz-music.mp3 into public/) ----------
+const Bgm = (() => {
+  const a = new Audio('quiz-music.mp3'); a.loop = true; a.preload = 'none';
+  let ok = false, ducked = false, muted = localStorage.getItem('qmuted') === '1';
+  let vol = parseFloat(localStorage.getItem('qvol')); if (!(vol >= 0 && vol <= 1)) vol = 0.3;
+  const sync = () => { a.volume = vol; a.muted = muted; const want = ok && !ducked && !muted; if (want && a.paused) { const p = a.play(); if (p && p.catch) p.catch(() => {}); } else if (!want && !a.paused) a.pause(); };
+  const ui = () => { const b = $('bgmBtn'), r = $('bgmVol'); if (!b) return; b.hidden = r.hidden = !ok; b.textContent = muted ? '\u{1F507}' : '\u{1F50A}'; r.value = Math.round(vol * 100); };
+  fetch('quiz-music.mp3', { method: 'HEAD' }).then(r => { ok = r.ok && /audio|mpeg|octet/.test(r.headers.get('content-type') || 'audio'); ui(); sync(); }).catch(() => {});
+  document.addEventListener('click', () => sync(), { once: false });
+  return {
+    start() { ui(); sync(); },
+    duck(v) { ducked = v; sync(); },
+    toggle() { muted = !muted; localStorage.setItem('qmuted', muted ? '1' : '0'); ui(); sync(); },
+    setVol(v) { vol = v / 100; localStorage.setItem('qvol', vol); if (muted && v > 0) { muted = false; localStorage.setItem('qmuted', '0'); } ui(); sync(); }
+  };
+})();
+window.addEventListener('DOMContentLoaded', () => {
+  $('bgmBtn').onclick = () => Bgm.toggle();
+  $('bgmVol').oninput = e => Bgm.setVol(+e.target.value);
+});
