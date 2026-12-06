@@ -8,3 +8,5 @@ services:
     envVars:
       - key: ADMIN_CODE
         sync: false   # set your secret admin code in the Render dashboard
+      - key: DATABASE_URL
+        sync: false   # connection string of a free Postgres database (Neon/Supabase) so quizzes and results are kept

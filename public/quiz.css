@@ -270,3 +270,5 @@ body.done nav, body.done .soloWrap { display: none; }
 .pad.qscreen .qmain .qtext { margin: 0; font-size: 25px; line-height: 1.35; font-weight: 800; text-wrap: balance; }
 .qnote p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
 @media (max-width: 800px) { .qctx p { font-size: 15px; } .pad.qscreen .qmain .qtext { font-size: 21px; } }
+
+.warnBox { margin-bottom: 20px; padding: 14px 18px; border-radius: 14px; background: var(--warn-bg); border: 1px solid var(--warn-bd); color: var(--warn); font-size: 13px; line-height: 1.55; }

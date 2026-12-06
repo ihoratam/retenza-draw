@@ -3,34 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
-
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-const FILE = path.join(DATA_DIR, 'quizzes.json');
-
-
-let quizzes = [];
-function load() {
-  try { quizzes = JSON.parse(fs.readFileSync(FILE, 'utf8')); if (!Array.isArray(quizzes)) throw 0; }
-  catch { quizzes = []; save(); }
-}
-// Quizzes bundled in the repo (seed/*.json) are added on start-up if missing, so they survive redeploys on hosts with a temporary disk.
-function addSeeds() {
-  let changed = false;
-  try {
-    for (const f of fs.readdirSync(path.join(__dirname, 'seed')).filter(f => f.endsWith('.json'))) {
-      const q = JSON.parse(fs.readFileSync(path.join(__dirname, 'seed', f), 'utf8'));
-      if (q.id && !quizzes.some(x => x.id === q.id)) { quizzes.push({ id: q.id, active: q.active === true, ...sanitize(q) }); changed = true; }
-    }
-  } catch (e) { if (e.code !== 'ENOENT') console.error('[quiz] seed failed:', e.message); }
-  if (changed) save();
-}
-function save() {
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', JSON.stringify(quizzes));
-    fs.renameSync(FILE + '.tmp', FILE);
-  } catch (e) { console.error('[quiz] save failed:', e.message); }
-}
+const store = require('./store');
 
 const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 function sanitize(q) {
@@ -59,26 +32,84 @@ function sanitize(q) {
 
 const norm = s => String(s).toLowerCase().replace(/ё/g, 'е').replace(/[.,!?;:"'«»()]/g, '').replace(/\s+/g, ' ').trim();
 
+// Returns a promise that resolves when the stored data is loaded; start listening only after that.
 module.exports = function attach(app, io, ADMIN_CODE) {
-  load(); addSeeds();
+  let quizzes = [], results = [], settings = {};
+
+  // writes go through one queue so they never overlap; callers can await the result
+  let chain = Promise.resolve();
+  const persist = (key, value) => {
+    const snapshot = JSON.stringify(value);
+    const p = chain.then(() => store.set(key, snapshot));
+    chain = p.catch(() => {});
+    return p;
+  };
+  const saveQuizzes = () => persist('quizzes', quizzes);
+  const saveSettings = () => persist('settings', settings);
+  const saveResults = () => persist('results', results.slice(-20000)).catch(e => console.error('[quiz] results save failed:', e.message));
+  const fail = (res, e) => { console.error('[quiz] storage error:', e.message); res.status(500).json({ error: 'Could not save to storage. Try again.' }); };
+
+  // Quizzes bundled in the repo (seed/*.json) are added if missing, except ones the host deleted.
+  async function addSeeds() {
+    let changed = false;
+    try {
+      for (const f of fs.readdirSync(path.join(__dirname, 'seed')).filter(f => f.endsWith('.json'))) {
+        const q = JSON.parse(fs.readFileSync(path.join(__dirname, 'seed', f), 'utf8'));
+        if (q.id && !quizzes.some(x => x.id === q.id) && !(settings.deleted || []).includes(q.id)) { quizzes.push({ id: q.id, active: q.active === true, ...sanitize(q) }); changed = true; }
+      }
+    } catch (e) { if (e.code !== 'ENOENT') console.error('[quiz] seed failed:', e.message); }
+    if (changed) await saveQuizzes();
+  }
+
+  async function init() {
+    await store.init();
+    const q = await store.get('quizzes'), r = await store.get('results'), s = await store.get('settings');
+    quizzes = Array.isArray(q) ? q : []; results = Array.isArray(r) ? r : []; settings = s && typeof s === 'object' ? s : {};
+    await addSeeds();
+    console.log(`[quiz] loaded ${quizzes.length} quiz(es), ${results.length} result(s)`);
+  }
+
   const isAdmin = req => req.get('x-admin-code') === ADMIN_CODE;
   const guard = (req, res, next) => (isAdmin(req) ? next() : res.status(403).json({ error: 'Wrong admin code' }));
   const json = express.json({ limit: '5mb' });
+  const raw = express.raw({ type: () => true, limit: '40mb' });
 
-  // clips uploaded from the builder (audio/video). Note: on hosts with a temporary disk they are lost on redeploy.
-  const MEDIA_DIR = path.join(DATA_DIR, 'media');
+  // ---------- uploaded clips and background music ----------
   const EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
-  app.use('/media', express.static(MEDIA_DIR));
-  app.post('/api/media', guard, express.raw({ type: () => true, limit: '40mb' }), (req, res) => {
-    const ext = EXT[String(req.get('content-type') || '').split(';')[0].toLowerCase()];
+  const mimeOf = req => String(req.get('content-type') || '').split(';')[0].toLowerCase();
+  if (!process.env.DATABASE_URL) app.use('/media', express.static(store.MEDIA_DIR));
+  else {
+    // media stored in the database, served with Range support so audio/video can start at a given second
+    const cache = new Map();
+    app.get('/media/:name', async (req, res) => {
+      const name = req.params.name;
+      if (!/^[\w.\-]+$/.test(name)) return res.sendStatus(404);
+      try {
+        let m = cache.get(name);
+        if (!m) { m = await store.getMedia(name); if (!m) return res.sendStatus(404); cache.set(name, m); if (cache.size > 4) cache.delete(cache.keys().next().value); }
+        const buf = m.data, size = buf.length;
+        res.set({ 'Content-Type': m.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400' });
+        const rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+        if (rg) {
+          let start = rg[1] === '' ? Math.max(0, size - parseInt(rg[2] || '0')) : parseInt(rg[1]);
+          let end = rg[1] === '' || rg[2] === '' ? size - 1 : Math.min(parseInt(rg[2]), size - 1);
+          if (start > end || start >= size) return res.status(416).set('Content-Range', `bytes */${size}`).end();
+          return res.status(206).set({ 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 }).end(buf.subarray(start, end + 1));
+        }
+        res.set('Content-Length', size).end(buf);
+      } catch (e) { console.error('[media]', e.message); res.sendStatus(500); }
+    });
+  }
+  app.post('/api/media', guard, raw, async (req, res) => {
+    const mime = mimeOf(req), ext = EXT[mime];
     if (!ext || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Unsupported file. Use mp3, m4a, wav, ogg, mp4 or webm (max 40 MB).' });
     try {
-      fs.mkdirSync(MEDIA_DIR, { recursive: true });
       const name = crypto.randomBytes(8).toString('hex') + '.' + ext;
-      fs.writeFileSync(path.join(MEDIA_DIR, name), req.body);
+      await store.putMedia(name, mime, req.body);
       res.json({ url: '/media/' + name });
-    } catch (e) { res.status(500).json({ error: 'Could not save the file' }); }
+    } catch (e) { fail(res, e); }
   });
+
   // tells the builder whether a YouTube video can be embedded (many official videos block it)
   app.get('/api/yt-check', guard, async (req, res) => {
     const u = String(req.query.url || '');
@@ -92,51 +123,54 @@ module.exports = function attach(app, io, ADMIN_CODE) {
       res.json({ ok: null, reason: 'Could not check this link' });
     } catch { res.json({ ok: null, reason: 'Could not check this link' }); }
   });
-  app.get('/api/admin-check', guard, (req, res) => res.json({ ok: true }));
+
+  // ---------- quizzes ----------
+  app.get('/api/admin-check', guard, (req, res) => res.json({ ok: true, storage: store.usingDb() ? 'database' : 'files' }));
   app.get('/api/quizzes', (req, res) => res.json(quizzes.map(q => ({ id: q.id, title: q.title, description: q.description, count: q.questions.length, active: !!q.active }))));
   app.get('/api/quizzes/:id', guard, (req, res) => {
     const q = quizzes.find(x => x.id === req.params.id);
     q ? res.json(q) : res.status(404).json({ error: 'Not found' });
   });
-  app.post('/api/quizzes', guard, json, (req, res) => {
+  app.post('/api/quizzes', guard, json, async (req, res) => {
     const q = { id: crypto.randomUUID(), active: false, ...sanitize(req.body || {}) };
     if (!q.questions.length) return res.status(400).json({ error: 'Add at least one complete question' });
-    quizzes.push(q); save(); res.json(q);
+    quizzes.push(q);
+    try { await saveQuizzes(); res.json(q); } catch (e) { quizzes = quizzes.filter(x => x !== q); fail(res, e); }
   });
-  app.put('/api/quizzes/:id', guard, json, (req, res) => {
+  app.put('/api/quizzes/:id', guard, json, async (req, res) => {
     const i = quizzes.findIndex(x => x.id === req.params.id);
     if (i < 0) return res.status(404).json({ error: 'Not found' });
     const q = { id: quizzes[i].id, active: !!quizzes[i].active, ...sanitize(req.body || {}) };
     if (!q.questions.length) return res.status(400).json({ error: 'Add at least one complete question' });
-    quizzes[i] = q; save(); res.json(q);
+    const prev = quizzes[i]; quizzes[i] = q;
+    try { await saveQuizzes(); res.json(q); } catch (e) { quizzes[i] = prev; fail(res, e); }
   });
-  app.delete('/api/quizzes/:id', guard, (req, res) => {
-    quizzes = quizzes.filter(x => x.id !== req.params.id); save(); res.json({ ok: true });
+  app.delete('/api/quizzes/:id', guard, async (req, res) => {
+    const id = req.params.id; quizzes = quizzes.filter(x => x.id !== id);
+    settings.deleted = [...new Set([...(settings.deleted || []), id])].slice(-200); // so a bundled quiz does not come back
+    try { await saveQuizzes(); await saveSettings(); res.json({ ok: true }); } catch (e) { fail(res, e); }
+  });
+  app.post('/api/quizzes/:id/active', guard, json, async (req, res) => {
+    const q = quizzes.find(x => x.id === req.params.id);
+    if (!q) return res.status(404).json({ error: 'Not found' });
+    const prev = q.active; q.active = !!(req.body && req.body.active);
+    try { await saveQuizzes(); res.json({ id: q.id, active: q.active }); } catch (e) { q.active = prev; fail(res, e); }
   });
 
-  // background music for the quiz, uploaded from the dashboard (stored next to the clips)
-  const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
-  let settings = {};
-  try { settings = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {}; } catch { settings = {}; }
-  const saveSettings = () => { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings)); } catch (e) { console.error('[quiz] settings save failed:', e.message); } };
+  // ---------- background music (uploaded in the dashboard) ----------
   app.get('/api/settings', (req, res) => res.json({ bgm: settings.bgm || null }));
-  app.post('/api/settings/bgm', guard, express.raw({ type: () => true, limit: '40mb' }), (req, res) => {
-    const type = String(req.get('content-type') || '').split(';')[0].toLowerCase(), ext = EXT[type];
-    if (!ext || !type.startsWith('audio/') || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Upload an audio file (mp3, m4a, wav or ogg, max 40 MB).' });
+  app.post('/api/settings/bgm', guard, raw, async (req, res) => {
+    const mime = mimeOf(req), ext = EXT[mime];
+    if (!ext || !mime.startsWith('audio/') || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Upload an audio file (mp3, m4a, wav or ogg, max 40 MB).' });
     try {
-      fs.mkdirSync(MEDIA_DIR, { recursive: true });
       const name = 'bgm-' + crypto.randomBytes(6).toString('hex') + '.' + ext;
-      fs.writeFileSync(path.join(MEDIA_DIR, name), req.body);
-      settings.bgm = '/media/' + name; saveSettings(); res.json({ bgm: settings.bgm });
-    } catch { res.status(500).json({ error: 'Could not save the file' }); }
+      await store.putMedia(name, mime, req.body);
+      settings.bgm = '/media/' + name; await saveSettings(); res.json({ bgm: settings.bgm });
+    } catch (e) { fail(res, e); }
   });
-  app.delete('/api/settings/bgm', guard, (req, res) => { settings.bgm = null; saveSettings(); res.json({ ok: true }); });
+  app.delete('/api/settings/bgm', guard, async (req, res) => { settings.bgm = null; try { await saveSettings(); res.json({ ok: true }); } catch (e) { fail(res, e); } });
 
-  // ---------- activate / deactivate, results, shareable solo play ----------
-  const RESULTS_FILE = path.join(DATA_DIR, 'results.json');
-  let results = [];
-  try { results = JSON.parse(fs.readFileSync(RESULTS_FILE, 'utf8')); if (!Array.isArray(results)) results = []; } catch { results = []; }
-  const saveResults = () => { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(RESULTS_FILE, JSON.stringify(results.slice(-5000))); } catch (e) { console.error('[quiz] results save failed:', e.message); } };
+  // ---------- results ----------
   const board = quizId => {
     const best = new Map();
     results.filter(x => x.quizId === quizId).forEach(x => {
@@ -145,26 +179,25 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     });
     return [...best.values()].sort((a, b) => b.score - a.score || (a.ms || 1e9) - (b.ms || 1e9));
   };
-
-  app.post('/api/quizzes/:id/active', guard, json, (req, res) => {
-    const q = quizzes.find(x => x.id === req.params.id);
-    if (!q) return res.status(404).json({ error: 'Not found' });
-    q.active = !!(req.body && req.body.active); save(); res.json({ id: q.id, active: q.active });
-  });
   app.get('/api/quizzes/:id/results', guard, (req, res) => {
     res.json(results.filter(x => x.quizId === req.params.id).sort((a, b) => b.score - a.score || (a.ms || 1e9) - (b.ms || 1e9)));
   });
-  app.delete('/api/quizzes/:id/results', guard, (req, res) => {
-    results = results.filter(x => x.quizId !== req.params.id); saveResults(); res.json({ ok: true });
+  app.delete('/api/quizzes/:id/results', guard, async (req, res) => {
+    results = results.filter(x => x.quizId !== req.params.id);
+    try { await persist('results', results.slice(-20000)); res.json({ ok: true }); } catch (e) { fail(res, e); }
   });
 
-  // solo play through a shared link: the server keeps the answers, the browser only gets the questions
+  // ---------- solo play through a shared link: the server keeps the answers, the browser only gets the questions ----------
   const attempts = new Map();
   setInterval(() => { const old = Date.now() - 3 * 3600 * 1000; attempts.forEach((a, k) => { if (a.at < old) attempts.delete(k); }); }, 10 * 60 * 1000).unref();
   const summary = a => {
     const b = board(a.quiz.id), rank = b.findIndex(x => x.name.toLowerCase() === a.name.toLowerCase()) + 1;
     return { score: a.score, correct: a.correct, total: a.quiz.questions.length, rank, participants: b.length, leaderboard: b.slice(0, 10).map(x => ({ name: x.name, score: x.score, correct: x.correct, total: x.total })) };
   };
+  function isCorrect(q, value) {
+    if (q.type === 'choice') return Number.isInteger(value) && value === q.correct;
+    return typeof value === 'string' && q.answers.some(a => norm(a) === norm(value));
+  }
   app.get('/api/play/attempt/:aid/question', (req, res) => {
     const a = attempts.get(req.params.aid);
     if (!a) return res.status(404).json({ error: 'Session expired' });
@@ -212,9 +245,5 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     res.json({ aid, total: q.questions.length });
   });
 
-  // answer check shared by the link quizzes
-  function isCorrect(q, value) {
-    if (q.type === 'choice') return Number.isInteger(value) && value === q.correct;
-    return typeof value === 'string' && q.answers.some(a => norm(a) === norm(value));
-  }
+  return init();
 };

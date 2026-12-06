@@ -18,7 +18,7 @@ const rooms = new Map();
 // Only players who enter this code on the login screen are admins (can start the game).
 // Change it: ADMIN_CODE=yourcode npm start
 const ADMIN_CODE = process.env.ADMIN_CODE || 'retenza-admin';
-require('./quizServer')(app, io, ADMIN_CODE); // quiz platform: builder API + live quiz games on /quiz
+const quizReady = require('./quizServer')(app, io, ADMIN_CODE); // quizzes: builder API, shareable links, results
 const BOOT = Date.now(); // lets clients detect a restarted/updated server
 
 const pick = (arr, n) => [...arr].sort(() => Math.random() - 0.5).slice(0, n);
@@ -285,4 +285,6 @@ io.on('connection', socket => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, '0.0.0.0', () => console.log(`Game running: http://localhost:${PORT}`));
+quizReady
+  .then(() => server.listen(PORT, '0.0.0.0', () => console.log(`Game running: http://localhost:${PORT}`)))
+  .catch(e => { console.error('Startup failed:', e); process.exit(1); });

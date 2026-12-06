@@ -3,6 +3,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 let code = sessionStorage.getItem('qadmin') || '';
 let quiz = null; // quiz being edited
+let storageMode = 'database';
 
 const api = async (method, url, body) => {
   const r = await fetch(url, { method, headers: { 'x-admin-code': code, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -17,7 +18,7 @@ function toast(t, bad) {
 
 async function enter() {
   code = $('adminCode').value.trim() || code;
-  try { await api('GET', '/api/admin-check'); } catch { $('gateErr').textContent = 'Wrong admin code'; $('gateErr').hidden = false; return; }
+  try { const r = await api('GET', '/api/admin-check'); storageMode = r.storage; } catch { $('gateErr').textContent = 'Wrong admin code'; $('gateErr').hidden = false; return; }
   sessionStorage.setItem('qadmin', code);
   $('gate').hidden = true; $('app').hidden = false; showList();
 }
@@ -40,6 +41,7 @@ async function showList() {
   quiz = null;
   const [list, st] = await Promise.all([fetch('/api/quizzes').then(r => r.json()), fetch('/api/settings').then(r => r.json()).catch(() => ({}))]);
   $('app').innerHTML = `
+    ${storageMode === 'files' && !/^(localhost|127\.)/.test(location.hostname) ? '<div class="warnBox"><b>Temporary storage.</b> Quizzes, results and uploaded files are kept on the server&rsquo;s temporary disk and will be lost when the service restarts or is updated. Connect a database (the DATABASE_URL setting) to keep them for good. Until then, download results (CSV) and use Export.</div>' : ''}
     <div class="pageHead"><div><h1>Your quizzes</h1>
       <p class="muted">Share a quiz link with the team. <b>Active</b> quizzes can be opened by link, <b>Inactive</b> ones are closed.</p></div>
       <div class="headBtns"><button id="impBtn" class="btn-ghost">Import JSON</button><button id="newBtn" class="btn-primary">+ New quiz</button></div></div>
