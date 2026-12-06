@@ -110,19 +110,36 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     } catch (e) { fail(res, e); }
   });
 
-  // tells the builder whether a YouTube video can be embedded (many official videos block it)
-  app.get('/api/yt-check', guard, async (req, res) => {
-    const u = String(req.query.url || '');
-    if (!/^https?:\/\/((www|m|music)\.)?(youtube\.com|youtu\.be)\//i.test(u)) return res.json({ ok: null, reason: '' });
+  // tells the builder whether a clip link will play: a YouTube video that allows embedding, or a direct audio/video file
+  async function checkDirect(u) {
+    let url; try { url = new URL(u); } catch { return { ok: false, reason: 'This is not a valid link.' }; }
+    const h = url.hostname.toLowerCase();
+    if (!/^https?:$/.test(url.protocol) || /^(localhost|.*\.local|.*\.internal)$/.test(h) || /^(\[|127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return { ok: false, reason: 'This address cannot be used.' };
+    try {
+      const r = await fetch(u, { headers: { Range: 'bytes=0-1' }, redirect: 'follow', signal: AbortSignal.timeout(8000) });
+      const ct = String(r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      try { if (r.body) await r.body.cancel(); } catch {}
+      if (!r.ok && r.status !== 206) return { ok: false, reason: 'The site answered with an error (' + r.status + ').' };
+      if (/^(audio|video)\//.test(ct) || (ct === 'application/octet-stream' && /\.(mp3|m4a|wav|ogg|mp4|webm|mov)(\?|#|$)/i.test(u))) return { ok: true, kind: 'file', title: ct };
+      if (ct === 'text/html') return { ok: false, reason: 'This link is a web page, not an audio/video file. Use a YouTube link, a direct link to an .mp3 / .mp4 file, or upload the file.' };
+      return { ok: false, reason: 'This link is not an audio/video file (' + (ct || 'unknown type') + ').' };
+    } catch { return { ok: null, reason: 'Could not reach this link.' }; }
+  }
+  const linkCheck = async (req, res) => {
+    const u = String(req.query.url || '').trim();
+    if (!u || u.startsWith('/media/')) return res.json({ ok: null, reason: '' });
     if (typeof fetch !== 'function') return res.json({ ok: null, reason: 'Could not check this link' });
+    if (!/^https?:\/\/((www|m|music)\.)?(youtube\.com|youtu\.be)\//i.test(u)) return res.json(await checkDirect(u));
     try {
       const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(u), { signal: AbortSignal.timeout(8000) });
-      if (r.ok) { const d = await r.json().catch(() => ({})); return res.json({ ok: true, title: d.title || '' }); }
+      if (r.ok) { const d = await r.json().catch(() => ({})); return res.json({ ok: true, kind: 'youtube', title: d.title || '' }); }
       if (r.status === 401 || r.status === 403) return res.json({ ok: false, reason: 'The owner has disabled embedding for this video. It will not play in the quiz. Pick another video or upload a file.' });
       if (r.status === 404) return res.json({ ok: false, reason: 'Video not found, or it is private.' });
       res.json({ ok: null, reason: 'Could not check this link' });
     } catch { res.json({ ok: null, reason: 'Could not check this link' }); }
-  });
+  };
+  app.get('/api/link-check', guard, linkCheck);
+  app.get('/api/yt-check', guard, linkCheck);
 
   // ---------- quizzes ----------
   app.get('/api/admin-check', guard, (req, res) => res.json({ ok: true, storage: store.usingDb() ? 'database' : 'files' }));

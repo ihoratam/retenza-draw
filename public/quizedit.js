@@ -59,9 +59,9 @@ async function showList() {
         <button class="btn-ghost small danger" data-act="del" data-id="${q.id}">Delete</button></div></div>`).join('')
       : '<p class="muted">No quizzes yet. Create the first one.</p>'}
     <div class="panel card" style="margin-top:24px"><div class="sectT">Background music</div>
-      <div class="bgmRow">${st.bgm ? `<audio controls preload="none" src="${st.bgm}"></audio><button id="bgmDel" class="btn-ghost small danger">Remove</button>` : '<span class="muted">No track uploaded &mdash; the bundled New Year track is used.</span>'}
+      <div class="bgmRow">${st.bgm ? `<audio controls preload="none" src="${st.bgm}"></audio><button id="bgmDel" class="btn-ghost small danger">Remove</button>` : '<span class="muted">No background music. Upload a track if you want one.</span>'}
         <label class="btn-primary small upl">${st.bgm ? 'Replace track' : 'Upload track'}<input id="bgmFile" type="file" accept="audio/*" hidden></label></div>
-      <div class="hint">Starts by itself when a player presses Start, plays quietly and pauses while a clip is playing. Players can mute it. <b>If you upload nothing, a bundled New Year track (&ldquo;Jingle Bells (Calm)&rdquo;, Kevin MacLeod, CC BY 3.0) plays.</b> On free hosting an uploaded track is lost when the service is redeployed; for a permanent one put a file named <b>quiz-music.mp3</b> into the <b>public</b> folder.</div></div>
+      <div class="hint">Optional. If you upload a track, it starts by itself when a player presses Start, plays quietly and pauses while a clip is playing. Players can mute it. Without an uploaded track there is no background music. Uploaded files are kept permanently only when a database is connected.</div></div>
     <p class="hint" style="margin-top:16px">Tip: use Export to keep a backup of a quiz. On free hosting, quizzes created here can be reset when the service is redeployed; Import restores them.</p>`;
 
   $('newBtn').onclick = () => { quiz = { title: '', description: '', questions: [{ ...blankQ('choice'), _open: true }] }; showEditor(); };
@@ -129,17 +129,17 @@ function blankQ(type) {
 const ytCache = {};
 async function checkYt(url) {
   if (url in ytCache) return ytCache[url];
-  try { ytCache[url] = await api('GET', '/api/yt-check?url=' + encodeURIComponent(url)); } catch { ytCache[url] = { ok: null, reason: '' }; }
+  try { ytCache[url] = await api('GET', '/api/link-check?url=' + encodeURIComponent(url)); } catch { ytCache[url] = { ok: null, reason: '' }; }
   return ytCache[url];
 }
 async function showYt(card, url) {
   const el = card.querySelector('[data-yt]'); if (!el) return;
-  if (!url || !/youtu/i.test(url)) { el.textContent = ''; el.className = 'hint ytStatus'; return; }
+  if (!url || !/^https?:\/\//i.test(url)) { el.textContent = ''; el.className = 'hint ytStatus'; return; }
   el.textContent = 'Checking the video…'; el.className = 'hint ytStatus';
   const r = await checkYt(url);
   if (card.querySelector('[data-f=murl]').value.trim() !== url) return; // the field changed meanwhile
   el.className = 'hint ytStatus ' + (r.ok === true ? 'good' : r.ok === false ? 'bad' : '');
-  el.textContent = r.ok === true ? '\u2713 Can be embedded' + (r.title ? ': ' + r.title : '') : r.ok === false ? '\u2717 ' + r.reason : (r.reason || '');
+  el.textContent = r.ok === true ? (r.kind === 'file' ? '\u2713 Direct audio/video file \u2014 it will play' : '\u2713 Can be embedded' + (r.title ? ': ' + r.title : '')) : r.ok === false ? '\u2717 ' + r.reason : (r.reason || '');
 }
 const TYPE_NAME = { choice: 'Multiple choice', tf: 'True / False', text: 'Text answer' };
 
@@ -189,7 +189,7 @@ function showEditor(focusIdx) {
         <div class="sect two">
           <div class="box"><div class="sectT">Image</div>${imgBox}</div>
           <div class="box"><div class="sectT">Clip &mdash; film or song excerpt</div>
-            <input class="input" data-f="murl" placeholder="YouTube link, or upload a file" value="${esc(m ? m.url : '')}"><div class="hint ytStatus" data-yt></div>
+            <input class="input" data-f="murl" placeholder="YouTube link, direct .mp3/.mp4 link, or upload a file" value="${esc(m ? m.url : '')}"><div class="hint ytStatus" data-yt></div>
             <div class="clipRow">
               <label class="btn-ghost small upl">Upload file<input type="file" accept="audio/*,video/*" data-f="mfile" hidden></label>
               <div class="mini"><span class="label">From (sec)</span><input class="input" type="number" min="0" data-f="mstart" value="${m ? m.start || 0 : 0}"></div>
@@ -306,8 +306,8 @@ async function save() {
   if (!body.title.trim()) return toast('Give the quiz a title', true);
   if (bad >= 0) { quiz.questions[bad]._open = true; showEditor(bad); return toast(`Question ${bad + 1} is incomplete`, true); }
   const blocked = [];
-  for (let i = 0; i < body.questions.length; i++) { const u = body.questions[i].media && body.questions[i].media.url; if (u && /youtu/i.test(u)) { const r = await checkYt(u); if (r.ok === false) blocked.push(i + 1); } }
-  if (blocked.length && !confirm('The YouTube video in question ' + blocked.join(', ') + ' cannot be embedded and will not play. Save anyway?')) return;
+  for (let i = 0; i < body.questions.length; i++) { const u = body.questions[i].media && body.questions[i].media.url; if (u && /^https?:\/\//i.test(u)) { const r = await checkYt(u); if (r.ok === false) blocked.push(i + 1); } }
+  if (blocked.length && !confirm('The clip link in question ' + blocked.join(', ') + ' will not play (see the red note under the link). Save anyway?')) return;
   // keep the correct option pointing at the right text after empty options are dropped
   body.questions.forEach(q => { if (q.type === 'choice') { const right = q.options[q.correct]; q.options = q.options.filter(o => o.trim()); q.correct = Math.max(0, q.options.indexOf(right)); } });
   try {
