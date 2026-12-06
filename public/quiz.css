@@ -225,3 +225,11 @@ textarea.input { resize: vertical; min-height: 60px; font-family: inherit; }
 .clipBox { max-width: 860px; }
 .clip video { width: 100%; max-width: 860px; }
 .soloWrap { max-width: 940px; }
+
+/* falling snow */
+.snow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.snow i { position: absolute; top: -40px; font-style: normal; color: #cfe0ff; animation: snowFall linear infinite; will-change: transform; }
+.snow b { display: block; font-weight: 400; animation: snowSway ease-in-out infinite alternate; }
+@keyframes snowFall { to { transform: translateY(calc(100vh + 80px)); } }
+@keyframes snowSway { from { transform: translateX(-14px) rotate(-20deg); } to { transform: translateX(14px) rotate(20deg); } }
+.hub, .soloWrap, .qwrap, #login { position: relative; z-index: 1; }
