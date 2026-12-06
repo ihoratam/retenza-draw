@@ -141,7 +141,7 @@ async function showYt(card, url) {
   el.className = 'hint ytStatus ' + (r.ok === true ? 'good' : r.ok === false ? 'bad' : '');
   el.textContent = r.ok === true ? (r.kind === 'file' ? '\u2713 Direct audio/video file \u2014 it will play' : '\u2713 Can be embedded' + (r.title ? ': ' + r.title : '')) : r.ok === false ? '\u2717 ' + r.reason : (r.reason || '');
 }
-const TYPE_NAME = { choice: 'Multiple choice', tf: 'True / False', text: 'Text answer' };
+const TYPE_NAME = { choice: 'Multiple choice', tf: 'True / False', text: 'Text answer', movie: 'Guess the movie clip', melody: 'Guess the melody' };
 
 function moveQ(from, to) {
   if (from === to || from < 0 || to < 0 || to >= quiz.questions.length) return;
@@ -180,12 +180,12 @@ function showEditor(focusIdx) {
     return `<div class="qc card${q._open ? ' open' : ''}" data-i="${i}">
       <div class="qhead"><span class="grip" title="Drag to reorder">&#8942;&#8942;</span><span class="qnum">${i + 1}</span>
         <span class="qsum">${q.text.trim() ? esc(q.text) : '<em>New question</em>'}</span>
-        <span class="chips"><span class="chip">${TYPE_NAME[q.type]}</span><span class="chip chipT">${q.time}s</span>${q.image ? '<span class="chip">Image</span>' : ''}${m ? '<span class="chip">Clip</span>' : ''}</span>
+        <span class="chips"><span class="chip">${TYPE_NAME[q.kind || q.type]}</span><span class="chip chipT">${q.time}s</span>${q.image ? '<span class="chip">Image</span>' : ''}${m && m.url ? '<span class="chip">Clip</span>' : ''}</span>
         <span class="caret">&#9656;</span></div>
       <div class="qbody">
         <div class="sect"><div class="sectT">Question</div><textarea class="input" data-f="text" maxlength="500" rows="4" placeholder="Type the question">${esc(q.text)}</textarea>
           <div class="hint">Long text is split automatically: the background becomes a paragraph and the sentence with &ldquo;?&rdquo; becomes the big question. To set it yourself, press Enter for a new paragraph &mdash; the last line is the big question.</div></div>
-        <div class="sect"><div class="sectT">Answers</div>${answers}</div>
+        <div class="sect"><div class="sectT">Answers</div>${q.kind ? `<div class="mini" style="margin-bottom:14px;max-width:240px"><span class="label">Players answer by</span><select class="input" data-f="akind"><option value="choice"${q.type === 'choice' ? ' selected' : ''}>Choosing an option</option><option value="text"${q.type === 'text' ? ' selected' : ''}>Typing the answer</option></select></div>` : ''}${answers}</div>
         <div class="sect two">
           <div class="box"><div class="sectT">Image</div>${imgBox}</div>
           <div class="box"><div class="sectT">Clip &mdash; film or song excerpt</div>
@@ -199,7 +199,7 @@ function showEditor(focusIdx) {
             <div class="hint">&ldquo;To&rdquo; = 0 plays until the end.</div></div>
         </div>
         <div class="setRow">
-          <div class="mini"><span class="label">Type</span><select class="input" data-f="type"><option value="choice"${q.type === 'choice' ? ' selected' : ''}>Multiple choice</option><option value="tf"${q.type === 'tf' ? ' selected' : ''}>True / False</option><option value="text"${q.type === 'text' ? ' selected' : ''}>Text answer</option></select></div>
+          <div class="mini"><span class="label">Type</span><select class="input" data-f="type">${(() => { const cur = q.kind || q.type; return [['choice','Multiple choice'],['tf','True / False'],['text','Text answer'],['movie','Guess the movie clip'],['melody','Guess the melody']].map(([v, n]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${n}</option>`).join(''); })()}</select></div>
           <div class="mini"><span class="label">Time (sec)</span><input class="input" type="number" min="5" max="120" value="${q.time}" data-f="time" style="width:90px"></div>
           <div class="mini"><span class="label">Position</span><select class="input" data-f="pos">${quiz.questions.map((_, k) => `<option value="${k}"${k === i ? ' selected' : ''}>${k + 1}</option>`).join('')}</select></div>
           <span class="grow"></span>
@@ -245,14 +245,25 @@ function showEditor(focusIdx) {
     card.querySelectorAll('[data-f]').forEach(el => {
       const f = el.dataset.f, k = +el.dataset.k;
       const mark = idx => card.querySelectorAll('.opt2').forEach((o, n) => o.classList.toggle('ok', n === idx));
-      if (f === 'type') el.onchange = () => { const nq = blankQ(el.value); nq.text = q.text; nq.image = q.image; nq.time = q.time; nq._open = true; if (q.media) nq.media = q.media; quiz.questions[i] = nq; showEditor(); };
+      if (f === 'type') el.onchange = () => {
+        const v = el.value, kind = (v === 'movie' || v === 'melody') ? v : '';
+        const nq = blankQ(kind ? (q.type === 'text' ? 'text' : 'choice') : v);
+        nq.kind = kind; nq.text = q.text; nq.image = q.image; nq._open = true; nq.time = kind && !q.kind ? Math.max(q.time, 30) : q.time;
+        if (q.media) nq.media = q.media;
+        if (kind) {
+          if (!nq.media) nq.media = { url: '', start: 0, end: 0, audioOnly: kind === 'melody' }; else nq.media.audioOnly = kind === 'melody';
+          if (!nq.text.trim()) nq.text = kind === 'movie' ? 'Which movie is this clip from?' : 'Name this melody';
+        }
+        quiz.questions[i] = nq; showEditor();
+      };
+      else if (f === 'akind') el.onchange = () => { q.type = el.value; if (el.value === 'text') { if (!q.answers.length) q.answers = ['']; } else if (q.options.length < 2) { q.options = ['', '', '', '']; q.correct = 0; } showEditor(); };
       else if (f === 'time') el.oninput = () => { q.time = +el.value; card.querySelector('.chipT').textContent = (q.time || 0) + 's'; };
       else if (f === 'text') el.oninput = () => { q.text = el.value; card.querySelector('.qsum').innerHTML = el.value.trim() ? esc(el.value) : '<em>New question</em>'; };
       else if (f === 'pos') el.onchange = () => moveQ(i, +el.value);
       else if (f === 'opt') el.oninput = () => (q.options[k] = el.value);
       else if (f === 'correct' || f === 'tfc') el.onchange = () => { q.correct = k; mark(k); };
       else if (f === 'answers') el.oninput = () => (q.answers = el.value.split('\n'));
-      else if (f === 'murl') el.oninput = () => { const v = el.value.trim(); if (!v) delete q.media; else q.media = { ...(q.media || { start: 0, end: 0, audioOnly: false }), url: v }; clearTimeout(el._t); el._t = setTimeout(() => showYt(card, v), 600); };
+      else if (f === 'murl') el.oninput = () => { const v = el.value.trim(); if (!v) delete q.media; else q.media = { ...(q.media || { start: 0, end: 0, audioOnly: q.kind === 'melody' }), url: v }; clearTimeout(el._t); el._t = setTimeout(() => showYt(card, v), 600); };
       else if (f === 'mstart') el.oninput = () => { if (q.media) q.media.start = +el.value || 0; };
       else if (f === 'mend') el.oninput = () => { if (q.media) q.media.end = +el.value || 0; };
       else if (f === 'maudio') el.onchange = () => { if (q.media) q.media.audioOnly = el.checked; };
@@ -260,7 +271,7 @@ function showEditor(focusIdx) {
         const file = el.files[0]; if (!file) return;
         if (file.size > 40 * 1024 * 1024) return toast('File is larger than 40 MB', true);
         toast('Uploading…');
-        try { const d = await upload('/api/media', file); q.media = { ...(q.media || { start: 0, end: 0, audioOnly: false }), url: d.url }; toast('Uploaded'); showEditor(); }
+        try { const d = await upload('/api/media', file); q.media = { ...(q.media || { start: 0, end: 0, audioOnly: q.kind === 'melody' }), url: d.url }; toast('Uploaded'); showEditor(); }
         catch (err) { toast(err.message, true); }
       };
       else if (f === 'img') el.onchange = async () => { const file = el.files[0]; if (!file) return; try { q.image = await shrink(file); showEditor(); } catch { toast('Could not read the image', true); } };
@@ -304,6 +315,8 @@ async function save() {
   };
   const bad = body.questions.findIndex(q => !q.text.trim() || (q.type === 'choice' && q.options.filter(o => o.trim()).length < 2) || (q.type === 'text' && !q.answers.some(a => a.trim())));
   if (!body.title.trim()) return toast('Give the quiz a title', true);
+  const noClip = body.questions.findIndex(q => q.kind && !(q.media && q.media.url));
+  if (noClip >= 0) { quiz.questions[noClip]._open = true; showEditor(noClip); return toast(`Question ${noClip + 1} needs a clip: add a link or upload a file`, true); }
   if (bad >= 0) { quiz.questions[bad]._open = true; showEditor(bad); return toast(`Question ${bad + 1} is incomplete`, true); }
   const blocked = [];
   for (let i = 0; i < body.questions.length; i++) { const u = body.questions[i].media && body.questions[i].media.url; if (u && /^https?:\/\//i.test(u)) { const r = await checkYt(u); if (r.ok === false) blocked.push(i + 1); } }

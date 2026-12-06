@@ -301,3 +301,5 @@ body.plain { background-image: none; }
 .qnote { display: block; padding: 2px 0 2px 16px; border: 0; border-left: 2px solid rgba(251,191,36,.65); border-radius: 0; background: none; }
 .qnote p { margin: 0 0 6px; font-size: 16px; line-height: 1.55; color: #cfd6e4; }
 .qnote p:last-child { margin-bottom: 0; }
+
+.kindTag { align-self: flex-start; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #a5b4fc; background: rgba(99,102,241,.14); border: 1px solid rgba(99,102,241,.3); }

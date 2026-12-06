@@ -19,6 +19,7 @@ function sanitize(q) {
     if (m && typeof m.url === 'string' && /^(\/media\/[\w.\-]+|https?:\/\/\S+)$/.test(m.url.trim()) && m.url.length < 400) {
       out.media = { url: m.url.trim(), start: Math.min(7200, Math.max(0, parseInt(m.start) || 0)), end: Math.min(7200, Math.max(0, parseInt(m.end) || 0)), audioOnly: !!m.audioOnly };
     }
+    if (out.media && (x.kind === 'movie' || x.kind === 'melody')) out.kind = x.kind;
     if (type === 'choice') {
       out.options = (Array.isArray(x.options) ? x.options : []).map(o => str(o, 100)).filter(Boolean).slice(0, 6);
       out.correct = Math.min(Math.max(0, parseInt(x.correct) || 0), Math.max(0, out.options.length - 1));
@@ -221,7 +222,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     if (a.done) return res.json({ done: true, ...summary(a) });
     const q = a.quiz.questions[a.qi];
     if (!a.shownAt) a.shownAt = Date.now();
-    res.json({ index: a.qi + 1, total: a.quiz.questions.length, type: q.type, text: q.text, image: q.image, options: q.options, time: q.time, media: q.media || null,
+    res.json({ index: a.qi + 1, total: a.quiz.questions.length, type: q.type, text: q.text, image: q.image, options: q.options, time: q.time, media: q.media || null, kind: q.kind || '',
       timeLeft: Math.max(0, Math.ceil(q.time - (Date.now() - a.shownAt) / 1000)) });
   });
   app.post('/api/play/attempt/:aid/answer', json, (req, res) => {

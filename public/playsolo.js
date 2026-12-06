@@ -55,7 +55,7 @@ function renderQuestion(q) {
   setScreen(`<div class="pad qscreen">
     <div class="qtop"><span class="label">Question ${q.index} / ${q.total}</span><span></span><span id="tm" class="timer">${q.timeLeft}s</span></div>
     <div class="bar"><i id="bf" style="transition:none;width:${q.timeLeft / q.time * 100}%"></i></div>
-    <div class="qmain">${fmtQuestion(q.text)}
+    <div class="qmain">${q.kind ? '<div class="kindTag">' + (q.kind === 'melody' ? 'Guess the melody' : 'Guess the movie') + '</div>' : ''}${fmtQuestion(q.text)}
     ${q.image ? `<img class="qimg" src="${q.image}" alt="">` : ''}
     ${mediaHtml(q.media)}
     ${q.type === 'choice'
