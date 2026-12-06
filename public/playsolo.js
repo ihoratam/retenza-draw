@@ -52,7 +52,7 @@ async function loadQuestion() {
 function renderQuestion(q) {
   Bgm.duck(!!q.media);
   setScreen(`<div class="pad">
-    <div class="qtop"><span class="label">Question ${q.index} / ${q.total}</span><span class="label">Score ${q.score}</span><span id="tm" class="timer">${q.timeLeft}s</span></div>
+    <div class="qtop"><span class="label">Question ${q.index} / ${q.total}</span><span></span><span id="tm" class="timer">${q.timeLeft}s</span></div>
     <div class="bar"><i id="bf" style="transition:none;width:${q.timeLeft / q.time * 100}%"></i></div>
     <h2 class="qtext">${esc(q.text)}</h2>
     ${q.image ? `<img class="qimg" src="${q.image}" alt="">` : ''}
@@ -82,13 +82,9 @@ async function submit(value) {
   try { r = await jpost('/api/play/attempt/' + aid + '/answer', { value }); }
   catch (e) { busy = false; return msg('Connection problem', e.message + '. Reload the page to continue.'); }
   Bgm.duck(false);
-  const q = cur;
-  if (q.type === 'choice') screen().querySelectorAll('.opt').forEach(b => {
-    const i = +b.dataset.i; b.classList.add(i === r.correctIndex ? 'right' : 'dim'); if (picked === i) b.classList.add('picked');
-  });
-  const verdict = r.correct ? `<div class="verdict ok">Correct! +${r.gain} points</div>` : r.answered ? '<div class="verdict bad">Not this time</div>' : '<div class="verdict bad">Time is up — no answer</div>';
-  const textRes = q.type === 'text' ? `<div class="textRes" style="margin-bottom:12px">Accepted answer${r.answers.length > 1 ? 's' : ''}: <b>${r.answers.map(esc).join(', ')}</b></div>` : '';
-  $('fb').innerHTML = `<div style="margin-top:16px">${verdict}${textRes}<div class="hostRow"><button id="nxt" class="btn-primary">${r.done ? 'Show results' : 'Next question'}</button></div></div>`;
+  // no right/wrong feedback and no points while playing: just confirm the answer was saved
+  screen().querySelectorAll('.opt').forEach(o => { if (picked === +o.dataset.i) o.classList.add('picked'); });
+  $('fb').innerHTML = `<div style="margin-top:16px"><div class="lockMsg" style="margin:0 0 12px">${r.answered ? 'Answer saved' : 'Time is up'}</div><div class="hostRow"><button id="nxt" class="btn-primary">${r.done ? 'Show results' : 'Next question'}</button></div></div>`;
   $('nxt').onclick = () => { if (r.done) showEnd(r); else loadQuestion().catch(e => msg('Connection problem', e.message)); };
   $('nxt').focus();
 }

@@ -159,7 +159,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const q = a.quiz.questions[a.qi];
     if (!a.shownAt) a.shownAt = Date.now();
     res.json({ index: a.qi + 1, total: a.quiz.questions.length, type: q.type, text: q.text, image: q.image, options: q.options, time: q.time, media: q.media || null,
-      timeLeft: Math.max(0, Math.ceil(q.time - (Date.now() - a.shownAt) / 1000)), score: a.score });
+      timeLeft: Math.max(0, Math.ceil(q.time - (Date.now() - a.shownAt) / 1000)) });
   });
   app.post('/api/play/attempt/:aid/answer', json, (req, res) => {
     const a = attempts.get(req.params.aid);
@@ -173,7 +173,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
       if (answered && isCorrect(q, value)) { ok = true; gain = 500 + Math.round(500 * Math.max(0, 1 - ms / (q.time * 1000))); }
     }
     a.score += gain; if (ok) a.correct++; a.totalMs += Math.min(ms, q.time * 1000);
-    const out = { answered, correct: ok, gain, score: a.score, correctIndex: q.type === 'choice' ? q.correct : null, answers: q.answers };
+    const out = { answered }; // right/wrong and points are not revealed during the quiz
     a.qi++; a.shownAt = 0;
     if (a.qi >= a.quiz.questions.length) {
       a.done = true;
