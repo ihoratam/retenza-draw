@@ -3,3 +3,4 @@ node_modules
 .env
 # copyrighted track: keep out of the repo, add it on the server yourself
 public/music.mp3
+data/

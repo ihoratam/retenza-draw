@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz Builder · Retenza</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="quiz.css">
+</head>
+<body>
+<nav class="hubNav">
+  <div class="hubNavIn">
+    <a class="brand" href="/"><img src="logo.png" alt=""><span>Retenza <span class="gradient-text">Dashboard</span></span></a>
+    <a class="btn-ghost" href="/">&larr; All games</a>
+  </div>
+</nav>
+
+<div id="gate" class="card fade-up" style="max-width:400px;margin:12vh auto">
+  <div class="stripe"></div>
+  <div class="body" style="padding:28px;display:flex;flex-direction:column;gap:12px;text-align:center">
+    <div class="label">Host only</div>
+    <h1 class="gradient-text" style="margin:0;font-size:24px">Quiz builder</h1>
+    <input id="adminCode" class="input" type="password" placeholder="Admin code" autocomplete="off">
+    <div id="gateErr" class="qerr" hidden></div>
+    <button id="gateBtn" class="btn-primary">Enter</button>
+  </div>
+</div>
+
+<div id="app" class="dash" hidden></div>
+<div id="toast" hidden></div>
+<input id="importFile" type="file" accept="application/json,.json" hidden>
+<script src="quizedit.js"></script>
+</body>
+</html>
