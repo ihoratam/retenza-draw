@@ -13,6 +13,11 @@ if systemctl is-active --quiet postgresql 2>/dev/null; then
   read -r -p "Continue anyway? [y/N] " ANSWER
   [ "$ANSWER" = "y" ] || { echo "Stopped. Nothing was changed."; exit 1; }
 fi
+# something else (for example a Docker container) already uses the database port: stop, do not fight over it
+if ! systemctl is-active --quiet postgresql 2>/dev/null && ss -ltn 2>/dev/null | grep -qE ':5432\s'; then
+  echo "Port 5432 is already used by another program on this server. Nothing was changed."
+  exit 1
+fi
 if ss -ltn 2>/dev/null | grep -qE ':(80|443)\s'; then
   echo "Note: a web server is already listening on this machine. It will not be touched."
 fi
@@ -49,7 +54,7 @@ sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$DB'" | g
 
 # firewall: we do not switch it on (that could cut off other services). If ufw is already active, just open the database port.
 if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
-  ufw allow 5432/tcp
+  ufw allow "$(sudo -u postgres psql -tAc 'SHOW port' | tr -d '[:space:]')/tcp"
 fi
 
 # daily backup, the last 7 days are kept in /var/backups/quiz
@@ -59,11 +64,12 @@ cat > /etc/cron.d/quiz-backup <<CRON
 CRON
 
 IP="$(curl -4 -fsS https://ifconfig.me || hostname -I | awk '{print $1}')"
+PGPORT="$(sudo -u postgres psql -tAc "SHOW port" | tr -d '[:space:]')"
 echo
 echo "=============================================================="
 echo " Done. Paste this into Render as the DATABASE_URL variable:"
 echo
-echo "   postgresql://$DBUSER:$PASS@$IP:5432/$DB?sslmode=require"
+echo "   postgresql://$DBUSER:$PASS@$IP:$PGPORT/$DB?sslmode=require"
 echo
 echo " Keep it secret: it is the password to your data."
 echo "=============================================================="
