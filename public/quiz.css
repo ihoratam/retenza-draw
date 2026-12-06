@@ -290,3 +290,9 @@ body.done nav, body.done .soloWrap { display: none; }
 body.plain { background-image: none; }
 /* the note under the question was too dark to read */
 .qnote p { font-size: 15px; line-height: 1.55; color: #a7b2c7; }
+
+/* the note after the question, styled as a fact callout */
+.qnote { display: flex; align-items: flex-start; gap: 14px; padding: 14px 18px; border-radius: 14px; background: rgba(251,191,36,.07); border: 1px solid rgba(251,191,36,.24); }
+.qnoteLabel { flex: none; margin-top: 1px; padding: 3px 11px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fbbf24; background: rgba(251,191,36,.14); }
+.qnote p { margin: 0 0 6px; font-size: 16px; line-height: 1.55; color: #ece6d3; }
+.qnote p:last-child { margin-bottom: 0; }
