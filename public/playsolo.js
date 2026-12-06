@@ -60,7 +60,7 @@ function renderQuestion(q) {
     ${q.image ? `<img class="qimg" src="${q.image}" alt="">` : ''}
     ${mediaHtml(q.media)}
     ${q.type === 'choice'
-      ? `<div class="opts${Math.max(...q.options.map(o => o.length)) > 44 ? ' one' : ''}">${q.options.map((o, i) => `<button class="opt c${i}" data-i="${i}"><span class="ltr">${LETTERS[i]}</span><span>${esc(o)}</span></button>`).join('')}</div>`
+      ? `<div class="opts">${q.options.map((o, i) => `<button class="opt c${i}" data-i="${i}"><span class="ltr">${LETTERS[i]}</span><span>${esc(o)}</span></button>`).join('')}</div>`
       : `<div class="textAns"><input id="ans" class="input" placeholder="Type your answer…" maxlength="60" autocomplete="off"><button id="sendAns" class="btn-primary">Send</button></div>`}
     </div>
     <div id="fb"></div></div>`);

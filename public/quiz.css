@@ -273,19 +273,13 @@ body.done nav, body.done .soloWrap { display: none; }
 
 .warnBox { margin-bottom: 20px; padding: 14px 18px; border-radius: 14px; background: var(--warn-bg); border: 1px solid var(--warn-bd); color: var(--warn); font-size: 13px; line-height: 1.55; }
 
-/* ===== calmer question screen: even buttons, lighter type, quiet badges ===== */
+/* ===== question screen spacing (answers keep the earlier bold, colourful look) ===== */
 .pad.qscreen { padding: 30px 40px 42px; }
 .pad.qscreen .qtop { margin-bottom: 12px; }
 .pad.qscreen .bar { height: 4px; }
-.pad.qscreen .qmain { width: 100%; max-width: 800px; margin: 0 auto; gap: 26px; padding: 34px 0 0; }
+.pad.qscreen .qmain { gap: 26px; padding: 34px 0 0; }
 .pad.qscreen .qmain .qtext { font-size: 24px; font-weight: 700; line-height: 1.4; }
-.pad.qscreen .qmain .opts { grid-auto-rows: 1fr; gap: 14px; }
-.pad.qscreen .qmain .opts.one { grid-template-columns: 1fr; gap: 12px; }
-.pad.qscreen .qmain .opts .opt { min-height: 64px; padding: 15px 20px; gap: 16px; font-size: 16px; font-weight: 500; line-height: 1.45; color: #e5e9f2; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); border-radius: 14px; align-items: center; text-wrap: pretty; }
-.pad.qscreen .qmain .opts .opt .ltr { width: 28px; height: 28px; border-radius: 8px; font-size: 12px; color: #94a3b8; background: rgba(255,255,255,.08); }
-.pad.qscreen .qmain .opts button.opt:hover:not(:disabled) { transform: none; border-color: rgba(129,140,248,.65); background: rgba(99,102,241,.13); }
-.pad.qscreen .qmain .opts button.opt:hover:not(:disabled) .ltr, .pad.qscreen .qmain .opts .opt.picked .ltr { background: #6366f1; color: #fff; }
-.pad.qscreen .qmain .opts .opt.picked { border-color: rgba(129,140,248,.9); background: rgba(99,102,241,.2); }
+.pad.qscreen .qmain .opts { grid-auto-rows: 1fr; }
 .pad.qscreen .qmain .textAns .input { font-size: 16px; padding: 16px 18px; }
 @media (max-width: 800px) {
   .pad.qscreen { padding: 22px 18px 30px; } .pad.qscreen .qmain { padding-top: 24px; gap: 20px; }
