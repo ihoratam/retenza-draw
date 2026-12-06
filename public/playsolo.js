@@ -57,7 +57,7 @@ function renderQuestion(q) {
     <div class="bar"><i id="bf" style="transition:none;width:${q.timeLeft / q.time * 100}%"></i></div>
     <div class="qmain">${q.kind ? '<div class="kindTag">' + (q.kind === 'melody' ? 'Guess the melody' : 'Guess the movie') + '</div>' : ''}${fmtQuestion(q.text)}
     ${q.image ? `<img class="qimg" src="${q.image}" alt="">` : ''}
-    ${mediaHtml(q.media)}
+    ${mediaHtml(q.media, q.kind)}
     ${q.type === 'choice'
       ? `<div class="opts">${q.options.map((o, i) => `<button class="opt c${i}" data-i="${i}"><span class="ltr">${LETTERS[i]}</span><span>${esc(o)}</span></button>`).join('')}</div>`
       : `<div class="textAns"><input id="ans" class="input" placeholder="Type your answer…" maxlength="60" autocomplete="off"><button id="sendAns" class="btn-primary">Send</button></div>`}
