@@ -41,7 +41,7 @@ async function showList() {
   const [list, st] = await Promise.all([fetch('/api/quizzes').then(r => r.json()), fetch('/api/settings').then(r => r.json()).catch(() => ({}))]);
   $('app').innerHTML = `
     <div class="pageHead"><div><h1>Your quizzes</h1>
-      <p class="muted">Share a quiz link with the team. <b>Active</b> quizzes can be opened by link, <b>Inactive</b> ones are closed. For a live game with a host, use the Quiz room on the home page.</p></div>
+      <p class="muted">Share a quiz link with the team. <b>Active</b> quizzes can be opened by link, <b>Inactive</b> ones are closed.</p></div>
       <div class="headBtns"><button id="impBtn" class="btn-ghost">Import JSON</button><button id="newBtn" class="btn-primary">+ New quiz</button></div></div>
     ${list.length ? list.map(q => `<div class="qrow2 card">
       <div class="qtitle">${esc(q.title)}<span class="badge ${q.active ? 'on' : 'off'}">${q.active ? 'Active' : 'Inactive'}</span></div>
