@@ -18,7 +18,7 @@ function fmtQuestion(text) {
     if (s.length > 1 && k >= 0) { before = s.slice(0, k); main = s[k]; after = s.slice(k + 1); }
   }
   const paras = a => a.map(x => '<p>' + esc(x) + '</p>').join('');
-  return (before.length ? '<div class="qctx">' + paras(before) + '</div>' : '') + '<h2 class="qtext">' + esc(main) + '</h2>' + (after.length ? '<div class="qnote"><span class="qnoteLabel">Fact</span><div>' + paras(after) + '</div></div>' : '');
+  return (before.length ? '<div class="qctx">' + paras(before) + '</div>' : '') + '<h2 class="qtext">' + esc(main) + '</h2>' + (after.length ? '<div class="qnote">' + paras(after) + '</div>' : '');
 }
 
 // ---------- clips (YouTube link or audio/video file) ----------

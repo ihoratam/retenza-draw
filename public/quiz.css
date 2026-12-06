@@ -296,3 +296,8 @@ body.plain { background-image: none; }
 .qnoteLabel { flex: none; margin-top: 1px; padding: 3px 11px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fbbf24; background: rgba(251,191,36,.14); }
 .qnote p { margin: 0 0 6px; font-size: 16px; line-height: 1.55; color: #ece6d3; }
 .qnote p:last-child { margin-bottom: 0; }
+
+/* the note after the question: plain readable text with a thin accent line, no box */
+.qnote { display: block; padding: 2px 0 2px 16px; border: 0; border-left: 2px solid rgba(251,191,36,.65); border-radius: 0; background: none; }
+.qnote p { margin: 0 0 6px; font-size: 16px; line-height: 1.55; color: #cfd6e4; }
+.qnote p:last-child { margin-bottom: 0; }
