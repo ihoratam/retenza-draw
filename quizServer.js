@@ -114,6 +114,24 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     quizzes = quizzes.filter(x => x.id !== req.params.id); save(); res.json({ ok: true });
   });
 
+  // background music for the quiz, uploaded from the dashboard (stored next to the clips)
+  const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
+  let settings = {};
+  try { settings = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')) || {}; } catch { settings = {}; }
+  const saveSettings = () => { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings)); } catch (e) { console.error('[quiz] settings save failed:', e.message); } };
+  app.get('/api/settings', (req, res) => res.json({ bgm: settings.bgm || null }));
+  app.post('/api/settings/bgm', guard, express.raw({ type: () => true, limit: '40mb' }), (req, res) => {
+    const type = String(req.get('content-type') || '').split(';')[0].toLowerCase(), ext = EXT[type];
+    if (!ext || !type.startsWith('audio/') || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Upload an audio file (mp3, m4a, wav or ogg, max 40 MB).' });
+    try {
+      fs.mkdirSync(MEDIA_DIR, { recursive: true });
+      const name = 'bgm-' + crypto.randomBytes(6).toString('hex') + '.' + ext;
+      fs.writeFileSync(path.join(MEDIA_DIR, name), req.body);
+      settings.bgm = '/media/' + name; saveSettings(); res.json({ bgm: settings.bgm });
+    } catch { res.status(500).json({ error: 'Could not save the file' }); }
+  });
+  app.delete('/api/settings/bgm', guard, (req, res) => { settings.bgm = null; saveSettings(); res.json({ ok: true }); });
+
   // ---------- activate / deactivate, results, shareable solo play ----------
   const RESULTS_FILE = path.join(DATA_DIR, 'results.json');
   let results = [];

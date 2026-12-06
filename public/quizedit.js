@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 let code = sessionStorage.getItem('qadmin') || '';
 let quiz = null; // quiz being edited
 
@@ -11,7 +12,7 @@ const api = async (method, url, body) => {
 };
 function toast(t, bad) {
   const el = $('toast'); el.textContent = t; el.className = bad ? 'bad' : ''; el.hidden = false;
-  clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600);
+  clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2800);
 }
 
 async function enter() {
@@ -29,49 +30,74 @@ async function copyText(t) {
   try { await navigator.clipboard.writeText(t); }
   catch { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
 }
+const upload = async (url, file) => {
+  const r = await fetch(url, { method: 'POST', headers: { 'x-admin-code': code, 'Content-Type': file.type || 'application/octet-stream' }, body: file });
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Upload failed'); return d;
+};
+
+// ===================== quiz list =====================
 async function showList() {
   quiz = null;
-  const list = await (await fetch('/api/quizzes')).json();
-  $('app').innerHTML = `<h1>Your quizzes</h1>
-    <p class="muted">Share a quiz link with the team. Turn a quiz <b>Active</b> to let people in, <b>Inactive</b> to close it. For a live game with a host, open the Quiz room from the home page.</p>
-    <div class="toolbar"><button id="newBtn" class="btn-primary">+ New quiz</button><button id="impBtn" class="btn-ghost">Import JSON</button></div>
-    ${list.length ? list.map(q => `<div class="qrow card"><div class="info"><div class="t">${esc(q.title)} <span class="badge ${q.active ? 'on' : 'off'}">${q.active ? 'Active' : 'Inactive'}</span></div>
-      <div class="d">${q.count} question(s)${q.description ? ' · ' + esc(q.description) : ''}</div></div>
-      <div class="acts">
+  const [list, st] = await Promise.all([fetch('/api/quizzes').then(r => r.json()), fetch('/api/settings').then(r => r.json()).catch(() => ({}))]);
+  $('app').innerHTML = `
+    <div class="pageHead"><div><h1>Your quizzes</h1>
+      <p class="muted">Share a quiz link with the team. <b>Active</b> quizzes can be opened by link, <b>Inactive</b> ones are closed. For a live game with a host, use the Quiz room on the home page.</p></div>
+      <div class="headBtns"><button id="impBtn" class="btn-ghost">Import JSON</button><button id="newBtn" class="btn-primary">+ New quiz</button></div></div>
+    ${list.length ? list.map(q => `<div class="qrow2 card">
+      <div class="qtitle">${esc(q.title)}<span class="badge ${q.active ? 'on' : 'off'}">${q.active ? 'Active' : 'Inactive'}</span></div>
+      <div class="qmeta">${q.count} question${q.count === 1 ? '' : 's'}${q.description ? ' &middot; ' + esc(q.description) : ''}</div>
+      <div class="qbar">
+        <label class="switch" title="${q.active ? 'Click to close this quiz' : 'Click to open this quiz'}"><input type="checkbox" data-act="toggle" data-id="${q.id}" ${q.active ? 'checked' : ''}><span class="sl"></span></label>
         <button class="btn-primary small" data-act="link" data-id="${q.id}">Copy link</button>
-        <button class="btn-ghost small" data-act="toggle" data-id="${q.id}" data-on="${q.active ? 1 : 0}">${q.active ? 'Deactivate' : 'Activate'}</button>
-        <button class="btn-ghost small" data-act="edit" data-id="${q.id}">Edit</button>
+        <span class="grow"></span>
         <button class="btn-ghost small" data-act="res" data-id="${q.id}" data-t="${esc(q.title)}">Results</button>
+        <button class="btn-ghost small" data-act="edit" data-id="${q.id}">Edit</button>
         <button class="btn-ghost small" data-act="dup" data-id="${q.id}">Duplicate</button>
         <button class="btn-ghost small" data-act="exp" data-id="${q.id}">Export</button>
-        <button class="btn-ghost small" data-act="del" data-id="${q.id}">Delete</button></div></div>`).join('')
+        <button class="btn-ghost small danger" data-act="del" data-id="${q.id}">Delete</button></div></div>`).join('')
       : '<p class="muted">No quizzes yet. Create the first one.</p>'}
-    <p class="muted" style="margin-top:20px">Tip: use Export to keep a backup. On free hosting, quizzes created here can be reset when the service is redeployed; Import restores them.</p>`;
-  $('newBtn').onclick = () => { quiz = { title: '', description: '', questions: [blankQ('choice')] }; showEditor(); };
+    <div class="panel card" style="margin-top:24px"><div class="sectT">Background music</div>
+      <div class="bgmRow">${st.bgm ? `<audio controls preload="none" src="${st.bgm}"></audio><button id="bgmDel" class="btn-ghost small danger">Remove</button>` : '<span class="muted">No track uploaded yet.</span>'}
+        <label class="btn-primary small upl">${st.bgm ? 'Replace track' : 'Upload track'}<input id="bgmFile" type="file" accept="audio/*" hidden></label></div>
+      <div class="hint">Plays quietly in the background of the quiz and pauses while a clip is playing. Players can mute it. On free hosting an uploaded track is lost when the service is redeployed; for a permanent one put a file named <b>quiz-music.mp3</b> into the <b>public</b> folder.</div></div>
+    <p class="hint" style="margin-top:16px">Tip: use Export to keep a backup of a quiz. On free hosting, quizzes created here can be reset when the service is redeployed; Import restores them.</p>`;
+
+  $('newBtn').onclick = () => { quiz = { title: '', description: '', questions: [{ ...blankQ('choice'), _open: true }] }; showEditor(); };
   $('impBtn').onclick = () => $('importFile').click();
-  $('app').querySelectorAll('button[data-act]').forEach(b => b.onclick = async () => {
-    const id = b.dataset.id, act = b.dataset.act;
-    try {
-      if (act === 'link') { await copyText(linkFor(id)); toast('Link copied: ' + linkFor(id)); }
-      if (act === 'toggle') { await api('POST', `/api/quizzes/${id}/active`, { active: b.dataset.on !== '1' }); showList(); }
-      if (act === 'edit') { quiz = await api('GET', '/api/quizzes/' + id); showEditor(); }
-      if (act === 'res') showResults(id, b.dataset.t);
-      if (act === 'dup') { const q = await api('GET', '/api/quizzes/' + id); delete q.id; q.title += ' (copy)'; await api('POST', '/api/quizzes', q); toast('Duplicated (inactive)'); showList(); }
-      if (act === 'exp') {
-        const q = await api('GET', '/api/quizzes/' + id);
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(q, null, 2)], { type: 'application/json' }));
-        a.download = (q.title || 'quiz').replace(/[^\w\-]+/g, '_') + '.json'; a.click();
-      }
-      if (act === 'del' && confirm('Delete this quiz?')) { await api('DELETE', '/api/quizzes/' + id); toast('Deleted'); showList(); }
-    } catch (e) { toast(e.message, true); }
+  $('bgmFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    toast('Uploading…');
+    try { await upload('/api/settings/bgm', f); toast('Music uploaded'); showList(); } catch (err) { toast(err.message, true); }
+  };
+  if ($('bgmDel')) $('bgmDel').onclick = async () => { try { await api('DELETE', '/api/settings/bgm'); toast('Music removed'); showList(); } catch (err) { toast(err.message, true); } };
+
+  $('app').querySelectorAll('[data-act]').forEach(b => {
+    const handler = async () => {
+      const id = b.dataset.id, act = b.dataset.act;
+      try {
+        if (act === 'link') { await copyText(linkFor(id)); toast('Link copied: ' + linkFor(id)); }
+        if (act === 'toggle') { await api('POST', `/api/quizzes/${id}/active`, { active: b.checked }); toast(b.checked ? 'Quiz is now active' : 'Quiz is now inactive'); showList(); }
+        if (act === 'edit') { quiz = await api('GET', '/api/quizzes/' + id); showEditor(); window.scrollTo(0, 0); }
+        if (act === 'res') showResults(id, b.dataset.t);
+        if (act === 'dup') { const q = await api('GET', '/api/quizzes/' + id); delete q.id; q.title += ' (copy)'; await api('POST', '/api/quizzes', q); toast('Duplicated (inactive)'); showList(); }
+        if (act === 'exp') {
+          const q = await api('GET', '/api/quizzes/' + id);
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(q, null, 2)], { type: 'application/json' }));
+          a.download = (q.title || 'quiz').replace(/[^\w\-]+/g, '_') + '.json'; a.click();
+        }
+        if (act === 'del' && confirm('Delete this quiz?')) { await api('DELETE', '/api/quizzes/' + id); toast('Deleted'); showList(); }
+      } catch (e) { toast(e.message, true); if (act === 'toggle') showList(); }
+    };
+    if (b.type === 'checkbox') b.onchange = handler; else b.onclick = handler;
   });
 }
+
 async function showResults(id, title) {
   let rows = [];
   try { rows = await api('GET', `/api/quizzes/${id}/results`); } catch (e) { return toast(e.message, true); }
   const fmt = t => new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
-  $('app').innerHTML = `<h1>Results</h1><p class="muted">${esc(title)} · ${rows.length} attempt(s)</p>
-    <div class="toolbar"><button id="rBack" class="btn-ghost">&larr; Back</button>${rows.length ? '<button id="rCsv" class="btn-ghost">Download CSV</button><button id="rClr" class="btn-ghost">Clear results</button>' : ''}</div>
+  $('app').innerHTML = `<div class="pageHead"><div><h1>Results</h1><p class="muted">${esc(title)} &middot; ${rows.length} attempt(s)</p></div>
+    <div class="headBtns"><button id="rBack" class="btn-ghost">&larr; Back</button>${rows.length ? '<button id="rCsv" class="btn-ghost">Download CSV</button><button id="rClr" class="btn-ghost danger">Clear</button>' : ''}</div></div>
     ${rows.length ? `<div class="card" style="overflow:auto"><table class="rtab"><thead><tr><th>#</th><th>Name</th><th>Telegram</th><th>Score</th><th>Correct</th><th>Mode</th><th>Date</th></tr></thead><tbody>
       ${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.telegram || '')}</td><td><b>${r.score}</b></td><td>${r.correct}/${r.total}</td><td>${r.mode}</td><td>${fmt(r.at)}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="muted">Nobody has played this quiz yet.</p>'}`;
@@ -85,66 +111,128 @@ async function showResults(id, title) {
     };
   }
 }
+
 $('importFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { const q = JSON.parse(await f.text()); delete q.id; await api('POST', '/api/quizzes', q); toast('Imported'); showList(); }
   catch (err) { toast('Import failed: ' + err.message, true); }
 };
 
+// ===================== editor =====================
 function blankQ(type) {
   if (type === 'text') return { type: 'text', text: '', image: '', time: 25, options: [], correct: 0, answers: [''] };
   if (type === 'tf') return { type: 'tf', text: '', image: '', time: 15, options: ['True', 'False'], correct: 0, answers: [] };
   return { type: 'choice', text: '', image: '', time: 20, options: ['', '', '', ''], correct: 0, answers: [] };
 }
+const TYPE_NAME = { choice: 'Multiple choice', tf: 'True / False', text: 'Text answer' };
 
-function showEditor() {
+function moveQ(from, to) {
+  if (from === to || from < 0 || to < 0 || to >= quiz.questions.length) return;
+  const [q] = quiz.questions.splice(from, 1);
+  quiz.questions.splice(to, 0, q);
+  showEditor(to);
+}
+
+function showEditor(focusIdx) {
+  const y = window.scrollY;
   // a stored quiz with True/False options is edited as a True/False question
   quiz.questions.forEach(q => { if (q.type === 'choice' && q.options.length === 2 && q.options[0] === 'True' && q.options[1] === 'False') q.type = 'tf'; });
-  const qs = quiz.questions.map((q, i) => `<div class="qcard card" data-i="${i}"><div class="head">
-      <span class="num">Question ${i + 1}</span>
-      <select class="input" data-f="type"><option value="choice"${q.type === 'choice' ? ' selected' : ''}>Multiple choice</option><option value="tf"${q.type === 'tf' ? ' selected' : ''}>True / False</option><option value="text"${q.type === 'text' ? ' selected' : ''}>Text answer</option></select>
-      <label class="label">Time</label><input class="input" type="number" min="5" max="120" value="${q.time}" data-f="time" style="width:70px">
-      <button class="btn-ghost small" data-a="up">&uarr;</button><button class="btn-ghost small" data-a="down">&darr;</button><button class="btn-ghost small" data-a="dup">Duplicate</button><button class="btn-ghost small" data-a="del">Delete</button></div>
-    <div class="field"><textarea class="input" data-f="text" maxlength="300" placeholder="Question text">${esc(q.text)}</textarea></div>
-    <div class="field">${q.image ? `<img class="imgPrev" src="${q.image}" alt=""><div><button class="btn-ghost small" data-a="rmimg">Remove image</button></div>` : `<label class="btn-ghost small" style="align-self:flex-start;cursor:pointer">+ Add image<input type="file" accept="image/*" data-f="img" hidden></label>`}</div>
-    <div class="field"><div class="label">Clip (optional) — a film or song excerpt: YouTube link, or upload an audio/video file</div>
-      <input class="input" data-f="murl" placeholder="https://www.youtube.com/watch?v=…  or upload a file below" value="${esc(q.media ? q.media.url : '')}">
-      <div class="optRow" style="flex-wrap:wrap"><label class="btn-ghost small" style="cursor:pointer">Upload audio/video<input type="file" accept="audio/*,video/*" data-f="mfile" hidden></label>
-        <span class="label">from, sec</span><input class="input" type="number" min="0" data-f="mstart" value="${q.media ? q.media.start || 0 : 0}" style="flex:none;width:80px">
-        <span class="label">to, sec (0 = until the end)</span><input class="input" type="number" min="0" data-f="mend" value="${q.media ? q.media.end || 0 : 0}" style="flex:none;width:80px">
-        <label class="label" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-f="maudio" ${q.media && q.media.audioOnly ? 'checked' : ''}> Sound only (hide the picture)</label></div></div>
-    ${q.type === 'choice' ? `<div class="label" style="margin-bottom:8px">Options (select the correct one)</div>
-        ${q.options.map((o, k) => `<div class="optRow"><input type="radio" name="c${i}" ${q.correct === k ? 'checked' : ''} data-f="correct" data-k="${k}"><input class="input" data-f="opt" data-k="${k}" maxlength="100" placeholder="Option ${k + 1}" value="${esc(o)}">${q.options.length > 2 ? `<button class="btn-ghost small" data-a="rmopt" data-k="${k}">&times;</button>` : ''}</div>`).join('')}
-        ${q.options.length < 6 ? '<button class="btn-ghost small" data-a="addopt">+ Add option</button>' : ''}`
-      : q.type === 'tf' ? `<div class="label" style="margin-bottom:8px">Correct answer</div>
-        <div class="optRow"><input type="radio" name="c${i}" ${q.correct === 0 ? 'checked' : ''} data-f="tfc" data-k="0"><span style="color:#fff;font-weight:700">True</span></div>
-        <div class="optRow"><input type="radio" name="c${i}" ${q.correct === 1 ? 'checked' : ''} data-f="tfc" data-k="1"><span style="color:#fff;font-weight:700">False</span></div>`
-      : `<div class="label" style="margin-bottom:8px">Accepted answers (one per line, case-insensitive)</div><textarea class="input" data-f="answers" style="width:100%" placeholder="e.g. Santa Claus&#10;Santa">${esc(q.answers.join('\n'))}</textarea>`}
-  </div>`).join('');
-  $('app').innerHTML = `<h1>${quiz.id ? 'Edit quiz' : 'New quiz'}</h1>
-    <div class="toolbar"><button id="backBtn" class="btn-ghost">&larr; Back</button><button id="saveBtn" class="btn-primary">Save quiz</button></div>
-    <div class="field"><label class="label">Title</label><input id="qTitle" class="input" maxlength="80" placeholder="e.g. New Year Quiz" value="${esc(quiz.title)}"></div>
-    <div class="field"><label class="label">Description (optional)</label><input id="qDesc" class="input" maxlength="200" value="${esc(quiz.description)}"></div>
-    ${qs}
-    <div class="toolbar"><button class="btn-ghost" data-add="choice">+ Multiple choice</button><button class="btn-ghost" data-add="tf">+ True / False</button><button class="btn-ghost" data-add="text">+ Text answer</button></div>
-    <div class="toolbar"><button id="saveBtn2" class="btn-primary">Save quiz</button></div>`;
+  const N = quiz.questions.length;
+
+  const cardsHtml = quiz.questions.map((q, i) => {
+    let answers;
+    if (q.type === 'choice') {
+      answers = `<div class="optGrid">${q.options.map((o, k) => `<div class="opt2 c${k}${q.correct === k ? ' ok' : ''}"><span class="ltr">${LETTERS[k]}</span>
+        <input class="input" data-f="opt" data-k="${k}" maxlength="100" placeholder="Option ${LETTERS[k]}" value="${esc(o)}">
+        <label class="pick" title="Mark as the correct answer"><input type="radio" name="c${i}" data-f="correct" data-k="${k}"${q.correct === k ? ' checked' : ''}><span>&#10003;</span></label>
+        ${q.options.length > 2 ? `<button class="x" data-a="rmopt" data-k="${k}" title="Remove option">&times;</button>` : ''}</div>`).join('')}</div>
+        ${q.options.length < 6 ? '<button class="btn-ghost small" style="margin-top:10px" data-a="addopt">+ Add option</button>' : ''}
+        <div class="hint">Tick the circle next to the correct answer.</div>`;
+    } else if (q.type === 'tf') {
+      answers = `<div class="optGrid">${['True', 'False'].map((t, k) => `<div class="opt2 c${k}${q.correct === k ? ' ok' : ''}"><span class="ltr">${LETTERS[k]}</span><span class="tfLabel">${t}</span>
+        <label class="pick"><input type="radio" name="c${i}" data-f="tfc" data-k="${k}"${q.correct === k ? ' checked' : ''}><span>&#10003;</span></label></div>`).join('')}</div>
+        <div class="hint">Tick the circle next to the correct answer.</div>`;
+    } else {
+      answers = `<textarea class="input" data-f="answers" rows="3" placeholder="One accepted answer per line">${esc(q.answers.join('\n'))}</textarea>
+        <div class="hint">Case and punctuation are ignored. Add several spellings, one per line.</div>`;
+    }
+    const m = q.media || null;
+    const imgBox = q.image
+      ? `<img class="imgPrev" src="${q.image}" alt=""><button class="btn-ghost small danger" data-a="rmimg">Remove image</button>`
+      : `<label class="btn-ghost small upl">+ Upload image<input type="file" accept="image/*" data-f="img" hidden></label><div class="hint">Shown above the answers.</div>`;
+    return `<div class="qc card${q._open ? ' open' : ''}" data-i="${i}">
+      <div class="qhead"><span class="grip" title="Drag to reorder">&#8942;&#8942;</span><span class="qnum">${i + 1}</span>
+        <span class="qsum">${q.text.trim() ? esc(q.text) : '<em>New question</em>'}</span>
+        <span class="chips"><span class="chip">${TYPE_NAME[q.type]}</span><span class="chip chipT">${q.time}s</span>${q.image ? '<span class="chip">Image</span>' : ''}${m ? '<span class="chip">Clip</span>' : ''}</span>
+        <span class="caret">&#9656;</span></div>
+      <div class="qbody">
+        <div class="sect"><div class="sectT">Question</div><textarea class="input" data-f="text" maxlength="300" rows="3" placeholder="Type the question">${esc(q.text)}</textarea></div>
+        <div class="sect"><div class="sectT">Answers</div>${answers}</div>
+        <div class="sect two">
+          <div class="box"><div class="sectT">Image</div>${imgBox}</div>
+          <div class="box"><div class="sectT">Clip &mdash; film or song excerpt</div>
+            <input class="input" data-f="murl" placeholder="YouTube link, or upload a file" value="${esc(m ? m.url : '')}">
+            <div class="clipRow">
+              <label class="btn-ghost small upl">Upload file<input type="file" accept="audio/*,video/*" data-f="mfile" hidden></label>
+              <div class="mini"><span class="label">From (sec)</span><input class="input" type="number" min="0" data-f="mstart" value="${m ? m.start || 0 : 0}"></div>
+              <div class="mini"><span class="label">To (sec)</span><input class="input" type="number" min="0" data-f="mend" value="${m ? m.end || 0 : 0}"></div>
+            </div>
+            <label class="check"><input type="checkbox" data-f="maudio" ${m && m.audioOnly ? 'checked' : ''}> Sound only (hide the picture)</label>
+            <div class="hint">&ldquo;To&rdquo; = 0 plays until the end.</div></div>
+        </div>
+        <div class="setRow">
+          <div class="mini"><span class="label">Type</span><select class="input" data-f="type"><option value="choice"${q.type === 'choice' ? ' selected' : ''}>Multiple choice</option><option value="tf"${q.type === 'tf' ? ' selected' : ''}>True / False</option><option value="text"${q.type === 'text' ? ' selected' : ''}>Text answer</option></select></div>
+          <div class="mini"><span class="label">Time (sec)</span><input class="input" type="number" min="5" max="120" value="${q.time}" data-f="time" style="width:90px"></div>
+          <div class="mini"><span class="label">Position</span><select class="input" data-f="pos">${quiz.questions.map((_, k) => `<option value="${k}"${k === i ? ' selected' : ''}>${k + 1}</option>`).join('')}</select></div>
+          <span class="grow"></span>
+          <button class="btn-ghost small" data-a="up" title="Move up">&uarr;</button><button class="btn-ghost small" data-a="down" title="Move down">&darr;</button>
+          <button class="btn-ghost small" data-a="dup">Duplicate</button><button class="btn-ghost small danger" data-a="del">Delete</button>
+        </div>
+      </div></div>`;
+  }).join('');
+
+  $('app').innerHTML = `
+    <div class="edbar"><button id="backBtn" class="btn-ghost">&larr; Back</button><h1>${quiz.id ? 'Edit quiz' : 'New quiz'}</h1><span class="muted">${N} question${N === 1 ? '' : 's'}</span><button id="saveBtn" class="btn-primary">Save quiz</button></div>
+    <div class="panel card">
+      <div class="field"><label class="label">Title</label><input id="qTitle" class="input" maxlength="80" placeholder="e.g. New Year Quiz" value="${esc(quiz.title)}"></div>
+      <div class="field"><label class="label">Description (optional)</label><input id="qDesc" class="input" maxlength="200" value="${esc(quiz.description)}"></div>
+    </div>
+    <div class="listTools"><div class="sectT" style="margin:0">Questions</div><div><button id="expAll" class="btn-ghost small">Expand all</button> <button id="colAll" class="btn-ghost small">Collapse all</button></div></div>
+    <div class="hint" style="margin:-6px 0 12px">Drag the &#8942;&#8942; handle to reorder, or open a question and choose its Position.</div>
+    ${cardsHtml}
+    <div class="addRow"><button class="btn-ghost" data-add="choice">+ Multiple choice</button><button class="btn-ghost" data-add="tf">+ True / False</button><button class="btn-ghost" data-add="text">+ Text answer</button></div>
+    <div class="addRow"><button id="saveBtn2" class="btn-primary">Save quiz</button></div>`;
 
   $('qTitle').oninput = e => (quiz.title = e.target.value);
   $('qDesc').oninput = e => (quiz.description = e.target.value);
   $('backBtn').onclick = () => { if (confirm('Leave without saving?')) showList(); };
   $('saveBtn').onclick = $('saveBtn2').onclick = save;
-  $('app').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { quiz.questions.push(blankQ(b.dataset.add)); showEditor(); window.scrollTo(0, document.body.scrollHeight); });
+  const cards = [...$('app').querySelectorAll('.qc')];
+  $('expAll').onclick = () => cards.forEach((c, i) => { quiz.questions[i]._open = true; c.classList.add('open'); });
+  $('colAll').onclick = () => cards.forEach((c, i) => { quiz.questions[i]._open = false; c.classList.remove('open'); });
+  $('app').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { quiz.questions.push({ ...blankQ(b.dataset.add), _open: true }); showEditor(quiz.questions.length - 1); });
 
-  $('app').querySelectorAll('.qcard').forEach(card => {
+  cards.forEach(card => {
     const i = +card.dataset.i, q = quiz.questions[i];
+    card.querySelector('.qhead').onclick = e => { if (e.target.closest('.grip')) return; q._open = !q._open; card.classList.toggle('open', q._open); };
+    // drag & drop reordering (grab the handle)
+    const grip = card.querySelector('.grip');
+    grip.onmousedown = () => (card.draggable = true);
+    card.ondragstart = e => { if (!card.draggable) return; e.dataTransfer.setData('text/plain', String(i)); e.dataTransfer.effectAllowed = 'move'; card.classList.add('dragging'); };
+    card.ondragend = () => { card.draggable = false; card.classList.remove('dragging'); cards.forEach(c => c.classList.remove('over')); };
+    card.ondragover = e => { e.preventDefault(); card.classList.add('over'); };
+    card.ondragleave = () => card.classList.remove('over');
+    card.ondrop = e => { e.preventDefault(); const from = parseInt(e.dataTransfer.getData('text/plain')); if (!isNaN(from)) moveQ(from, i); };
+
     card.querySelectorAll('[data-f]').forEach(el => {
       const f = el.dataset.f, k = +el.dataset.k;
-      if (f === 'type') el.onchange = () => { const nq = blankQ(el.value); nq.text = q.text; nq.image = q.image; nq.time = q.time; if (q.media) nq.media = q.media; quiz.questions[i] = nq; showEditor(); };
-      else if (f === 'time') el.oninput = () => (q.time = +el.value);
-      else if (f === 'text') el.oninput = () => (q.text = el.value);
+      const mark = idx => card.querySelectorAll('.opt2').forEach((o, n) => o.classList.toggle('ok', n === idx));
+      if (f === 'type') el.onchange = () => { const nq = blankQ(el.value); nq.text = q.text; nq.image = q.image; nq.time = q.time; nq._open = true; if (q.media) nq.media = q.media; quiz.questions[i] = nq; showEditor(); };
+      else if (f === 'time') el.oninput = () => { q.time = +el.value; card.querySelector('.chipT').textContent = (q.time || 0) + 's'; };
+      else if (f === 'text') el.oninput = () => { q.text = el.value; card.querySelector('.qsum').innerHTML = el.value.trim() ? esc(el.value) : '<em>New question</em>'; };
+      else if (f === 'pos') el.onchange = () => moveQ(i, +el.value);
       else if (f === 'opt') el.oninput = () => (q.options[k] = el.value);
-      else if (f === 'correct') el.onchange = () => (q.correct = k);
-      else if (f === 'tfc') el.onchange = () => (q.correct = k);
+      else if (f === 'correct' || f === 'tfc') el.onchange = () => { q.correct = k; mark(k); };
       else if (f === 'answers') el.oninput = () => (q.answers = el.value.split('\n'));
       else if (f === 'murl') el.oninput = () => { const v = el.value.trim(); if (!v) delete q.media; else q.media = { ...(q.media || { start: 0, end: 0, audioOnly: false }), url: v }; };
       else if (f === 'mstart') el.oninput = () => { if (q.media) q.media.start = +el.value || 0; };
@@ -154,27 +242,26 @@ function showEditor() {
         const file = el.files[0]; if (!file) return;
         if (file.size > 40 * 1024 * 1024) return toast('File is larger than 40 MB', true);
         toast('Uploading…');
-        try {
-          const r = await fetch('/api/media', { method: 'POST', headers: { 'x-admin-code': code, 'Content-Type': file.type || 'application/octet-stream' }, body: file });
-          const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Upload failed');
-          q.media = { ...(q.media || { start: 0, end: 0, audioOnly: false }), url: d.url }; toast('Uploaded'); showEditor();
-        } catch (err) { toast(err.message, true); }
+        try { const d = await upload('/api/media', file); q.media = { ...(q.media || { start: 0, end: 0, audioOnly: false }), url: d.url }; toast('Uploaded'); showEditor(); }
+        catch (err) { toast(err.message, true); }
       };
       else if (f === 'img') el.onchange = async () => { const file = el.files[0]; if (!file) return; try { q.image = await shrink(file); showEditor(); } catch { toast('Could not read the image', true); } };
     });
     card.querySelectorAll('[data-a]').forEach(b => b.onclick = e => {
       e.preventDefault();
       const a = b.dataset.a, k = +b.dataset.k;
-      if (a === 'del') { if (quiz.questions.length > 1 || confirm('Delete the only question?')) quiz.questions.splice(i, 1); }
-      if (a === 'dup') quiz.questions.splice(i + 1, 0, JSON.parse(JSON.stringify(q)));
-      if (a === 'up' && i > 0) [quiz.questions[i - 1], quiz.questions[i]] = [quiz.questions[i], quiz.questions[i - 1]];
-      if (a === 'down' && i < quiz.questions.length - 1) [quiz.questions[i + 1], quiz.questions[i]] = [quiz.questions[i], quiz.questions[i + 1]];
+      if (a === 'del') { if (confirm('Delete question ' + (i + 1) + '?')) { quiz.questions.splice(i, 1); if (!quiz.questions.length) quiz.questions.push({ ...blankQ('choice'), _open: true }); } else return; }
+      if (a === 'dup') { quiz.questions.splice(i + 1, 0, JSON.parse(JSON.stringify(q))); return showEditor(i + 1); }
+      if (a === 'up') return moveQ(i, i - 1);
+      if (a === 'down') return moveQ(i, i + 1);
       if (a === 'addopt') q.options.push('');
       if (a === 'rmopt') { q.options.splice(k, 1); if (q.correct >= q.options.length) q.correct = 0; else if (q.correct > k) q.correct--; }
       if (a === 'rmimg') q.image = '';
       showEditor();
     });
   });
+  if (focusIdx != null && cards[focusIdx]) cards[focusIdx].scrollIntoView({ block: 'center', behavior: 'smooth' });
+  else window.scrollTo(0, y);
 }
 
 // downscale uploaded images so quizzes stay small
@@ -194,15 +281,15 @@ function shrink(file) {
 async function save() {
   const body = {
     title: quiz.title, description: quiz.description,
-    questions: quiz.questions.map(q => q.type === 'tf' ? { ...q, type: 'choice', options: ['True', 'False'] } : q)
+    questions: quiz.questions.map(({ _open, ...q }) => q.type === 'tf' ? { ...q, type: 'choice', options: ['True', 'False'] } : { ...q })
   };
   const bad = body.questions.findIndex(q => !q.text.trim() || (q.type === 'choice' && q.options.filter(o => o.trim()).length < 2) || (q.type === 'text' && !q.answers.some(a => a.trim())));
   if (!body.title.trim()) return toast('Give the quiz a title', true);
-  if (bad >= 0) return toast(`Question ${bad + 1} is incomplete`, true);
+  if (bad >= 0) { quiz.questions[bad]._open = true; showEditor(bad); return toast(`Question ${bad + 1} is incomplete`, true); }
   // keep the correct option pointing at the right text after empty options are dropped
   body.questions.forEach(q => { if (q.type === 'choice') { const right = q.options[q.correct]; q.options = q.options.filter(o => o.trim()); q.correct = Math.max(0, q.options.indexOf(right)); } });
   try {
     quiz = quiz.id ? await api('PUT', '/api/quizzes/' + quiz.id, body) : await api('POST', '/api/quizzes', body);
-    toast('Saved'); showList();
+    toast('Saved'); showList(); window.scrollTo(0, 0);
   } catch (e) { toast(e.message, true); }
 }

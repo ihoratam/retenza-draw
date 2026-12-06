@@ -34,7 +34,7 @@ function startMedia(m) {
 
 // ---------- background music (optional: put a file named quiz-music.mp3 into public/) ----------
 const Bgm = (() => {
-  const a = new Audio('quiz-music.mp3'); a.loop = true; a.preload = 'none';
+  const a = new Audio(); a.loop = true; a.preload = 'none';
   let ok = false, ducked = false, muted = localStorage.getItem('qmuted') === '1';
   let vol = parseFloat(localStorage.getItem('qvol')); if (!(vol >= 0 && vol <= 1)) vol = 0.3;
   const sync = () => {
@@ -43,7 +43,9 @@ const Bgm = (() => {
     if (want && a.paused) { const p = a.play(); if (p && p.catch) p.catch(() => {}); } else if (!want && !a.paused) a.pause();
   };
   const ui = () => { const b = $('bgmBtn'), r = $('bgmVol'); if (!b || !r) return; b.hidden = r.hidden = !ok; b.textContent = muted ? '\u{1F507}' : '\u{1F50A}'; r.value = Math.round(vol * 100); };
-  fetch('quiz-music.mp3', { method: 'HEAD' }).then(r => { ok = r.ok && /audio|mpeg|octet/.test(r.headers.get('content-type') || 'audio'); ui(); sync(); }).catch(() => {});
+  fetch('/api/settings').then(r => r.json()).catch(() => ({}))
+    .then(st => { const src = (st && st.bgm) || 'quiz-music.mp3'; return fetch(src, { method: 'HEAD' }).then(r => { ok = r.ok && /audio|mpeg|octet/.test(r.headers.get('content-type') || 'audio'); if (ok) a.src = src; ui(); sync(); }); })
+    .catch(() => {});
   document.addEventListener('click', sync);
   window.addEventListener('DOMContentLoaded', () => {
     if ($('bgmBtn')) $('bgmBtn').onclick = () => { muted = !muted; localStorage.setItem('qmuted', muted ? '1' : '0'); ui(); sync(); };

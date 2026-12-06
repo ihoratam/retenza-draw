@@ -82,11 +82,10 @@ async function submit(value) {
   try { r = await jpost('/api/play/attempt/' + aid + '/answer', { value }); }
   catch (e) { busy = false; return msg('Connection problem', e.message + '. Reload the page to continue.'); }
   Bgm.duck(false);
-  // no right/wrong feedback and no points while playing: just confirm the answer was saved
+  // no feedback: mark the choice and move straight on
   screen().querySelectorAll('.opt').forEach(o => { if (picked === +o.dataset.i) o.classList.add('picked'); });
-  $('fb').innerHTML = `<div style="margin-top:16px"><div class="lockMsg" style="margin:0 0 12px">${r.answered ? 'Answer saved' : 'Time is up'}</div><div class="hostRow"><button id="nxt" class="btn-primary">${r.done ? 'Show results' : 'Next question'}</button></div></div>`;
-  $('nxt').onclick = () => { if (r.done) showEnd(r); else loadQuestion().catch(e => msg('Connection problem', e.message)); };
-  $('nxt').focus();
+  if (r.done) return showEnd(r);
+  setTimeout(() => loadQuestion().catch(e => msg('Connection problem', e.message)), 250);
 }
 
 function showEnd(r) {
