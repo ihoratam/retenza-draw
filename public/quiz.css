@@ -200,3 +200,13 @@ textarea.input { resize: vertical; min-height: 60px; font-family: inherit; }
   .two, .optGrid { grid-template-columns: 1fr; } .chips { display: none; }
   .qbody { padding: 6px 14px 20px; } .edbar { flex-wrap: wrap; }
 }
+
+/* answers sit at the bottom of the question card */
+.pad.qscreen { display: flex; flex-direction: column; min-height: min(640px, calc(100vh - 130px)); }
+.pad.qscreen .qtext { margin-bottom: 28px; }
+.pad.qscreen .opts, .pad.qscreen .textAns { margin-top: auto; padding-top: 28px; }
+.pad.qscreen .opts { gap: 16px; }
+.pad.qscreen .opt { padding: 22px 20px; font-size: 18px; border-radius: 16px; }
+.pad.qscreen .textAns .input { font-size: 18px; padding: 18px; }
+.pad.qscreen .lockMsg, .pad.qscreen #fb { margin-top: 16px; }
+@media (max-width: 800px) { .pad.qscreen { min-height: calc(100vh - 110px); } .pad.qscreen .opt { padding: 18px 16px; font-size: 16px; } }

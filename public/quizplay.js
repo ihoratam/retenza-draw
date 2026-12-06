@@ -104,7 +104,7 @@ async function renderLobby(el) {
 
 function renderQuestion(el) {
   const q = curQ;
-  el.innerHTML = `<div class="pad">
+  el.innerHTML = `<div class="pad qscreen">
     <div class="qtop"><span class="label">Question ${q.index} / ${q.total}</span><span id="ansCnt" class="label">${st ? answeredText() : ''}</span><span id="tm" class="timer">${q.timeLeft}s</span></div>
     <div class="bar"><i id="bf" style="width:${q.timeLeft / q.time * 100}%"></i></div>
     <h2 class="qtext">${esc(q.text)}</h2>

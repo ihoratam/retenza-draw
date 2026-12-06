@@ -51,7 +51,7 @@ async function loadQuestion() {
 
 function renderQuestion(q) {
   Bgm.duck(!!q.media);
-  setScreen(`<div class="pad">
+  setScreen(`<div class="pad qscreen">
     <div class="qtop"><span class="label">Question ${q.index} / ${q.total}</span><span></span><span id="tm" class="timer">${q.timeLeft}s</span></div>
     <div class="bar"><i id="bf" style="transition:none;width:${q.timeLeft / q.time * 100}%"></i></div>
     <h2 class="qtext">${esc(q.text)}</h2>
