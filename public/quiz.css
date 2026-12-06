@@ -260,3 +260,13 @@ body.done nav, body.done .soloWrap { display: none; }
 .pad.qscreen .qmain { gap: 22px; }
 .pad.qscreen .qmain .qtext { font-size: 28px; line-height: 1.3; }
 @media (max-width: 800px) { .qctx p { font-size: 16px; } .pad.qscreen .qmain .qtext { font-size: 22px; } }
+
+/* question text v2: calm card for the background, one clear question, no big empty gaps */
+.pad.qscreen { min-height: 0; }
+.pad.qscreen .qmain { justify-content: flex-start; gap: 18px; padding: 24px 0 6px; }
+.qctx { padding: 16px 20px; border: 1px solid rgba(255,255,255,.07); border-left: 3px solid rgba(129,140,248,.75); border-radius: 12px; background: rgba(255,255,255,.035); }
+.qctx p { margin: 0 0 8px; font-size: 17px; line-height: 1.6; font-weight: 500; color: #b9c2d6; }
+.qctx p:last-child { margin-bottom: 0; }
+.pad.qscreen .qmain .qtext { margin: 0; font-size: 25px; line-height: 1.35; font-weight: 800; text-wrap: balance; }
+.qnote p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+@media (max-width: 800px) { .qctx p { font-size: 15px; } .pad.qscreen .qmain .qtext { font-size: 21px; } }
