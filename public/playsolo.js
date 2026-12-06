@@ -92,8 +92,7 @@ function showEnd(r) {
   Bgm.duck(false); clearInterval(timerId);
   setScreen(`<div class="pad center endBox">
     <h2 class="gradient-text bigTitle">Thank you!</h2>
-    <p class="endLine">You're all done.</p>
-    <div class="endScore"><span class="label">Your score</span><b>${r.score}</b></div></div>`);
+    <p class="endLine">You're all done.</p></div>`);
   sessionStorage.removeItem(KEY);
 }
 
