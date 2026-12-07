@@ -1,0 +1,165 @@
+// "Santa Flight": tap / press Space to keep the sleigh in the air and pass between the icicles and the trees.
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cv = $('cv'), ctx = cv.getContext('2d');
+const W = 480, H = 720, GROUND = 40, X = 130, R = 20;
+const GRAVITY = 1400, FLAP = -420, PILLAR = 74, SPACING = 270;
+
+let state = 'menu';            // menu | ready | play | over
+let y = H / 2, vy = 0, score = 0, pillars = [], token = null, overAt = 0, last = 0, t = 0;
+let player = { name: localStorage.getItem('sname') || '', telegram: localStorage.getItem('stg') || '' };
+const snow = Array.from({ length: 60 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.2, v: 20 + Math.random() * 45 }));
+
+const speed = () => Math.min(250, 160 + score * 3);        // slowly gets faster
+const gapSize = () => Math.max(165, 220 - score * 2);      // and the passage gets narrower
+
+async function api(url, body) {
+  const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Something went wrong');
+  return d;
+}
+const panel = html => { $('panel').innerHTML = html; $('panel').hidden = !html; };
+
+async function menu() {
+  state = 'menu';
+  let info;
+  try { info = await api('/api/game/santa'); } catch (e) { return panel(`<p class="muted">${esc(e.message)}</p>`); }
+  if (!info.active) return panel('<h1 class="gradient-text">Santa Flight</h1><p class="waitMsg">The game is closed right now. Ask the host to open it, then reload this page.</p>');
+  panel(`<h1 class="gradient-text">Santa Flight</h1>
+    <p class="waitMsg">Fly between the icicles and the trees.<br><b>Space</b> or <b>tap</b> to go up.</p>
+    <input id="n" class="input" placeholder="Name Surname" maxlength="30" value="${esc(player.name)}">
+    <input id="tg" class="input" placeholder="Telegram (optional)" maxlength="40" value="${esc(player.telegram)}">
+    <div id="err" class="qerr" hidden></div>
+    <button id="go" class="btn-primary">Start</button>`);
+  const go = () => {
+    player = { name: $('n').value.trim(), telegram: $('tg').value.trim() };
+    if (!player.name) { $('err').textContent = 'Enter your name'; $('err').hidden = false; return; }
+    localStorage.setItem('sname', player.name); localStorage.setItem('stg', player.telegram);
+    newRun();
+  };
+  $('go').onclick = go;
+  $('n').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+}
+
+async function newRun() {
+  try { token = (await api('/api/game/santa/start', player)).token; }
+  catch (e) { return panel(`<p class="waitMsg">${esc(e.message)}</p>`); }
+  y = H / 2; vy = 0; score = 0; pillars = []; state = 'ready';
+  if (document.activeElement) document.activeElement.blur();
+  panel('');
+}
+
+function flap() {
+  if (state === 'ready') state = 'play';
+  if (state === 'play') vy = FLAP;
+}
+
+async function crash() {
+  state = 'over'; overAt = Date.now();
+  const mine = score;
+  panel(`<h1 class="gradient-text">Game over</h1><div class="big">${mine}</div><p class="muted" id="best">Saving…</p><button id="again" class="btn-primary">Play again</button>`);
+  $('again').onclick = () => { if (Date.now() - overAt > 400) newRun(); };
+  try {
+    const d = await api('/api/game/santa/finish', { token, score: mine });
+    if ($('best')) $('best').textContent = 'Your best: ' + d.best;
+  } catch (e) { if ($('best')) $('best').textContent = 'The result was not saved: ' + e.message; }
+}
+
+function update(dt) {
+  t += dt;
+  snow.forEach(s => { s.y += s.v * dt; s.x -= (state === 'play' ? 25 : 6) * dt; if (s.y > H) { s.y = -4; s.x = Math.random() * W; } if (s.x < 0) s.x += W; });
+  if (state === 'ready') { y = H / 2 + Math.sin(t * 4) * 8; return; }
+  if (state !== 'play') return;
+  vy += GRAVITY * dt; y += vy * dt;
+  if (y < R) { y = R; vy = 0; }
+  const last = pillars[pillars.length - 1];
+  if (!last || last.x < W - SPACING) {
+    const gap = gapSize(), top = 70 + Math.random() * (H - GROUND - gap - 140);
+    pillars.push({ x: last ? last.x + SPACING : W + 60, top, gap, passed: false });
+  }
+  pillars.forEach(p => {
+    p.x -= speed() * dt;
+    if (!p.passed && p.x + PILLAR < X - R) { p.passed = true; score++; }
+  });
+  pillars = pillars.filter(p => p.x > -PILLAR - 10);
+  // collisions (a little forgiving)
+  const hit = pillars.some(p => X + R - 6 > p.x + 6 && X - R + 6 < p.x + PILLAR - 6 && (y - R + 6 < p.top || y + R - 6 > p.top + p.gap));
+  if (hit || y + R > H - GROUND) crash();
+}
+
+function icicle(p) {
+  const g = ctx.createLinearGradient(p.x, 0, p.x + PILLAR, 0);
+  g.addColorStop(0, '#7dd3fc'); g.addColorStop(.5, '#e0f2fe'); g.addColorStop(1, '#38bdf8');
+  ctx.fillStyle = g;
+  ctx.fillRect(p.x, 0, PILLAR, p.top - 26);
+  for (let i = 0; i < 3; i++) {
+    const w = PILLAR / 3, x = p.x + i * w, len = i === 1 ? 26 : 18;
+    ctx.beginPath(); ctx.moveTo(x, p.top - 27); ctx.lineTo(x + w, p.top - 27); ctx.lineTo(x + w / 2, p.top - 26 + len); ctx.fill();
+  }
+}
+function tree(p) {
+  const from = p.top + p.gap, base = H - GROUND, cx = p.x + PILLAR / 2;
+  ctx.fillStyle = '#15803d';
+  ctx.beginPath(); ctx.moveTo(cx, from); ctx.lineTo(cx + 34, from + 46); ctx.lineTo(cx - 34, from + 46); ctx.fill();
+  for (let yy = from + 22; yy < base; yy += 38) {
+    ctx.fillStyle = '#166534';
+    ctx.beginPath(); ctx.moveTo(cx, yy); ctx.lineTo(p.x + PILLAR + 4, yy + 56); ctx.lineTo(p.x - 4, yy + 56); ctx.fill();
+  }
+  ['#f87171', '#fbbf24', '#818cf8'].forEach((c, i) => {
+    const by = from + 40 + i * 42; if (by > base - 12) return;
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(cx + (i % 2 ? 14 : -14), by, 6, 0, 7); ctx.fill();
+  });
+  ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(cx, from + 2, 6, 0, 7); ctx.fill();
+}
+function santa() {
+  ctx.save();
+  ctx.translate(X, y);
+  ctx.rotate(Math.max(-.35, Math.min(.6, vy / 900)));
+  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3;                 // sleigh runner
+  ctx.beginPath(); ctx.moveTo(-26, 20); ctx.lineTo(20, 20); ctx.quadraticCurveTo(32, 20, 28, 8); ctx.stroke();
+  ctx.fillStyle = '#dc2626';                                      // sleigh
+  ctx.beginPath(); ctx.moveTo(-28, -2); ctx.quadraticCurveTo(-28, 16, -10, 16); ctx.lineTo(18, 16); ctx.quadraticCurveTo(28, 14, 27, 2); ctx.lineTo(8, 5); ctx.quadraticCurveTo(-10, 8, -28, -2); ctx.fill();
+  ctx.fillStyle = '#92400e'; ctx.beginPath(); ctx.arc(-18, -3, 8, 0, 7); ctx.fill();   // sack
+  ctx.fillStyle = '#fecaca'; ctx.beginPath(); ctx.arc(2, -8, 10, 0, 7); ctx.fill();    // face
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(5, 0, 8, 0, 7); ctx.fill();         // beard
+  ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.moveTo(-9, -13); ctx.lineTo(13, -14); ctx.lineTo(-10, -30); ctx.fill(); // hat
+  ctx.fillStyle = '#fff'; ctx.fillRect(-9, -16, 22, 4); ctx.beginPath(); ctx.arc(-11, -30, 4, 0, 7); ctx.fill();
+  ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(7, -9, 1.8, 0, 7); ctx.fill();   // eye
+  ctx.restore();
+}
+
+function draw() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#0f1530'); sky.addColorStop(1, '#1e2a55');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fef3c7'; ctx.beginPath(); ctx.arc(390, 90, 28, 0, 7); ctx.fill();   // moon
+  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  snow.forEach(s => { ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); });
+  pillars.forEach(p => { icicle(p); tree(p); });
+  ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, H - GROUND, W, GROUND);
+  if (state !== 'menu') santa();
+  if (state === 'play' || state === 'ready') {
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '900 56px system-ui, sans-serif';
+    ctx.fillText(score, W / 2, 90);
+    if (state === 'ready') { ctx.font = '700 20px system-ui, sans-serif'; ctx.fillText('Press Space or tap to fly', W / 2, H / 2 + 90); }
+  }
+}
+
+function frame(now) {
+  const dt = Math.min(1 / 30, (now - last) / 1000 || 0); last = now;
+  update(dt); draw();
+  requestAnimationFrame(frame);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Space' && e.code !== 'ArrowUp') return;
+  if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  e.preventDefault();
+  if (state === 'over') { if (Date.now() - overAt > 700) newRun(); return; }
+  if (!e.repeat) flap();
+});
+$('box').addEventListener('pointerdown', e => { if (state === 'ready' || state === 'play') { e.preventDefault(); flap(); } });
+
+requestAnimationFrame(frame);
+menu();

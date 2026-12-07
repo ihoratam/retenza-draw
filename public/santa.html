@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Santa Flight · Retenza</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="quiz.css">
+<style>
+  .game { display: flex; flex-direction: column; align-items: center; padding: 14px 12px 24px; }
+  .stageBox { position: relative; width: min(94vw, 480px, calc((100vh - 110px) * 2 / 3)); aspect-ratio: 2 / 3; border-radius: 18px; overflow: hidden; border: 1px solid rgba(255,255,255,.08); background: #121a33; touch-action: none; user-select: none; }
+  .stageBox canvas { width: 100%; height: 100%; display: block; }
+  .panelOver { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: rgba(10,13,26,.78); }
+  .panelOver h1 { margin: 0; font-size: 34px; font-weight: 900; }
+  .panelOver .input { width: 100%; max-width: 280px; }
+  .panelOver .btn-primary { min-width: 200px; padding: 12px 18px; }
+  .big { font-size: 64px; font-weight: 900; color: #fff; line-height: 1; }
+</style>
+</head>
+<body class="plain">
+<nav><div class="brand"><img src="logo.png" alt=""><span>Santa <span class="gradient-text">Flight</span></span></div></nav>
+<div class="game">
+  <div class="stageBox" id="box">
+    <canvas id="cv" width="480" height="720"></canvas>
+    <div id="panel" class="panelOver"><p class="muted">Loading…</p></div>
+  </div>
+</div>
+<script src="santa.js"></script>
+</body>
+</html>
