@@ -205,12 +205,32 @@ function frame(now) {
 
 document.addEventListener('keydown', e => {
   if (e.code !== 'Space' && e.code !== 'ArrowUp') return;
-  if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (/TEXTAREA/.test(e.target.tagName) || (e.target.tagName === 'INPUT' && e.target.type !== 'range')) return;
   e.preventDefault();
   if (state === 'over') { if (Date.now() - overAt > 700) newRun(); return; }
   if (!e.repeat) flap();
 });
 $('box').addEventListener('pointerdown', e => { if (state === 'ready' || state === 'play') { e.preventDefault(); flap(); } });
+
+// ---------- background music: 30% by default; browsers may hold sound back until the first click or key ----------
+const START_AT = 33;
+const song = new Audio('music.mp3');
+let vol = parseFloat(localStorage.getItem('santaVol')); if (!(vol >= 0 && vol <= 1)) vol = 0.3;
+let muted = localStorage.getItem('santaMuted') === '1';
+song.addEventListener('loadedmetadata', () => { song.currentTime = START_AT; }, { once: true });
+song.addEventListener('ended', () => { song.currentTime = START_AT; playSong(); });
+function playSong() {
+  song.volume = vol;
+  if (muted || !vol) return song.pause();
+  if (song.paused) { const p = song.play(); if (p) p.catch(() => {}); }
+}
+function soundUi() { $('mute').textContent = muted || !vol ? '\u{1F507}' : '\u{1F50A}'; $('vol').value = Math.round(vol * 100); }
+$('mute').onclick = () => { muted = !muted; localStorage.setItem('santaMuted', muted ? '1' : '0'); $('mute').blur(); soundUi(); playSong(); };
+$('vol').oninput = e => { vol = e.target.value / 100; muted = false; localStorage.setItem('santaVol', vol); localStorage.setItem('santaMuted', '0'); soundUi(); playSong(); };
+$('vol').onchange = () => $('vol').blur();
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#snd')) playSong(); });
+document.addEventListener('keydown', playSong);
+soundUi(); playSong();
 
 resize();
 requestAnimationFrame(frame);
