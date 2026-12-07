@@ -279,7 +279,9 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   const GAME = 'santa-flight';
   const runs = new Map();
   setInterval(() => { const old = Date.now() - 3600 * 1000; runs.forEach((v, k) => { if (v.at < old) runs.delete(k); }); }, 10 * 60 * 1000).unref();
-  app.get('/api/game/santa', (req, res) => res.json({ active: !!settings.santaActive }));
+  // the public leaderboard: names and best results only (no Telegram)
+  const gameTop = () => results.filter(x => x.quizId === GAME).sort((a, b) => b.score - a.score || a.at - b.at).slice(0, 10).map(x => ({ name: x.name, score: x.score }));
+  app.get('/api/game/santa', (req, res) => res.json({ active: !!settings.santaActive, top: gameTop() }));
   app.post('/api/game/santa/active', guard, json, async (req, res) => {
     const prev = settings.santaActive; settings.santaActive = !!(req.body && req.body.active);
     try { await saveSettings(); res.json({ active: settings.santaActive }); } catch (e) { settings.santaActive = prev; fail(res, e); }
@@ -305,7 +307,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     if (run.telegram) row.telegram = run.telegram;
     if (score > row.score) { row.score = score; row.at = Date.now(); }
     saveResults();
-    res.json({ best: row.score });
+    res.json({ best: row.score, top: gameTop() });
   });
 
   return init();

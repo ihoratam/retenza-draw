@@ -15,6 +15,20 @@
   .panelOver h1 { margin: 0; font-size: 34px; font-weight: 900; }
   .panelOver .input { width: 100%; max-width: 280px; }
   .panelOver .btn-primary { min-width: 200px; padding: 12px 18px; }
+  #lb { position: fixed; top: 16px; right: 16px; z-index: 5; width: 240px; padding: 14px; border-radius: 16px; background: rgba(15,17,23,.78); border: 1px solid rgba(255,255,255,.1); pointer-events: none; }
+  #lb .label { display: block; margin-bottom: 10px; color: #a5b4fc; }
+  .lbRow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; color: #e5e9f2; font-weight: 600; }
+  .lbRow > span:first-child { width: 18px; color: #818cf8; font-weight: 900; }
+  .lbRow .nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .lbRow.me { background: rgba(99,102,241,.25); }
+  .lbEmpty { font-size: 13px; color: #94a3b8; }
+  @media (min-width: 701px) { .panelOver { padding-right: 270px; padding-left: 270px; } }
+  /* phones: a small table in the corner, out of the way while flying */
+  @media (max-width: 700px) {
+    #lb { top: 8px; right: 8px; width: 160px; padding: 8px; font-size: 12px; }
+    #lb .label { margin-bottom: 4px; } .lbRow { padding: 2px 4px; gap: 6px; } .lbRow:nth-child(n+6) { display: none; }
+    body.playing #lb { display: none; }
+  }
   .big { font-size: 64px; font-weight: 900; color: #fff; line-height: 1; }
 </style>
 </head>
@@ -23,6 +37,7 @@
   <canvas id="cv"></canvas>
   <div id="panel" class="panelOver"><p class="muted">Loading…</p></div>
 </div>
+<div id="lb" hidden><span class="label">Best results</span><div id="lbList"></div></div>
 <script src="santa.js"></script>
 </body>
 </html>

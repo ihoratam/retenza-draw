@@ -35,10 +35,22 @@ async function api(url, body) {
 }
 const panel = html => { $('panel').innerHTML = html; $('panel').hidden = !html; };
 
+function board(top) {
+  if (!top) return;
+  const me = player.name.toLowerCase();
+  $('lb').hidden = false;
+  $('lbList').innerHTML = top.length
+    ? top.map((p, i) => `<div class="lbRow${p.name.toLowerCase() === me ? ' me' : ''}"><span>${i + 1}</span><span class="nm">${esc(p.name)}</span><b>${p.score}</b></div>`).join('')
+    : '<div class="lbEmpty">No results yet. Be the first!</div>';
+}
+// others are playing too: refresh the table now and then
+setInterval(() => { if (!document.hidden) api('/api/game/santa').then(i => board(i.top)).catch(() => {}); }, 10000);
+
 async function menu() {
   state = 'menu';
   let info;
   try { info = await api('/api/game/santa'); } catch (e) { return panel(`<p class="muted">${esc(e.message)}</p>`); }
+  board(info.top);
   if (!info.active) return panel('<h1 class="gradient-text">Santa Flight</h1><p class="waitMsg">The game is closed right now. Ask the host to open it, then reload this page.</p>');
   panel(`<h1 class="gradient-text">Santa Flight</h1>
     <p class="waitMsg">Fly between the icicles and the trees.<br><b>Space</b> or <b>tap</b> to go up.</p>
@@ -60,6 +72,7 @@ async function newRun() {
   try { token = (await api('/api/game/santa/start', player)).token; }
   catch (e) { return panel(`<p class="waitMsg">${esc(e.message)}</p>`); }
   y = FLOOR / 2; vy = 0; score = 0; pillars = []; state = 'ready';
+  document.body.classList.add('playing');
   if (document.activeElement) document.activeElement.blur();
   panel('');
 }
@@ -71,12 +84,14 @@ function flap() {
 
 async function crash() {
   state = 'over'; overAt = Date.now();
+  document.body.classList.remove('playing');
   const mine = score;
   panel(`<h1 class="gradient-text">Game over</h1><div class="big">${mine}</div><p class="muted" id="best">Saving…</p><button id="again" class="btn-primary">Play again</button>`);
   $('again').onclick = () => { if (Date.now() - overAt > 400) newRun(); };
   try {
     const d = await api('/api/game/santa/finish', { token, score: mine });
     if ($('best')) $('best').textContent = 'Your best: ' + d.best;
+    board(d.top);
   } catch (e) { if ($('best')) $('best').textContent = 'The result was not saved: ' + e.message; }
 }
 
