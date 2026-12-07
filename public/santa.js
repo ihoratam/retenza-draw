@@ -9,6 +9,7 @@ let W = 480, H = 720;
 const GRAVITY = 1400, FLAP = -420, PILLAR = 74, SPACING = 270;
 
 let state = 'menu';            // menu | ready | play | over
+let spawned = 0;               // trees created so far (every third one gets presents)
 let y = FLOOR / 2, vy = 0, score = 0, pillars = [], token = null, overAt = 0, last = 0, t = 0;
 let player = { name: localStorage.getItem('sname') || '', telegram: localStorage.getItem('stg') || '' };
 const snow = [];
@@ -71,7 +72,7 @@ async function menu() {
 async function newRun() {
   try { token = (await api('/api/game/santa/start', player)).token; }
   catch (e) { return panel(`<p class="waitMsg">${esc(e.message)}</p>`); }
-  y = FLOOR / 2; vy = 0; score = 0; pillars = []; state = 'ready';
+  y = FLOOR / 2; vy = 0; score = 0; pillars = []; spawned = 0; state = 'ready';
   document.body.classList.add('playing');
   if (document.activeElement) document.activeElement.blur();
   panel('');
@@ -107,7 +108,7 @@ function update(dt) {
     const prev = pillars[pillars.length - 1];
     if (prev && prev.x > W) break;
     const gap = gapSize(), top = 70 + Math.random() * (FLOOR - gap - 140);
-    pillars.push({ x: prev ? prev.x + SPACING : X + 420, top, gap, passed: false });
+    pillars.push({ x: prev ? prev.x + SPACING : X + 420, top, gap, passed: false, gifts: spawned++ % 3 === 1 });
   }
   pillars.forEach(p => {
     p.x -= speed() * dt;
@@ -155,6 +156,18 @@ function tree(p) {
     ctx.fillStyle = c; ctx.beginPath(); ctx.arc(cx + (i % 2 ? 14 : -14), by, 6, 0, 7); ctx.fill();
   });
   ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(cx, from + 2, 6, 0, 7); ctx.fill();
+  // small presents with the company name, on every third tree
+  for (let gy = from + 52, i = 0; p.gifts && gy + 18 <= base; gy += 84, i++) {
+    const gw = 50, gh = 18, gx = cx - gw / 2 + (i % 2 ? -5 : 5);
+    const color = ['#dc2626', '#6366f1', '#f5b942'][i % 3], ink = i % 3 === 2 ? '#141414' : '#fff';
+    ctx.fillStyle = color; ctx.fillRect(gx, gy, gw, gh);
+    ctx.fillStyle = '#fde68a';                                     // bow
+    ctx.beginPath(); ctx.moveTo(gx + gw / 2, gy); ctx.lineTo(gx + gw / 2 - 8, gy - 6); ctx.lineTo(gx + gw / 2 - 2, gy - 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(gx + gw / 2, gy); ctx.lineTo(gx + gw / 2 + 8, gy - 6); ctx.lineTo(gx + gw / 2 + 2, gy - 7); ctx.fill();
+    ctx.fillStyle = ink; ctx.font = '900 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('RETENZA', gx + gw / 2, gy + gh / 2 + .5);
+    ctx.textBaseline = 'alphabetic';
+  }
 }
 function santa() {
   ctx.save();
