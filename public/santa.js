@@ -9,7 +9,6 @@ let W = 480, H = 720;
 const GRAVITY = 1400, FLAP = -420, PILLAR = 74, SPACING = 270;
 
 let state = 'menu';            // menu | ready | play | over
-let spawned = 0;               // trees created so far (every third one gets presents)
 let y = FLOOR / 2, vy = 0, score = 0, pillars = [], token = null, overAt = 0, last = 0, t = 0;
 let player = { name: localStorage.getItem('sname') || '', telegram: localStorage.getItem('stg') || '' };
 const snow = [];
@@ -72,7 +71,7 @@ async function menu() {
 async function newRun() {
   try { token = (await api('/api/game/santa/start', player)).token; }
   catch (e) { return panel(`<p class="waitMsg">${esc(e.message)}</p>`); }
-  y = FLOOR / 2; vy = 0; score = 0; pillars = []; spawned = 0; state = 'ready';
+  y = FLOOR / 2; vy = 0; score = 0; pillars = []; state = 'ready';
   document.body.classList.add('playing');
   if (document.activeElement) document.activeElement.blur();
   panel('');
@@ -108,7 +107,7 @@ function update(dt) {
     const prev = pillars[pillars.length - 1];
     if (prev && prev.x > W) break;
     const gap = gapSize(), top = 70 + Math.random() * (FLOOR - gap - 140);
-    pillars.push({ x: prev ? prev.x + SPACING : X + 420, top, gap, passed: false, gifts: spawned++ % 3 === 1 });
+    pillars.push({ x: prev ? prev.x + SPACING : X + 420, top, gap, passed: false });
   }
   pillars.forEach(p => {
     p.x -= speed() * dt;
@@ -151,23 +150,17 @@ function tree(p) {
     ctx.fillStyle = '#166534';
     ctx.beginPath(); ctx.moveTo(cx, yy); ctx.lineTo(p.x + PILLAR + 4, yy + 56); ctx.lineTo(p.x - 4, yy + 56); ctx.fill();
   }
-  ['#f87171', '#fbbf24', '#818cf8'].forEach((c, i) => {
-    const by = from + 40 + i * 42; if (by > base - 12) return;
-    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(cx + (i % 2 ? 14 : -14), by, 6, 0, 7); ctx.fill();
-  });
-  ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(cx, from + 2, 6, 0, 7); ctx.fill();
-  // small presents with the company name, on every third tree
-  for (let gy = from + 52, i = 0; p.gifts && gy + 18 <= base; gy += 84, i++) {
-    const gw = 50, gh = 18, gx = cx - gw / 2 + (i % 2 ? -5 : 5);
-    const color = ['#dc2626', '#6366f1', '#f5b942'][i % 3], ink = i % 3 === 2 ? '#141414' : '#fff';
-    ctx.fillStyle = color; ctx.fillRect(gx, gy, gw, gh);
-    ctx.fillStyle = '#fde68a';                                     // bow
-    ctx.beginPath(); ctx.moveTo(gx + gw / 2, gy); ctx.lineTo(gx + gw / 2 - 8, gy - 6); ctx.lineTo(gx + gw / 2 - 2, gy - 7); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(gx + gw / 2, gy); ctx.lineTo(gx + gw / 2 + 8, gy - 6); ctx.lineTo(gx + gw / 2 + 2, gy - 7); ctx.fill();
-    ctx.fillStyle = ink; ctx.font = '900 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('RETENZA', gx + gw / 2, gy + gh / 2 + .5);
-    ctx.textBaseline = 'alphabetic';
+  // round baubles all over the tree (same places every frame)
+  const COLORS = ['#f87171', '#fbbf24', '#818cf8', '#38bdf8', '#f472b6'];
+  const ROWS = [[-12, 12], [17, -3], [-20, 5], [21, -9], [1, -17]];
+  for (let by = from + 34, i = 0; by <= base - 10; by += 26, i++) {
+    ROWS[i % ROWS.length].forEach((dx, k) => {
+      const bx = cx + dx, yy = by + k * 9; if (yy > base - 8) return;
+      ctx.fillStyle = COLORS[(i * 2 + k) % COLORS.length]; ctx.beginPath(); ctx.arc(bx, yy, 5.5, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.beginPath(); ctx.arc(bx - 1.8, yy - 1.8, 1.7, 0, 7); ctx.fill();
+    });
   }
+  ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(cx, from + 2, 6, 0, 7); ctx.fill();
 }
 function santa() {
   ctx.save();
