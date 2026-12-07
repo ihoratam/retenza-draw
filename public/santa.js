@@ -2,13 +2,27 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cv = $('cv'), ctx = cv.getContext('2d');
-const W = 480, H = 720, GROUND = 40, X = 130, R = 20;
+// The whole window is the game. The playing field is always FLOOR units high (same difficulty on every screen);
+// the width follows the screen, and any extra height below the floor is just snow on the ground.
+const FLOOR = 680, X = 130, R = 20;
+let W = 480, H = 720;
 const GRAVITY = 1400, FLAP = -420, PILLAR = 74, SPACING = 270;
 
 let state = 'menu';            // menu | ready | play | over
-let y = H / 2, vy = 0, score = 0, pillars = [], token = null, overAt = 0, last = 0, t = 0;
+let y = FLOOR / 2, vy = 0, score = 0, pillars = [], token = null, overAt = 0, last = 0, t = 0;
 let player = { name: localStorage.getItem('sname') || '', telegram: localStorage.getItem('stg') || '' };
-const snow = Array.from({ length: 60 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.2, v: 20 + Math.random() * 45 }));
+const snow = [];
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight;
+  const scale = Math.min(vh / 720, vw / 420);
+  W = vw / scale; H = vh / scale;
+  cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  snow.length = 0;
+  for (let i = 0; i < Math.round(W * H / 6000); i++) snow.push({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.2, v: 20 + Math.random() * 45 });
+}
+window.addEventListener('resize', resize);
 
 const speed = () => Math.min(250, 160 + score * 3);        // slowly gets faster
 const gapSize = () => Math.max(165, 220 - score * 2);      // and the passage gets narrower
@@ -45,7 +59,7 @@ async function menu() {
 async function newRun() {
   try { token = (await api('/api/game/santa/start', player)).token; }
   catch (e) { return panel(`<p class="waitMsg">${esc(e.message)}</p>`); }
-  y = H / 2; vy = 0; score = 0; pillars = []; state = 'ready';
+  y = FLOOR / 2; vy = 0; score = 0; pillars = []; state = 'ready';
   if (document.activeElement) document.activeElement.blur();
   panel('');
 }
@@ -69,14 +83,16 @@ async function crash() {
 function update(dt) {
   t += dt;
   snow.forEach(s => { s.y += s.v * dt; s.x -= (state === 'play' ? 25 : 6) * dt; if (s.y > H) { s.y = -4; s.x = Math.random() * W; } if (s.x < 0) s.x += W; });
-  if (state === 'ready') { y = H / 2 + Math.sin(t * 4) * 8; return; }
+  if (state === 'ready') { y = FLOOR / 2 + Math.sin(t * 4) * 8; return; }
   if (state !== 'play') return;
   vy += GRAVITY * dt; y += vy * dt;
   if (y < R) { y = R; vy = 0; }
-  const last = pillars[pillars.length - 1];
-  if (!last || last.x < W - SPACING) {
-    const gap = gapSize(), top = 70 + Math.random() * (H - GROUND - gap - 140);
-    pillars.push({ x: last ? last.x + SPACING : W + 60, top, gap, passed: false });
+  // keep the field filled up to the right edge; the first obstacle comes soon even on a wide screen
+  for (;;) {
+    const prev = pillars[pillars.length - 1];
+    if (prev && prev.x > W) break;
+    const gap = gapSize(), top = 70 + Math.random() * (FLOOR - gap - 140);
+    pillars.push({ x: prev ? prev.x + SPACING : X + 420, top, gap, passed: false });
   }
   pillars.forEach(p => {
     p.x -= speed() * dt;
@@ -85,7 +101,7 @@ function update(dt) {
   pillars = pillars.filter(p => p.x > -PILLAR - 10);
   // collisions (a little forgiving)
   const hit = pillars.some(p => X + R - 6 > p.x + 6 && X - R + 6 < p.x + PILLAR - 6 && (y - R + 6 < p.top || y + R - 6 > p.top + p.gap));
-  if (hit || y + R > H - GROUND) crash();
+  if (hit || y + R > FLOOR) crash();
 }
 
 function icicle(p) {
@@ -99,7 +115,7 @@ function icicle(p) {
   }
 }
 function tree(p) {
-  const from = p.top + p.gap, base = H - GROUND, cx = p.x + PILLAR / 2;
+  const from = p.top + p.gap, base = FLOOR, cx = p.x + PILLAR / 2;
   ctx.fillStyle = '#15803d';
   ctx.beginPath(); ctx.moveTo(cx, from); ctx.lineTo(cx + 34, from + 46); ctx.lineTo(cx - 34, from + 46); ctx.fill();
   for (let yy = from + 22; yy < base; yy += 38) {
@@ -133,16 +149,16 @@ function draw() {
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, '#0f1530'); sky.addColorStop(1, '#1e2a55');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#fef3c7'; ctx.beginPath(); ctx.arc(390, 90, 28, 0, 7); ctx.fill();   // moon
+  ctx.fillStyle = '#fef3c7'; ctx.beginPath(); ctx.arc(W - 90, 90, 28, 0, 7); ctx.fill();   // moon
   ctx.fillStyle = 'rgba(255,255,255,.75)';
   snow.forEach(s => { ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); });
   pillars.forEach(p => { icicle(p); tree(p); });
-  ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, H - GROUND, W, GROUND);
+  ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, FLOOR, W, H - FLOOR);
   if (state !== 'menu') santa();
   if (state === 'play' || state === 'ready') {
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '900 56px system-ui, sans-serif';
     ctx.fillText(score, W / 2, 90);
-    if (state === 'ready') { ctx.font = '700 20px system-ui, sans-serif'; ctx.fillText('Press Space or tap to fly', W / 2, H / 2 + 90); }
+    if (state === 'ready') { ctx.font = '700 20px system-ui, sans-serif'; ctx.fillText('Press Space or tap to fly', W / 2, FLOOR / 2 + 90); }
   }
 }
 
@@ -161,5 +177,6 @@ document.addEventListener('keydown', e => {
 });
 $('box').addEventListener('pointerdown', e => { if (state === 'ready' || state === 'play') { e.preventDefault(); flap(); } });
 
+resize();
 requestAnimationFrame(frame);
 menu();
