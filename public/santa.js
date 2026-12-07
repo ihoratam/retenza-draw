@@ -212,10 +212,10 @@ document.addEventListener('keydown', e => {
 });
 $('box').addEventListener('pointerdown', e => { if (state === 'ready' || state === 'play') { e.preventDefault(); flap(); } });
 
-// ---------- background music: 20% by default; browsers may hold sound back until the first click or key ----------
+// ---------- background music: 10% by default; browsers may hold sound back until the first click or key ----------
 const START_AT = 33;
 const song = new Audio('music.mp3');
-let vol = parseFloat(localStorage.getItem('santaVol2')); if (!(vol >= 0 && vol <= 1)) vol = 0.2;
+let vol = parseFloat(localStorage.getItem('santaVol3')); if (!(vol >= 0 && vol <= 1)) vol = 0.1;
 let muted = localStorage.getItem('santaMuted') === '1';
 song.addEventListener('loadedmetadata', () => { song.currentTime = START_AT; }, { once: true });
 song.addEventListener('ended', () => { song.currentTime = START_AT; playSong(); });
@@ -226,7 +226,7 @@ function playSong() {
 }
 function soundUi() { $('mute').textContent = muted || !vol ? '\u{1F507}' : '\u{1F50A}'; $('vol').value = Math.round(vol * 100); }
 $('mute').onclick = () => { muted = !muted; localStorage.setItem('santaMuted', muted ? '1' : '0'); $('mute').blur(); soundUi(); playSong(); };
-$('vol').oninput = e => { vol = e.target.value / 100; muted = false; localStorage.setItem('santaVol2', vol); localStorage.setItem('santaMuted', '0'); soundUi(); playSong(); };
+$('vol').oninput = e => { vol = e.target.value / 100; muted = false; localStorage.setItem('santaVol3', vol); localStorage.setItem('santaMuted', '0'); soundUi(); playSong(); };
 $('vol').onchange = () => $('vol').blur();
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#snd')) playSong(); });
 document.addEventListener('keydown', playSong);
