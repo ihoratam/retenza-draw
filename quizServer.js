@@ -67,6 +67,9 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const q = await store.get('quizzes'), r = await store.get('results'), s = await store.get('settings');
     quizzes = Array.isArray(q) ? q : []; results = Array.isArray(r) ? r : []; settings = s && typeof s === 'object' ? s : {};
     await addSeeds();
+    // one-off: remove the entries of the load test (only those made before it finished)
+    const kept = results.filter(x => !(x.at < 1796640115930 && /^LOADTEST \d\d$/.test(x.name)));
+    if (kept.length !== results.length) { console.log(`[quiz] removed ${results.length - kept.length} load-test result(s)`); results = kept; await persist('results', results); }
     console.log(`[quiz] loaded ${quizzes.length} quiz(es), ${results.length} result(s)`);
   }
 
