@@ -109,7 +109,6 @@ function update(dt) {
     const gap = gapSize(), top = 70 + Math.random() * (FLOOR - gap - 140);
     pillars.push({ x: prev ? prev.x + SPACING : X + 420, top, gap, passed: false });
   }
-  rolled += speed() * dt;
   pillars.forEach(p => {
     p.x -= speed() * dt;
     if (!p.passed && p.x + PILLAR < X - R) { p.passed = true; score++; }
@@ -120,9 +119,8 @@ function update(dt) {
   if (hit || y + R > FLOOR) crash();
 }
 
-// presents with the company logo (decoration only)
+// the present with the company logo in Santa's sleigh
 const logo = new Image(); logo.src = 'logo.png';
-let rolled = 0; // how far the ground has moved
 function gift(x, y, size, ribbon) {
   if (!logo.complete || !logo.naturalWidth) { ctx.fillStyle = '#f5b942'; ctx.fillRect(x, y, size, size); }
   else ctx.drawImage(logo, x, y, size, size);
@@ -185,8 +183,6 @@ function draw() {
   snow.forEach(s => { ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); });
   pillars.forEach(p => { icicle(p); tree(p); });
   ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, FLOOR, W, H - FLOOR);
-  const STEP = 190, shift = rolled % (STEP * 3);
-  for (let i = 0; i * STEP - shift < W; i++) gift(i * STEP - shift + 30, FLOOR + 6, i % 3 === 1 ? 24 : 30, ['#dc2626', '#16a34a', '#6366f1'][i % 3]);
   if (state !== 'menu') santa();
   if (state === 'play' || state === 'ready') {
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '900 56px system-ui, sans-serif';
