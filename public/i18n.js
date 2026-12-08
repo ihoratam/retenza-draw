@@ -1,0 +1,168 @@
+// Interface language for players: English / Russian / Ukrainian. The English text is the key.
+(function () {
+  const D = {
+    // common
+    'Loading…': ['Загрузка…', 'Завантаження…'],
+    'Name Surname': ['Имя Фамилия', 'Ім’я Прізвище'],
+    'Telegram (optional)': ['Telegram (необязательно)', 'Telegram (необов’язково)'],
+    'Enter your name': ['Введите имя', 'Введіть ім’я'],
+    'Start': ['Начать', 'Почати'],
+    'Session expired': ['Сессия устарела', 'Сесія застаріла'],
+    'Something went wrong': ['Что-то пошло не так', 'Щось пішло не так'],
+    'Music on/off': ['Музыка вкл/выкл', 'Музика увімк/вимк'],
+    'Music volume': ['Громкость музыки', 'Гучність музики'],
+    'All games': ['Все игры', 'Усі ігри'],
+    // mini games
+    'Best results': ['Лучшие результаты', 'Найкращі результати'],
+    'No results yet. Be the first!': ['Пока нет результатов. Будьте первым!', 'Поки немає результатів. Будьте першим!'],
+    'The game is closed right now': ['Игра сейчас закрыта', 'Гра зараз закрита'],
+    'The game is closed right now. Ask the host to open it, then reload this page.': ['Игра сейчас закрыта. Попросите организатора открыть её и обновите страницу.', 'Гра зараз закрита. Попросіть організатора відкрити її та оновіть сторінку.'],
+    'Game over': ['Игра окончена', 'Гру закінчено'],
+    'Saving…': ['Сохранение…', 'Збереження…'],
+    'Play again': ['Играть ещё', 'Грати ще'],
+    'Your best: {n}': ['Ваш рекорд: {n}', 'Ваш рекорд: {n}'],
+    'The result was not saved: {e}': ['Результат не сохранён: {e}', 'Результат не збережено: {e}'],
+    'Impossible score': ['Недопустимый результат', 'Неприпустимий результат'],
+    'Fly up': ['Взлететь', 'Злетіти'],
+    'or tap': ['или тап', 'або тап'],
+    'Pass an obstacle': ['Пролететь препятствие', 'Пролетіти перешкоду'],
+    'Hit a tree, icicle or snow': ['Удар о ёлку, сосульку или снег', 'Удар об ялинку, бурульку чи сніг'],
+    'Attempts': ['Попытки', 'Спроби'],
+    'Unlimited': ['Без ограничений', 'Без обмежень'],
+    'Press Space or tap to fly': ['Нажмите пробел или тапните, чтобы лететь', 'Натисніть пробіл або тапніть, щоб летіти'],
+    'Move': ['Движение', 'Рух'],
+    'Present': ['Подарок', 'Подарунок'],
+    'Retenza present': ['Подарок Retenza', 'Подарунок Retenza'],
+    'Coal or icicle': ['Уголь или сосулька', 'Вугілля або бурулька'],
+    '−1 life': ['−1 жизнь', '−1 життя'],
+    'Lives': ['Жизни', 'Життя'],
+    'Press ← or → to start': ['Нажмите ← или →, чтобы начать', 'Натисніть ← або →, щоб почати'],
+    // quiz
+    'Quiz not found': ['Квиз не найден', 'Квіз не знайдено'],
+    'This link is not complete. Ask the host for the correct link.': ['Ссылка неполная. Попросите у организатора правильную.', 'Посилання неповне. Попросіть в організатора правильне.'],
+    'This quiz does not exist or was removed.': ['Такого квиза нет или его удалили.', 'Такого квізу немає або його видалили.'],
+    'This quiz is not active': ['Квиз не активен', 'Квіз не активний'],
+    'This quiz is not active right now': ['Квиз сейчас не активен', 'Квіз зараз не активний'],
+    'It is closed right now. Ask the host to open it, then reload this page.': ['Сейчас он закрыт. Попросите организатора открыть его и обновите страницу.', 'Зараз він закритий. Попросіть організатора відкрити його та оновіть сторінку.'],
+    'Retenza · Quiz': ['Retenza · Квиз', 'Retenza · Квіз'],
+    '{n} questions · faster correct answers earn more points': ['Вопросов: {n} · чем быстрее правильный ответ, тем больше очков', 'Запитань: {n} · що швидша правильна відповідь, то більше балів'],
+    'Start quiz': ['Начать квиз', 'Почати квіз'],
+    'Question {n} / {total}': ['Вопрос {n} / {total}', 'Запитання {n} / {total}'],
+    'Timer starts with the sound': ['Таймер начнётся вместе со звуком', 'Таймер почнеться разом зі звуком'],
+    'Time left': ['Осталось времени', 'Залишилось часу'],
+    'Guess the melody': ['Угадай мелодию', 'Вгадай мелодію'],
+    'Guess the movie': ['Угадай фильм', 'Вгадай фільм'],
+    'Type your answer…': ['Введите ответ…', 'Введіть відповідь…'],
+    'Send': ['Отправить', 'Надіслати'],
+    'Connection problem': ['Проблема со связью', 'Проблема зі зв’язком'],
+    '{e}. Reload the page to continue.': ['{e}. Обновите страницу, чтобы продолжить.', '{e}. Оновіть сторінку, щоб продовжити.'],
+    'Thank you!': ['Спасибо!', 'Дякуємо!'],
+    'Listen to the melody': ['Послушайте мелодию', 'Послухайте мелодію'],
+    'Listen to the clip': ['Послушайте отрывок', 'Послухайте уривок'],
+    'Starting…': ['Запуск…', 'Запуск…'],
+    'Play again ↻': ['Повторить', 'Повторити'],
+    'Replay': ['Повторить', 'Повторити'],
+    'Playing…': ['Играет…', 'Грає…'],
+    'Clip finished': ['Отрывок закончился', 'Уривок закінчився'],
+    'Clip finished — press “Play again” to hear it once more': ['Отрывок закончился — нажмите «Повторить», чтобы послушать ещё раз', 'Уривок закінчився — натисніть «Повторити», щоб послухати ще раз'],
+    'Press “Play again” to start the sound': ['Нажмите «Повторить», чтобы включить звук', 'Натисніть «Повторити», щоб увімкнути звук'],
+    'The clip could not be loaded.': ['Не удалось загрузить отрывок.', 'Не вдалося завантажити уривок.'],
+    // Draw & Guess
+    'Retenza · Team Game': ['Retenza · Командная игра', 'Retenza · Командна гра'],
+    'Your name': ['Ваше имя', 'Ваше ім’я'],
+    'Room code (e.g. TEAM)': ['Код комнаты (например TEAM)', 'Код кімнати (наприклад TEAM)'],
+    'Admin code (only for the host)': ['Код админа (только для ведущего)', 'Код адміна (тільки для ведучого)'],
+    'Join': ['Войти', 'Увійти'],
+    'Everyone who enters the same code joins the same game.': ['Все, кто введёт один код, попадут в одну игру.', 'Усі, хто введе один код, потраплять в одну гру.'],
+    '🎵 Click to enable music': ['🎵 Включить музыку', '🎵 Увімкнути музику'],
+    'Leave': ['Выйти', 'Вийти'],
+    'Leave the game': ['Выйти из игры', 'Вийти з гри'],
+    'Leave the game?': ['Выйти из игры?', 'Вийти з гри?'],
+    'Players': ['Игроки', 'Гравці'],
+    'Guessed': ['Угадано', 'Вгадано'],
+    'guessed': ['угадано', 'вгадано'],
+    'Eraser': ['Ластик', 'Гумка'],
+    'Clear': ['Очистить', 'Очистити'],
+    'Chat': ['Чат', 'Чат'],
+    'Type your guess here': ['Пишите догадку здесь', 'Пишіть здогадку тут'],
+    'Write your answer...': ['Ваш ответ...', 'Ваша відповідь...'],
+    'Your answer...': ['Ваш ответ...', 'Ваша відповідь...'],
+    'Room {code}': ['Комната {code}', 'Кімната {code}'],
+    'Picture': ['Рисунок', 'Малюнок'],
+    'of {n}': ['из {n}', 'з {n}'],
+    'Game length': ['Длина игры', 'Тривалість гри'],
+    'pictures': ['рисунков', 'малюнків'],
+    '{n} pictures': ['Рисунков: {n}', 'Малюнків: {n}'],
+    'Drawing': ['Рисует', 'Малює'],
+    'Guessed it': ['Угадал(а)', 'Вгадав(ла)'],
+    'you': ['вы', 'ви'],
+    'Pictures guessed': ['Угадано рисунков', 'Вгадано малюнків'],
+    'Start game': ['Начать игру', 'Почати гру'],
+    'Word language': ['Язык слов', 'Мова слів'],
+    'Waiting for players…': ['Ждём игроков…', 'Чекаємо на гравців…'],
+    'Invite colleagues to room': ['Пригласите коллег в комнату', 'Запросіть колег у кімнату'],
+    'Press “Start game” on the left.': ['Нажмите «Начать игру» слева.', 'Натисніть «Почати гру» ліворуч.'],
+    'Waiting for the admin to start the game.': ['Ждём, пока админ начнёт игру.', 'Чекаємо, поки адмін почне гру.'],
+    '{name} is choosing a word…': ['{name} выбирает слово…', '{name} обирає слово…'],
+    'Turn over…': ['Ход окончен…', 'Хід закінчено…'],
+    'Back to lobby': ['Вернуться в лобби', 'Повернутися в лобі'],
+    'Waiting for the admin to start a new game…': ['Ждём, пока админ начнёт новую игру…', 'Чекаємо, поки адмін почне нову гру…'],
+    'Choose a word to draw': ['Выберите слово для рисунка', 'Оберіть слово для малюнка'],
+    'or type your own word': ['или введите своё слово', 'або введіть своє слово'],
+    'Your own word...': ['Своё слово...', 'Своє слово...'],
+    'Use it': ['Взять', 'Взяти'],
+    'The word was': ['Это было слово', 'Це було слово'],
+    'Correct answer': ['Правильный ответ', 'Правильна відповідь'],
+    'guessed the word': ['угадал(а) слово', 'вгадав(ла) слово'],
+    'guessers only': ['только для угадавших', 'лише для тих, хто вгадав'],
+    'Guessers only...': ['Угадавшим...', 'Хто вгадав...'],
+    'You are drawing': ['Вы рисуете', 'Ви малюєте'],
+    'You guessed it!': ['Вы угадали!', 'Ви вгадали!'],
+    'Message...': ['Сообщение...', 'Повідомлення...'],
+    'Connection lost — reconnecting…': ['Связь потеряна — переподключаемся…', 'Зв’язок втрачено — перепідключаємось…'],
+    'The game is open in another tab. Close this one or reload the page to play here.': ['Игра открыта в другой вкладке. Закройте эту или обновите страницу, чтобы играть здесь.', 'Гру відкрито в іншій вкладці. Закрийте цю або оновіть сторінку, щоб грати тут.'],
+    'At least 2 players are needed. Game stopped.': ['Нужно минимум 2 игрока. Игра остановлена.', 'Потрібно щонайменше 2 гравці. Гру зупинено.'],
+    'At least 2 players are needed': ['Нужно минимум 2 игрока', 'Потрібно щонайменше 2 гравці'],
+    'Only one player left. Game stopped.': ['Остался один игрок. Игра остановлена.', 'Залишився один гравець. Гру зупинено.'],
+    'The drawer left': ['Художник вышел', 'Художник вийшов'],
+    '{name} joined the room': ['{name} в комнате', '{name} у кімнаті'],
+    '{name} left': ['{name} вышел(а)', '{name} вийшов(ла)']
+  };
+  const LANGS = [['en', 'English'], ['ru', 'Русский'], ['uk', 'Українська']];
+  let lang = null;
+  try { lang = localStorage.getItem('uiLang'); } catch (e) {}
+  if (!LANGS.some(l => l[0] === lang)) { const n = (navigator.language || '').slice(0, 2); lang = n === 'ru' || n === 'uk' ? n : 'en'; }
+  document.documentElement.lang = lang;
+
+  window.T = (key, vars) => {
+    const row = D[key];
+    let s = lang === 'en' || !row ? key : row[lang === 'ru' ? 0 : 1];
+    if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+    return s;
+  };
+  // the three buttons shown on the entry screen
+  window.langPicker = () => '<div class="langPick">' + LANGS.map(l => `<button type="button" data-lang="${l[0]}"${l[0] === lang ? ' class="on"' : ''}>${l[1]}</button>`).join('') + '</div>';
+  // switching reloads the page; what was already typed is kept
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-lang]'); if (!b || b.dataset.lang === lang) return;
+    const typed = {};
+    document.querySelectorAll('input[id]:not([type=range]):not([type=password])').forEach(i => { if (i.value) typed[i.id] = i.value; });
+    try { localStorage.setItem('uiLang', b.dataset.lang); sessionStorage.setItem('typed', JSON.stringify(typed)); } catch (err) {}
+    location.reload();
+  });
+  window.restoreTyped = () => {
+    try {
+      const typed = JSON.parse(sessionStorage.getItem('typed') || '{}');
+      let left = false;
+      Object.keys(typed).forEach(id => { const i = document.getElementById(id); if (i) i.value = typed[id]; else left = true; });
+      if (!left) sessionStorage.removeItem('typed');
+    } catch (e) {}
+  };
+
+  // translate the text that is written directly in the page (runs once, before any names appear)
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) { const t = n.nodeValue.trim(); if (D[t]) n.nodeValue = n.nodeValue.replace(t, T(t)); }
+  document.querySelectorAll('[placeholder],[title]').forEach(el => ['placeholder', 'title'].forEach(a => { const v = el.getAttribute(a); if (D[v]) el.setAttribute(a, T(v)); }));
+  document.querySelectorAll('[data-picker]').forEach(el => (el.innerHTML = window.langPicker()));
+  window.restoreTyped();
+})();

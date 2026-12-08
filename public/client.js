@@ -89,12 +89,12 @@ function renderHint() {
 }
 
 function render() {
-  $('roomInfo').textContent = `Room ${state.code}`;
+  $('roomInfo').textContent = T('Room {code}', { code: state.code });
   const inGame = state.phase !== 'lobby';
   $('picInfo').hidden = false;
   $('picInfo').innerHTML = inGame
-    ? `<span class="pl">Picture</span><b>${state.round}</b><span class="of">of ${state.rounds}</span>`
-    : `<span class="pl">Game length</span><b>${state.rounds}</b><span class="of">pictures</span>`;
+    ? `<span class="pl">${T('Picture')}</span><b>${state.round}</b><span class="of">${T('of {n}', { n: state.rounds })}</span>`
+    : `<span class="pl">${T('Game length')}</span><b>${state.rounds}</b><span class="of">${T('pictures')}</span>`;
   if (state.phase !== lastPhase) { lastPhase = state.phase; Music.setPlaying(state.phase === 'drawing'); maxTime = Math.max(state.timeLeft, 1); }
   setTime();
   renderHint();
@@ -104,20 +104,20 @@ function render() {
   const list = rank(state.players);
   $('players').innerHTML = list.map(p => {
     const cls = p.id === state.drawerId ? 'drawer' : p.guessed ? 'guessed' : '';
-    const status = p.id === state.drawerId ? 'Drawing' : p.guessed ? 'Guessed it' : '';
+    const status = p.id === state.drawerId ? T('Drawing') : p.guessed ? T('Guessed it') : '';
     const hue = [...p.name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0);
-    return `<div class="p ${cls}"><div class="av" style="--h:${hue}">${esc([...p.name][0] || '?').toUpperCase()}</div><div class="pinfo"><div class="pname" title="${esc(p.name)}">${esc(p.name)}${p.id === me ? ' <span class="you">you</span>' : ''}</div>${status ? `<div class="pstat">${status}</div>` : ''}</div><div class="cnt" title="Pictures guessed"><b>${p.guesses || 0}</b><span>guessed</span></div></div>`;
-  }).join('') + (state.phase === 'lobby' && isAdmin() ? '<button id="startBtn" class="btn-primary">Start game</button>' : '');
+    return `<div class="p ${cls}"><div class="av" style="--h:${hue}">${esc([...p.name][0] || '?').toUpperCase()}</div><div class="pinfo"><div class="pname" title="${esc(p.name)}">${esc(p.name)}${p.id === me ? ` <span class="you">${T('you')}</span>` : ''}</div>${status ? `<div class="pstat">${status}</div>` : ''}</div><div class="cnt" title="${T('Pictures guessed')}"><b>${p.guesses || 0}</b><span>${T('guessed')}</span></div></div>`;
+  }).join('') + (state.phase === 'lobby' && isAdmin() ? `<button id="startBtn" class="btn-primary">${T('Start game')}</button>` : '');
   const sb = $('startBtn'); if (sb) sb.onclick = () => socket.emit('start');
   if (state.phase === 'lobby') {
     const box = document.createElement('div'); box.style.marginTop = '12px';
-    const opts = [5, 10, 15, 20, 25, 30].map(v => `<option value="${v}">${v} pictures</option>`).join('');
-    box.innerHTML = `<div class="label" style="margin-bottom:6px">Word language</div>` + (isAdmin()
+    const opts = [5, 10, 15, 20, 25, 30].map(v => `<option value="${v}">${T('{n} pictures', { n: v })}</option>`).join('');
+    box.innerHTML = `<div class="label" style="margin-bottom:6px">${T('Word language')}</div>` + (isAdmin()
       ? `<select id="lang" class="input" style="width:100%"><option value="ru">Русский</option><option value="en">English</option></select>`
       : `<div>${state.lang === 'ru' ? 'Русский' : 'English'}</div>`) +
-      `<div class="label" style="margin:12px 0 6px">Game length</div>` + (isAdmin()
+      `<div class="label" style="margin:12px 0 6px">${T('Game length')}</div>` + (isAdmin()
       ? `<select id="pics" class="input" style="width:100%">${opts}</select>`
-      : `<div>${state.rounds} pictures</div>`);
+      : `<div>${T('{n} pictures', { n: state.rounds })}</div>`);
     $('players').appendChild(box);
     const sel = $('lang'); if (sel) { sel.value = state.lang; sel.onchange = () => socket.emit('setLang', sel.value); }
     const rs = $('pics'); if (rs) { rs.value = String(state.rounds); rs.onchange = () => socket.emit('setPictures', rs.value); }
@@ -133,23 +133,23 @@ function renderOverlay() {
   const drawer = state.players.find(p => p.id === state.drawerId);
   if (state.phase === 'lobby') {
     o.hidden = false;
-    o.innerHTML = `<div>Waiting for players…</div><div class="sub">Invite colleagues to room <b>${esc(state.code)}</b>.<br>${isAdmin() ? 'Press “Start game” on the left.' : 'Waiting for the admin to start the game.'}</div>`;
+    o.innerHTML = `<div>${T('Waiting for players…')}</div><div class="sub">${T('Invite colleagues to room')} <b>${esc(state.code)}</b>.<br>${T(isAdmin() ? 'Press “Start game” on the left.' : 'Waiting for the admin to start the game.')}</div>`;
   } else if (state.phase === 'choosing' && state.drawerId !== me) {
-    o.hidden = false; o.innerHTML = `${esc(drawer?.name || '')} is choosing a word…`;
+    o.hidden = false; o.innerHTML = T('{name} is choosing a word…', { name: esc(drawer?.name || '') });
   } else if (state.phase === 'reveal') {
-    o.hidden = false; o.innerHTML = 'Turn over…';
+    o.hidden = false; o.innerHTML = T('Turn over…');
   } else if (state.phase === 'end') {
     const top = rank(state.players);
     const place = p => 1 + state.players.filter(q => q.guesses > p.guesses).length; // ties share a place
     const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
-    const slot = p => p ? `<div class="pod pod${Math.min(place(p), 3)}"><div class="medal">${medals[Math.min(place(p), 3)]}</div><div class="pn">${esc(p.name)}</div><div class="ps">${p.guesses}</div><div class="pg">guessed</div><div class="bar"><span>${place(p)}</span></div></div>` : '';
+    const slot = p => p ? `<div class="pod pod${Math.min(place(p), 3)}"><div class="medal">${medals[Math.min(place(p), 3)]}</div><div class="pn">${esc(p.name)}</div><div class="ps">${p.guesses}</div><div class="pg">${T('guessed')}</div><div class="bar"><span>${place(p)}</span></div></div>` : '';
     const max = Math.max(1, ...top.map(p => p.guesses));
     const rows = top.map(p => `<div class="brow${p.id === me ? ' me' : ''}"><span class="bp">${place(p)}</span><span class="bn">${esc(p.name)}</span><span class="bbar"><i style="width:${(p.guesses / max) * 100}%"></i></span><b>${p.guesses}</b></div>`).join('');
     const actions = isAdmin()
-      ? '<div class="fActions"><button id="againBtn" class="btn-primary">Play again</button><button id="lobbyBtn" class="btn-ghost">Back to lobby</button></div>'
-      : '<div class="fWait">Waiting for the admin to start a new game…</div>';
+      ? `<div class="fActions"><button id="againBtn" class="btn-primary">${T('Play again')}</button><button id="lobbyBtn" class="btn-ghost">${T('Back to lobby')}</button></div>`
+      : `<div class="fWait">${T('Waiting for the admin to start a new game…')}</div>`;
     o.hidden = false;
-    o.innerHTML = `<div class="fTitle">Game over</div><div class="fSub">Pictures guessed</div><div class="podium">${slot(top[1])}${slot(top[0])}${slot(top[2])}</div><div class="board">${rows}</div>${actions}`;
+    o.innerHTML = `<div class="fTitle">${T('Game over')}</div><div class="fSub">${T('Pictures guessed')}</div><div class="podium">${slot(top[1])}${slot(top[0])}${slot(top[2])}</div><div class="board">${rows}</div>${actions}`;
     const ab = $('againBtn'); if (ab) ab.onclick = () => socket.emit('start');
     const lb = $('lobbyBtn'); if (lb) lb.onclick = () => socket.emit('backToLobby');
   } else if (state.phase !== 'choosing') o.hidden = true;
@@ -157,14 +157,14 @@ function renderOverlay() {
 
 function showChoices(list) {
   const o = $('overlay'); o.hidden = false;
-  o.innerHTML = '<div>Choose a word to draw</div>';
+  o.innerHTML = `<div>${T('Choose a word to draw')}</div>`;
   list.forEach(w => {
     const b = document.createElement('button'); b.textContent = w;
     b.onclick = () => { socket.emit('chooseWord', w); o.hidden = true; };
     o.appendChild(b);
   });
   const own = document.createElement('div'); own.className = 'ownWord';
-  own.innerHTML = '<span class="sub">or type your own word</span><div class="ownRow"><input id="ownInput" class="input" maxlength="30" placeholder="Your own word..." autocomplete="off"><button id="ownBtn" class="btn-ghost">Use it</button></div>';
+  own.innerHTML = `<span class="sub">${T('or type your own word')}</span><div class="ownRow"><input id="ownInput" class="input" maxlength="30" placeholder="${T('Your own word...')}" autocomplete="off"><button id="ownBtn" class="btn-ghost">${T('Use it')}</button></div>`;
   o.appendChild(own);
   const submit = () => { const v = $('ownInput').value.trim(); if (v.length < 2) return; socket.emit('chooseWord', v); o.hidden = true; };
   $('ownBtn').onclick = submit;
@@ -178,17 +178,20 @@ socket.on('chat', m => {
   if (m.system) {
     d.className = 'ev ' + (m.kind || 'info');
     if (m.kind === 'word') {
-      d.innerHTML = `<span class="evl">The word was</span><span class="evw">${esc(m.text.replace(/^The word was:\s*/, ''))}</span>`;
+      d.innerHTML = `<span class="evl">${T('The word was')}</span><span class="evw">${esc(m.text.replace(/^The word was:\s*/, ''))}</span>`;
     } else if (m.kind === 'correct') {
-      d.innerHTML = `<span class="evl">Correct answer</span><span class="evt"><b>${esc(m.text.replace(/ guessed the word!$/, ''))}</b> guessed the word</span>`;
-    } else d.textContent = m.text;
+      d.innerHTML = `<span class="evl">${T('Correct answer')}</span><span class="evt"><b>${esc(m.text.replace(/ guessed the word!$/, ''))}</b> ${T('guessed the word')}</span>`;
+    } else {
+      const j = m.text.match(/^(.*) (joined the room|left)$/);
+      d.textContent = j && m.kind === 'join' ? T('{name} ' + j[2], { name: j[1] }) : T(m.text);
+    }
     if (m.kind === 'correct') Music.ding();
   } else {
     const mine = m.fromId === me;
     if (mine && m.wrong) flashWrong();
     d.className = 'msgRow ' + (mine ? 'mine' : 'theirs');
     const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    d.innerHTML = `<div class="bubble${m.secret ? ' secret' : ''}${m.wrong ? ' wrong' : ''}">${mine ? '' : `<div class="who">${esc(m.from)}</div>`}<div class="txt">${m.wrong ? '<span class="x">✕</span> ' : ''}${esc(m.text)}</div><div class="time">${m.secret ? 'guessers only · ' : ''}${time}</div></div>`;
+    d.innerHTML = `<div class="bubble${m.secret ? ' secret' : ''}${m.wrong ? ' wrong' : ''}">${mine ? '' : `<div class="who">${esc(m.from)}</div>`}<div class="txt">${m.wrong ? '<span class="x">✕</span> ' : ''}${esc(m.text)}</div><div class="time">${m.secret ? T('guessers only') + ' · ' : ''}${time}</div></div>`;
   }
   const box = $('messages'); box.appendChild(d); box.scrollTop = box.scrollHeight;
 });
@@ -220,7 +223,7 @@ function ensureConnected() { if (joinedAs && !socket.connected) socket.connect()
 window.addEventListener('pageshow', ensureConnected);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) ensureConnected(); });
 // connection banner
-const banner = document.createElement('div'); banner.id = 'conn'; banner.hidden = true; banner.textContent = 'Connection lost — reconnecting…'; document.body.appendChild(banner);
+const banner = document.createElement('div'); banner.id = 'conn'; banner.hidden = true; banner.textContent = T('Connection lost — reconnecting…'); document.body.appendChild(banner);
 socket.on('disconnect', reason => { if (joinedAs && reason !== 'io client disconnect') banner.hidden = false; });
 socket.on('connect', () => { banner.hidden = true; });
 // visible feedback for my own wrong guess
@@ -235,8 +238,8 @@ function updateComposer() {
     if (state.drawerId === me) { label = 'You are drawing'; ph = 'Guessers only...'; mode = 'drawer'; }
     else if (meP && meP.guessed) { label = 'You guessed it!'; ph = 'Message...'; mode = 'done'; }
   }
-  $('composerLabel').textContent = label;
-  $('msg').placeholder = ph;
+  $('composerLabel').textContent = T(label);
+  $('msg').placeholder = T(ph);
   $('composer').className = mode;
 }
 function sendMsg() {
@@ -247,12 +250,12 @@ $('sendBtn').onclick = sendMsg;
 $('msg').addEventListener('animationend', e => e.target.classList.remove('shake'));
 
 // this tab was replaced by a newer one from the same browser
-socket.on('replaced', () => { joinedAs = null; document.body.innerHTML = '<div style="padding:40px;text-align:center;color:#94a3b8;font:16px system-ui">The game is open in another tab. Close this one or reload the page to play here.</div>'; });
+socket.on('replaced', () => { joinedAs = null; document.body.innerHTML = '<div style="padding:40px;text-align:center;color:#94a3b8;font:16px system-ui">' + T('The game is open in another tab. Close this one or reload the page to play here.') + '</div>'; });
 window.addEventListener('beforeunload', () => socket.disconnect());
 window.addEventListener('pagehide', () => socket.disconnect());
 // clean exit: the server drops you from the list immediately
 $('leaveBtn').onclick = () => {
-  if (state && state.phase !== 'lobby' && !confirm('Leave the game?')) return;
+  if (state && state.phase !== 'lobby' && !confirm(T('Leave the game?'))) return;
   joinedAs = null; socket.disconnect(); location.reload();
 };
 

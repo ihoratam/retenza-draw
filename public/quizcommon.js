@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+const tr = s => (window.T ? window.T(s) : s); // the dashboard has no language switch
 
 // ---------- question text: background as paragraphs, the question itself big ----------
 // Lines typed with Enter become paragraphs (the last one is the big question).
@@ -28,11 +29,11 @@ function mediaHtml(m, kind) {
   if (!m) return '';
   const id = ytId(m.url), video = !id && /\.(mp4|webm|mov)(\?|#|$)/i.test(m.url);
   const audioMode = !!m.audioOnly || (!id && !video); // an audio file always gets the audio card
-  const title = kind === 'melody' ? 'Listen to the melody' : 'Listen to the clip';
-  const card = audioMode ? `<div class="audioCard"><div class="eq off" id="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="audInfo"><div class="audTitle">${title}</div><div class="audSub" id="audSub">Starting…</div><div class="audBar" id="audBar"><i id="audFill"></i></div></div></div>` : '';
-  const btn = audioMode ? '<button id="replay" class="btn-primary small">&#8635; Play again</button>' : '<button id="replay" class="btn-ghost small">&#8635; Replay</button>';
+  const title = tr(kind === 'melody' ? 'Listen to the melody' : 'Listen to the clip');
+  const card = audioMode ? `<div class="audioCard"><div class="eq off" id="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="audInfo"><div class="audTitle">${title}</div><div class="audSub" id="audSub">${tr('Starting…')}</div><div class="audBar" id="audBar"><i id="audFill"></i></div></div></div>` : '';
+  const btn = audioMode ? '<button id="replay" class="btn-primary small">&#8635; ' + tr('Play again ↻').replace(' ↻', '') + '</button>' : '<button id="replay" class="btn-ghost small">&#8635; ' + tr('Replay') + '</button>';
   const hide = audioMode ? ' hideVid' : '';
-  if (id) return `<div class="clip${hide}" data-yt="${id}"><div class="clipBox"><iframe id="ytf" allow="autoplay; encrypted-media" referrerpolicy="origin" tabindex="-1"></iframe><div class="clipTop"></div><div class="clipShield"></div></div>${card}${btn}</div>`;
+  if (id) return `<div class="clip${hide}" data-yt="${id}"><div class="clipBox"><iframe id="ytf" allow="autoplay; encrypted-media" referrerpolicy="origin" tabindex="-1"></iframe><div class="clipTop"></div><div class="clipShield" data-end="${esc(tr('Clip finished'))}"></div></div>${card}${btn}</div>`;
   return `<div class="clip${hide}">${video ? '<video id="mel" playsinline></video>' : '<audio id="mel"></audio>'}${card}${btn}</div>`;
 }
 function startMedia(m, onStarted) {
@@ -46,7 +47,7 @@ function startMedia(m, onStarted) {
     const eq = $('eq'), sub = $('audSub'), fill = $('audFill'), bar = $('audBar');
     if (!eq) return !!$('replay');
     eq.classList.toggle('off', state !== 'playing');
-    sub.textContent = state === 'playing' ? 'Playing… ' + fmtT(elapsed) + (total ? ' / ' + fmtT(total) : '') : state === 'done' ? 'Clip finished — press “Play again” to hear it once more' : state === 'blocked' ? 'Press “Play again” to start the sound' : 'Starting…';
+    sub.textContent = state === 'playing' ? tr('Playing…') + ' ' + fmtT(elapsed) + (total ? ' / ' + fmtT(total) : '') : tr(state === 'done' ? 'Clip finished — press “Play again” to hear it once more' : state === 'blocked' ? 'Press “Play again” to start the sound' : 'Starting…');
     bar.classList.toggle('indet', state === 'playing' && !total);
     fill.style.width = (state === 'done' ? 100 : total && state === 'playing' ? Math.min(100, elapsed / total * 100) : 0) + '%';
     return true;
@@ -89,7 +90,7 @@ function startMedia(m, onStarted) {
     }
     const el = $('mel'); if (!el) return;
     if (!el.src) el.src = m.url;
-    el.onerror = () => { clearInterval(tick); if (!box.querySelector('.clipErr')) box.insertAdjacentHTML('afterbegin', '<div class="listen clipErr">The clip could not be loaded.</div>'); };
+    el.onerror = () => { clearInterval(tick); if (!box.querySelector('.clipErr')) box.insertAdjacentHTML('afterbegin', '<div class="listen clipErr">' + tr('The clip could not be loaded.') + '</div>'); };
     const seek = () => { if (start) el.currentTime = start; };
     if (el.readyState >= 1) seek(); else el.addEventListener('loadedmetadata', seek, { once: true });
     el.onended = () => { clearInterval(tick); ui('done', 0, 0); };

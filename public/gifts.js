@@ -37,31 +37,33 @@ function board(top) {
   $('lb').hidden = false;
   $('lbList').innerHTML = top.length
     ? top.map((p, i) => `<div class="lbRow${p.name.toLowerCase() === me ? ' me' : ''}"><span>${i + 1}</span><span class="nm">${esc(p.name)}</span><b>${p.score}</b></div>`).join('')
-    : '<div class="lbEmpty">No results yet. Be the first!</div>';
+    : `<div class="lbEmpty">${T('No results yet. Be the first!')}</div>`;
 }
 setInterval(() => { if (!document.hidden) api('/api/game/gifts').then(i => board(i.top)).catch(() => {}); }, 10000);
 
 async function menu() {
   state = 'menu';
   let info;
-  try { info = await api('/api/game/gifts'); } catch (e) { return panel(`<p class="muted">${esc(e.message)}</p>`); }
+  try { info = await api('/api/game/gifts'); } catch (e) { return panel(`<p class="muted">${esc(T(e.message))}</p>`); }
   board(info.top);
-  if (!info.active) return panel('<h1 class="gradient-text">Gift Catcher</h1><p class="waitMsg">The game is closed right now. Ask the host to open it, then reload this page.</p>');
+  if (!info.active) return panel(`<h1 class="gradient-text">Gift Catcher</h1>${langPicker()}<p class="waitMsg">${T('The game is closed right now. Ask the host to open it, then reload this page.')}</p>`);
   panel(`<h1 class="gradient-text">Gift Catcher</h1>
+    ${langPicker()}
     <div class="rules">
-      <div><span>Move</span><b><kbd>&larr;</kbd> <kbd>&rarr;</kbd></b></div>
-      <div><span>&#127873; Present</span><b class="plus">+1</b></div>
-      <div><span><img src="logo.png" alt=""> Retenza present</span><b class="gold">+10</b></div>
-      <div><span>Coal or icicle</span><b class="minus">&minus;1 life</b></div>
-      <div><span>Lives</span><b>${LIVES}</b></div>
+      <div><span>${T('Move')}</span><b><kbd>&larr;</kbd> <kbd>&rarr;</kbd></b></div>
+      <div><span>&#127873; ${T('Present')}</span><b class="plus">+1</b></div>
+      <div><span><img src="logo.png" alt=""> ${T('Retenza present')}</span><b class="gold">+10</b></div>
+      <div><span>${T('Coal or icicle')}</span><b class="minus">${T('−1 life')}</b></div>
+      <div><span>${T('Lives')}</span><b>${LIVES}</b></div>
     </div>
-    <input id="n" class="input" placeholder="Name Surname" maxlength="30" value="${esc(player.name)}">
-    <input id="tg" class="input" placeholder="Telegram (optional)" maxlength="40" value="${esc(player.telegram)}">
+    <input id="n" class="input" placeholder="${T('Name Surname')}" maxlength="30" value="${esc(player.name)}">
+    <input id="tg" class="input" placeholder="${T('Telegram (optional)')}" maxlength="40" value="${esc(player.telegram)}">
     <div id="err" class="qerr" hidden></div>
-    <button id="go" class="btn-primary">Start</button>`);
+    <button id="go" class="btn-primary">${T('Start')}</button>`);
+  restoreTyped();
   const go = () => {
     player = { name: $('n').value.trim(), telegram: $('tg').value.trim() };
-    if (!player.name) { $('err').textContent = 'Enter your name'; $('err').hidden = false; return; }
+    if (!player.name) { $('err').textContent = T('Enter your name'); $('err').hidden = false; return; }
     localStorage.setItem('sname', player.name); localStorage.setItem('stg', player.telegram);
     newRun();
   };
@@ -71,7 +73,7 @@ async function menu() {
 
 async function newRun() {
   try { token = (await api('/api/game/gifts/start', player)).token; }
-  catch (e) { return panel(`<p class="waitMsg">${esc(e.message)}</p>`); }
+  catch (e) { return panel(`<p class="waitMsg">${esc(T(e.message))}</p>`); }
   x = FIELD / 2; score = 0; lives = LIVES; items = []; pops = []; time = 0; next = 0; hurt = 0; state = 'ready';
   held.left = held.right = false;
   document.body.classList.add('playing');
@@ -83,13 +85,13 @@ async function finish() {
   state = 'over'; overAt = Date.now();
   document.body.classList.remove('playing');
   const mine = score;
-  panel(`<h1 class="gradient-text">Game over</h1><div class="big">${mine}</div><p class="muted" id="best">Saving…</p><button id="again" class="btn-primary">Play again</button>`);
+  panel(`<h1 class="gradient-text">${T('Game over')}</h1><div class="big">${mine}</div><p class="muted" id="best">${T('Saving…')}</p><button id="again" class="btn-primary">${T('Play again')}</button>`);
   $('again').onclick = () => { if (Date.now() - overAt > 400) newRun(); };
   try {
     const d = await api('/api/game/gifts/finish', { token, score: mine });
-    if ($('best')) $('best').textContent = 'Your best: ' + d.best;
+    if ($('best')) $('best').textContent = T('Your best: {n}', { n: d.best });
     board(d.top);
-  } catch (e) { if ($('best')) $('best').textContent = 'The result was not saved: ' + e.message; }
+  } catch (e) { if ($('best')) $('best').textContent = T('The result was not saved: {e}', { e: T(e.message) }); }
 }
 
 function spawn() {
@@ -189,7 +191,7 @@ function draw() {
   if (state === 'play' || state === 'ready') {
     ctx.fillStyle = '#fff'; ctx.font = '900 56px system-ui, sans-serif'; ctx.fillText(score, W / 2, 90);
     ctx.font = '24px system-ui, sans-serif'; ctx.fillText('\u2764\uFE0F'.repeat(Math.max(0, lives)), W / 2, 126);
-    if (state === 'ready') { ctx.fillStyle = '#fff'; ctx.font = '700 20px system-ui, sans-serif'; ctx.fillText('Press \u2190 or \u2192 to start', W / 2, FLOOR / 2); }
+    if (state === 'ready') { ctx.fillStyle = '#fff'; ctx.font = '700 20px system-ui, sans-serif'; ctx.fillText(T('Press \u2190 or \u2192 to start'), W / 2, FLOOR / 2); }
   }
 }
 
