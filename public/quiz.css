@@ -324,3 +324,15 @@ body.plain { background-image: none; }
 .audBar.indet i { width: 35% !important; animation: audIndet 1.4s ease-in-out infinite; }
 @keyframes audIndet { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 @media (max-width: 800px) { .audioCard { gap: 16px; padding: 18px; } .eq { height: 44px; } }
+
+/* countdown sits right above the answers; last 5 seconds turn red */
+.clockBox { margin-bottom: -12px; }
+.clockRow { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.clockRow .timer { font-size: 24px; }
+.pad.qscreen .clockBox .bar { height: 6px; }
+body.hurry .clockRow .timer, body.hurry .clockRow .label { color: #f87171; }
+body.hurry .clockRow .timer { animation: hurryBlink 1s steps(2, start) infinite; }
+body.hurry .clockBox .bar i { background: #ef4444; }
+body.hurry::after { content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none; box-shadow: inset 0 0 70px 14px rgba(239,68,68,.65); animation: hurryGlow 1s ease-in-out infinite; }
+@keyframes hurryBlink { to { opacity: .25; } }
+@keyframes hurryGlow { 50% { opacity: .35; } }

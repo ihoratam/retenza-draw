@@ -51,13 +51,15 @@ async function loadQuestion() {
 }
 
 function renderQuestion(q) {
+  document.body.classList.remove('hurry');
   Bgm.duck(!!q.media);
   setScreen(`<div class="pad qscreen">
-    <div class="qtop"><span class="label">Question ${q.index} / ${q.total}</span><span id="clockNote" class="label">${q.media && !q.clockStarted ? 'Timer starts with the sound' : ''}</span><span id="tm" class="timer">${q.timeLeft}s</span></div>
-    <div class="bar"><i id="bf" style="transition:none;width:${q.timeLeft / q.time * 100}%"></i></div>
+    <div class="qtop"><span class="label">Question ${q.index} / ${q.total}</span></div>
     <div class="qmain">${q.kind ? '<div class="kindTag">' + (q.kind === 'melody' ? 'Guess the melody' : 'Guess the movie') + '</div>' : ''}${fmtQuestion(q.text)}
     ${q.image ? `<img class="qimg" src="${q.image}" alt="">` : ''}
     ${mediaHtml(q.media, q.kind)}
+    <div class="clockBox"><div class="clockRow"><span id="clockNote" class="label">${q.media && !q.clockStarted ? 'Timer starts with the sound' : 'Time left'}</span><span id="tm" class="timer">${q.timeLeft}s</span></div>
+    <div class="bar"><i id="bf" style="transition:none;width:${q.timeLeft / q.time * 100}%"></i></div></div>
     ${q.type === 'choice'
       ? `<div class="opts">${q.options.map((o, i) => `<button class="opt c${i}" data-i="${i}"><span class="ltr">${LETTERS[i]}</span><span>${esc(o)}</span></button>`).join('')}</div>`
       : `<div class="textAns"><input id="ans" class="input" placeholder="Type your answer…" maxlength="60" autocomplete="off"><button id="sendAns" class="btn-primary">Send</button></div>`}
@@ -70,11 +72,12 @@ function renderQuestion(q) {
   let clockOn = false, safety = null;
   const runClock = left => {
     if (clockOn) return; clockOn = true; clearTimeout(safety);
-    const note = $('clockNote'); if (note) note.textContent = '';
+    const note = $('clockNote'); if (note) note.textContent = 'Time left';
     const end = Date.now() + left * 1000;
     timerId = setInterval(() => {
       const rest = Math.max(0, (end - Date.now()) / 1000);
       const tm = $('tm'), bf = $('bf'); if (tm) tm.textContent = Math.ceil(rest) + 's'; if (bf) bf.style.width = rest / q.time * 100 + '%';
+      document.body.classList.toggle('hurry', rest > 0 && rest <= 5); // last 5 seconds
       if (rest <= 0) { clearInterval(timerId); submit(null); }
     }, 200);
   };
@@ -90,6 +93,7 @@ function renderQuestion(q) {
 
 async function submit(value) {
   if (busy) return; busy = true; clearInterval(timerId); picked = value;
+  document.body.classList.remove('hurry');
   screen().querySelectorAll('.opt').forEach(b => (b.disabled = true));
   const a = $('ans'), sb = $('sendAns'); if (a) a.disabled = true; if (sb) sb.disabled = true;
   let r;
