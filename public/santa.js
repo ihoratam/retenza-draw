@@ -53,7 +53,12 @@ async function menu() {
   board(info.top);
   if (!info.active) return panel('<h1 class="gradient-text">Santa Flight</h1><p class="waitMsg">The game is closed right now. Ask the host to open it, then reload this page.</p>');
   panel(`<h1 class="gradient-text">Santa Flight</h1>
-    <p class="waitMsg">Fly between the icicles and the trees.<br><b>Space</b> or <b>tap</b> to go up.</p>
+    <div class="rules">
+      <div><span>Fly up</span><b><kbd>Space</kbd> or tap</b></div>
+      <div><span>&#127876; Pass an obstacle</span><b class="plus">+1</b></div>
+      <div><span>Hit a tree, icicle or snow</span><b class="minus">Game over</b></div>
+      <div><span>Attempts</span><b>Unlimited</b></div>
+    </div>
     <input id="n" class="input" placeholder="Name Surname" maxlength="30" value="${esc(player.name)}">
     <input id="tg" class="input" placeholder="Telegram (optional)" maxlength="40" value="${esc(player.telegram)}">
     <div id="err" class="qerr" hidden></div>
