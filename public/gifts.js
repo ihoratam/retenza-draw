@@ -9,7 +9,7 @@ let W = 760, H = 720, left = 0;
 
 let state = 'menu';            // menu | ready | play | over
 let x = FIELD / 2, face = 1, score = 0, lives = LIVES, items = [], pops = [], token = null, overAt = 0, last = 0, time = 0, next = 0, hurt = 0;
-let player = { name: localStorage.getItem('sname') || '', telegram: localStorage.getItem('stg') || '' };
+let player = { name: localStorage.getItem('sname') || '' };
 const snow = [], held = { left: false, right: false };
 
 function resize() {
@@ -48,7 +48,6 @@ async function menu() {
   board(info.top);
   if (!info.active) return panel(`<h1 class="gradient-text">Gift Catcher</h1>${langPicker()}<p class="waitMsg">${T('The game is closed right now. Ask the host to open it, then reload this page.')}</p>`);
   panel(`<h1 class="gradient-text">Gift Catcher</h1>
-    ${langPicker()}
     <div class="rules">
       <div><span>${T('Move')}</span><b><kbd>&larr;</kbd> <kbd>&rarr;</kbd></b></div>
       <div><span>&#127873; ${T('Present')}</span><b class="plus">+1</b></div>
@@ -57,14 +56,14 @@ async function menu() {
       <div><span>${T('Lives')}</span><b>${LIVES}</b></div>
     </div>
     <input id="n" class="input" placeholder="${T('Name Surname')}" maxlength="30" value="${esc(player.name)}">
-    <input id="tg" class="input" placeholder="${T('Telegram (optional)')}" maxlength="40" value="${esc(player.telegram)}">
+    ${langPicker()}
     <div id="err" class="qerr" hidden></div>
     <button id="go" class="btn-primary">${T('Start')}</button>`);
   restoreTyped();
   const go = () => {
-    player = { name: $('n').value.trim(), telegram: $('tg').value.trim() };
+    player = { name: $('n').value.trim() };
     if (!player.name) { $('err').textContent = T('Enter your name'); $('err').hidden = false; return; }
-    localStorage.setItem('sname', player.name); localStorage.setItem('stg', player.telegram);
+    localStorage.setItem('sname', player.name);
     newRun();
   };
   $('go').onclick = go;

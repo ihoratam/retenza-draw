@@ -336,4 +336,4 @@ body.hurry .clockBox .bar i { background: #ef4444; }
 body.hurry::after { content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none; box-shadow: inset 0 0 70px 14px rgba(239,68,68,.65); animation: hurryGlow 1s ease-in-out infinite; }
 @keyframes hurryBlink { to { opacity: .25; } }
 @keyframes hurryGlow { 50% { opacity: .35; } }
-.lobbyForm, .pad.center .langPick { margin-top: 12px; }
+.lobbyForm { margin-top: 12px; }

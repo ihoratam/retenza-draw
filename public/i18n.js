@@ -140,15 +140,23 @@
     if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
     return s;
   };
-  // the three buttons shown on the entry screen
+  window.uiLang = lang;
+  // choosing the language is a separate first step; later it can be changed with the small button on the entry screen
+  const STEP = 'langOk:' + location.pathname + location.search;
   window.langPicker = () => '<div class="langPick">' + LANGS.map(l => `<button type="button" data-lang="${l[0]}"${l[0] === lang ? ' class="on"' : ''}>${l[1]}</button>`).join('') + '</div>';
-  // switching reloads the page; what was already typed is kept
+  function showStep() {
+    if (document.getElementById('langStep')) return;
+    document.body.insertAdjacentHTML('beforeend', '<div id="langStep"><img src="logo.png" alt=""><h2>Choose your language</h2><p>Выберите язык · Оберіть мову</p>' +
+      LANGS.map(l => `<button type="button" data-lang="${l[0]}">${l[1]}</button>`).join('') + '</div>');
+  }
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-lang]'); if (!b || b.dataset.lang === lang) return;
+    const b = e.target.closest('[data-lang]'); if (!b) return;
+    try { sessionStorage.setItem(STEP, '1'); localStorage.setItem('uiLang', b.dataset.lang); } catch (err) {}
+    if (b.dataset.lang === lang) { const step = document.getElementById('langStep'); if (step) step.remove(); return; }
     const typed = {};
     document.querySelectorAll('input[id]:not([type=range]):not([type=password])').forEach(i => { if (i.value) typed[i.id] = i.value; });
-    try { localStorage.setItem('uiLang', b.dataset.lang); sessionStorage.setItem('typed', JSON.stringify(typed)); } catch (err) {}
-    location.reload();
+    try { sessionStorage.setItem('typed', JSON.stringify(typed)); } catch (err) {}
+    location.reload(); // everything is drawn again in the chosen language
   });
   window.restoreTyped = () => {
     try {
@@ -165,4 +173,7 @@
   document.querySelectorAll('[placeholder],[title]').forEach(el => ['placeholder', 'title'].forEach(a => { const v = el.getAttribute(a); if (D[v]) el.setAttribute(a, T(v)); }));
   document.querySelectorAll('[data-picker]').forEach(el => (el.innerHTML = window.langPicker()));
   window.restoreTyped();
+  let chosen = false;
+  try { chosen = !!sessionStorage.getItem(STEP); } catch (e) {}
+  if (!chosen) showStep();
 })();

@@ -14,7 +14,7 @@ const msg = (title, text) => setScreen(`<div class="pad center"><h2 class="bigTi
 async function init() {
   if (!quizId) return msg('Quiz not found', 'This link is not complete. Ask the host for the correct link.');
   let info;
-  try { info = await jget('/api/play/' + encodeURIComponent(quizId)); } catch (e) { return msg('Quiz not found', 'This quiz does not exist or was removed.'); }
+  try { info = await jget('/api/play/' + encodeURIComponent(quizId) + '?lang=' + uiLang); } catch (e) { return msg('Quiz not found', 'This quiz does not exist or was removed.'); }
   document.title = info.title + ' · Retenza';
   // continue an unfinished attempt after a page reload
   const saved = sessionStorage.getItem(KEY);
@@ -24,20 +24,19 @@ async function init() {
     <div class="label">${T('Retenza · Quiz')}</div><h2 class="bigTitle gradient-text">${esc(info.title)}</h2>
     ${info.description ? `<p class="waitMsg">${esc(info.description)}</p>` : ''}
     <p class="muted">${T('{n} questions · faster correct answers earn more points', { n: info.count })}</p>
-    ${langPicker()}
     <div class="lobbyForm" style="margin-top:16px">
       <input id="sname" class="input" placeholder="${T('Name Surname')}" maxlength="30" value="${esc(localStorage.getItem('sname') || '')}">
-      <input id="stg" class="input" placeholder="${T('Telegram (optional)')}" maxlength="40" value="${esc(localStorage.getItem('stg') || '')}">
+      ${langPicker()}
       <div id="serr" class="qerr" hidden></div>
       <button id="sgo" class="btn-primary">${T('Start quiz')}</button>
     </div>
 </div>`);
   const go = async () => {
-    const name = $('sname').value.trim(), tg = $('stg').value.trim();
+    const name = $('sname').value.trim();
     if (!name) { $('serr').textContent = T('Enter your name'); $('serr').hidden = false; return; }
-    localStorage.setItem('sname', name); localStorage.setItem('stg', tg);
+    localStorage.setItem('sname', name);
     try {
-      const d = await jpost('/api/play/' + encodeURIComponent(quizId) + '/start', { name, telegram: tg });
+      const d = await jpost('/api/play/' + encodeURIComponent(quizId) + '/start', { name });
       aid = d.aid; sessionStorage.setItem(KEY, aid); Bgm.start(); await loadQuestion();
     } catch (e) { $('serr').textContent = T(e.message); $('serr').hidden = false; }
   };
@@ -46,7 +45,7 @@ async function init() {
 }
 
 async function loadQuestion() {
-  const q = await jget('/api/play/attempt/' + aid + '/question');
+  const q = await jget('/api/play/attempt/' + aid + '/question?lang=' + uiLang);
   if (q.done) return showEnd(q);
   cur = q; picked = null; busy = false;
   renderQuestion(q);

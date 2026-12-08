@@ -34,6 +34,14 @@ function sanitize(q) {
 const norm = s => String(s).toLowerCase().replace(/ё/g, 'е').replace(/[.,!?;:"'«»()]/g, '').replace(/\s+/g, ' ').trim();
 
 // Returns a promise that resolves when the stored data is loaded; start listening only after that.
+// Ready translations of the quiz texts: { original: [Russian, English] }. A text that was edited or added later
+// has no entry and is shown as the author wrote it. Answers are checked by option number, so scoring is the same.
+const TRANSLATIONS = require('./translations.json');
+const translator = lang => {
+  const i = lang === 'ru' ? 0 : lang === 'en' ? 1 : -1;
+  return s => (i >= 0 && s && Object.prototype.hasOwnProperty.call(TRANSLATIONS, s.trim()) ? TRANSLATIONS[s.trim()][i] : s);
+};
+
 module.exports = function attach(app, io, ADMIN_CODE) {
   let quizzes = [], results = [], settings = {};
 
@@ -228,7 +236,8 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const q = a.quiz.questions[a.qi];
     if (!a.shownAt) { a.shownAt = Date.now(); a.t0 = q.media ? 0 : a.shownAt; }
     clockOf(a, q);
-    res.json({ index: a.qi + 1, total: a.quiz.questions.length, type: q.type, text: q.text, image: q.image, options: q.options, time: q.time, media: q.media || null, kind: q.kind || '',
+    const tr = translator(req.query.lang);
+    res.json({ index: a.qi + 1, total: a.quiz.questions.length, type: q.type, text: tr(q.text), image: q.image, options: q.options && q.options.map(tr), time: q.time, media: q.media || null, kind: q.kind || '',
       timeLeft: a.t0 ? Math.max(0, Math.ceil(q.time - (Date.now() - a.t0) / 1000)) : q.time, clockStarted: !!a.t0 });
   });
   app.post('/api/play/attempt/:aid/started', (req, res) => {
@@ -264,7 +273,8 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   app.get('/api/play/:id', (req, res) => {
     const q = quizzes.find(x => x.id === req.params.id);
     if (!q) return res.status(404).json({ error: 'Quiz not found' });
-    res.json({ id: q.id, title: q.title, description: q.description, count: q.questions.length, active: !!q.active, leaderboard: board(q.id).slice(0, 3).map(x => ({ name: x.name, score: x.score })) });
+    const tr = translator(req.query.lang);
+    res.json({ id: q.id, title: tr(q.title), description: tr(q.description), count: q.questions.length, active: !!q.active, leaderboard: board(q.id).slice(0, 3).map(x => ({ name: x.name, score: x.score })) });
   });
   app.post('/api/play/:id/start', json, (req, res) => {
     const q = quizzes.find(x => x.id === req.params.id);
