@@ -159,7 +159,6 @@ function santa() {
   ctx.fillStyle = '#111827'; ctx.fillRect(-12, 18, 10, 6); ctx.fillRect(4, 18, 10, 6);          // boots
   ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.ellipse(0, 9, 17, 13, 0, 0, 7); ctx.fill();   // coat
   ctx.fillStyle = '#92400e'; ctx.beginPath(); ctx.moveTo(14, -2); ctx.lineTo(34, -2); ctx.quadraticCurveTo(36, 18, 24, 20); ctx.quadraticCurveTo(12, 18, 14, -2); ctx.fill(); // open sack
-  gift(18, -10, 12, '#16a34a');
   ctx.fillStyle = '#fecaca'; ctx.beginPath(); ctx.arc(0, -10, 10, 0, 7); ctx.fill();            // face
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(2, -2, 8, 0, 7); ctx.fill();                 // beard
   ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.moveTo(-11, -15); ctx.lineTo(11, -16); ctx.lineTo(-12, -32); ctx.fill(); // hat
