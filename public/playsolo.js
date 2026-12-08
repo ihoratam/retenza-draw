@@ -26,7 +26,6 @@ async function init() {
     ${info.description ? `<p class="startDesc">${esc(info.description)}</p>` : ''}
     <div class="facts">
       <div><b>${info.count}</b><span>${T('questions')}</span></div>
-      <div><b>&#9889;</b><span>${T('faster correct answers earn more points')}</span></div>
     </div>
     <div class="lobbyForm">
       <input id="sname" class="input" placeholder="${T('Name Surname')}" maxlength="30" value="${esc(localStorage.getItem('sname') || '')}">

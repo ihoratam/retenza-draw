@@ -47,7 +47,6 @@
     'Retenza · Quiz': ['Retenza · Квиз', 'Retenza · Квіз'],
     '{n} questions · faster correct answers earn more points': ['Вопросов: {n} · чем быстрее правильный ответ, тем больше очков', 'Запитань: {n} · що швидша правильна відповідь, то більше балів'],
     'questions': ['вопросов', 'запитань'],
-    'faster correct answers earn more points': ['чем быстрее правильный ответ, тем больше очков', 'що швидша правильна відповідь, то більше балів'],
     'Start quiz': ['Начать квиз', 'Почати квіз'],
     'Question {n} / {total}': ['Вопрос {n} / {total}', 'Запитання {n} / {total}'],
     'Timer starts with the sound': ['Таймер начнётся вместе со звуком', 'Таймер почнеться разом зі звуком'],
@@ -144,7 +143,7 @@
   };
   window.uiLang = lang;
   // choosing the language is a separate first step; later it can be changed with the small button on the entry screen
-  const STEP = 'langOk:' + location.pathname + location.search;
+  const STEP = 'langJustChosen'; // set only for the reload that follows a choice
   window.langPicker = () => '<div class="langPick">' + LANGS.map(l => `<button type="button" data-lang="${l[0]}"${l[0] === lang ? ' class="on"' : ''}>${l[1]}</button>`).join('') + '</div>';
   function showStep() {
     if (document.getElementById('langStep')) return;
@@ -153,11 +152,11 @@
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-lang]'); if (!b) return;
-    try { sessionStorage.setItem(STEP, '1'); localStorage.setItem('uiLang', b.dataset.lang); } catch (err) {}
+    try { localStorage.setItem('uiLang', b.dataset.lang); } catch (err) {}
     if (b.dataset.lang === lang) { const step = document.getElementById('langStep'); if (step) step.remove(); return; }
     const typed = {};
     document.querySelectorAll('input[id]:not([type=range]):not([type=password])').forEach(i => { if (i.value) typed[i.id] = i.value; });
-    try { sessionStorage.setItem('typed', JSON.stringify(typed)); } catch (err) {}
+    try { sessionStorage.setItem('typed', JSON.stringify(typed)); sessionStorage.setItem(STEP, '1'); } catch (err) {}
     location.reload(); // everything is drawn again in the chosen language
   });
   window.restoreTyped = () => {
@@ -175,7 +174,12 @@
   document.querySelectorAll('[placeholder],[title]').forEach(el => ['placeholder', 'title'].forEach(a => { const v = el.getAttribute(a); if (D[v]) el.setAttribute(a, T(v)); }));
   document.querySelectorAll('[data-picker]').forEach(el => (el.innerHTML = window.langPicker()));
   window.restoreTyped();
-  let chosen = false;
-  try { chosen = !!sessionStorage.getItem(STEP); } catch (e) {}
-  if (!chosen) showStep();
+  // every time the page is opened, but never in the middle of a game (quiz being answered, drawing room re-entry)
+  let skip = false;
+  try {
+    const quiz = new URLSearchParams(location.search).get('quiz');
+    skip = !!(sessionStorage.getItem(STEP) || sessionStorage.getItem('rejoin') || (quiz && sessionStorage.getItem('qaid:' + quiz)));
+    sessionStorage.removeItem(STEP);
+  } catch (e) {}
+  if (!skip) showStep();
 })();
