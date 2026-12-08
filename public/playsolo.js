@@ -55,7 +55,7 @@ async function loadQuestion() {
 }
 
 function renderQuestion(q) {
-  document.body.classList.remove('hurry');
+  document.body.classList.remove('hurry'); document.body.style.removeProperty('--glow');
   Bgm.duck(!!q.media);
   setScreen(`<div class="pad qscreen">
     <div class="qtop"><span class="label">${T('Question {n} / {total}', { n: q.index, total: q.total })}</span></div>
@@ -81,7 +81,9 @@ function renderQuestion(q) {
     timerId = setInterval(() => {
       const rest = Math.max(0, (end - Date.now()) / 1000);
       const tm = $('tm'), bf = $('bf'); if (tm) tm.textContent = Math.ceil(rest) + 's'; if (bf) bf.style.width = rest / q.time * 100 + '%';
-      document.body.classList.toggle('hurry', rest > 0 && rest <= 5); // last 5 seconds
+      // from the 10th second the red edge slowly gets stronger; the last 5 seconds also blink
+      document.body.style.setProperty('--glow', rest > 0 && rest <= 10 ? (1 - rest / 10).toFixed(3) : 0);
+      document.body.classList.toggle('hurry', rest > 0 && rest <= 5);
       if (rest <= 0) { clearInterval(timerId); submit(null); }
     }, 200);
   };
@@ -97,7 +99,7 @@ function renderQuestion(q) {
 
 async function submit(value) {
   if (busy) return; busy = true; clearInterval(timerId); picked = value;
-  document.body.classList.remove('hurry');
+  document.body.classList.remove('hurry'); document.body.style.removeProperty('--glow');
   screen().querySelectorAll('.opt').forEach(b => (b.disabled = true));
   const a = $('ans'), sb = $('sendAns'); if (a) a.disabled = true; if (sb) sb.disabled = true;
   let r;
