@@ -207,11 +207,11 @@ window.addEventListener('blur', () => { held.left = held.right = false; });
 $('box').addEventListener('pointerdown', e => { if (state === 'ready' || state === 'play') { e.preventDefault(); held[e.clientX < window.innerWidth / 2 ? 'left' : 'right'] = true; } });
 ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { held.left = held.right = false; }));
 
-// ---------- background music: 13% by default; browsers may hold sound back until the first click or key ----------
+// ---------- background music: 10% by default; browsers may hold sound back until the first click or key ----------
 const START_AT = 33;
 const song = new Audio('music.mp3');
-let vol = parseFloat(localStorage.getItem('santaVol4')); if (!(vol >= 0 && vol <= 1)) vol = 0.13;
-let muted = localStorage.getItem('santaMuted') === '1';
+let vol = parseFloat(localStorage.getItem('giftsVol')); if (!(vol >= 0 && vol <= 1)) vol = 0.1;
+let muted = localStorage.getItem('giftsMuted') === '1';
 song.addEventListener('loadedmetadata', () => { song.currentTime = START_AT; }, { once: true });
 song.addEventListener('ended', () => { song.currentTime = START_AT; playSong(); });
 function playSong() {
@@ -220,8 +220,8 @@ function playSong() {
   if (song.paused) { const p = song.play(); if (p) p.catch(() => {}); }
 }
 function soundUi() { $('mute').textContent = muted || !vol ? '\u{1F507}' : '\u{1F50A}'; $('vol').value = Math.round(vol * 100); }
-$('mute').onclick = () => { muted = !muted; localStorage.setItem('santaMuted', muted ? '1' : '0'); $('mute').blur(); soundUi(); playSong(); };
-$('vol').oninput = e => { vol = e.target.value / 100; muted = false; localStorage.setItem('santaVol4', vol); localStorage.setItem('santaMuted', '0'); soundUi(); playSong(); };
+$('mute').onclick = () => { muted = !muted; localStorage.setItem('giftsMuted', muted ? '1' : '0'); $('mute').blur(); soundUi(); playSong(); };
+$('vol').oninput = e => { vol = e.target.value / 100; muted = false; localStorage.setItem('giftsVol', vol); localStorage.setItem('giftsMuted', '0'); soundUi(); playSong(); };
 $('vol').onchange = () => $('vol').blur();
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#snd')) playSong(); });
 document.addEventListener('keydown', playSong);
