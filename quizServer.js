@@ -278,40 +278,43 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     res.json({ aid, total: q.questions.length });
   });
 
-  // ---------- Santa Flight (mini game): open/close, one best result per player ----------
-  const GAME = 'santa-flight';
+  // ---------- mini games: open/close, one best result per player ----------
   const runs = new Map();
   setInterval(() => { const old = Date.now() - 3600 * 1000; runs.forEach((v, k) => { if (v.at < old) runs.delete(k); }); }, 10 * 60 * 1000).unref();
-  // the public leaderboard: names and best results only (no Telegram)
-  const gameTop = () => results.filter(x => x.quizId === GAME).sort((a, b) => b.score - a.score || a.at - b.at).slice(0, 10).map(x => ({ name: x.name, score: x.score }));
-  app.get('/api/game/santa', (req, res) => res.json({ active: !!settings.santaActive, top: gameTop() }));
-  app.post('/api/game/santa/active', guard, json, async (req, res) => {
-    const prev = settings.santaActive; settings.santaActive = !!(req.body && req.body.active);
-    try { await saveSettings(); res.json({ active: settings.santaActive }); } catch (e) { settings.santaActive = prev; fail(res, e); }
-  });
-  app.post('/api/game/santa/start', json, (req, res) => {
-    if (!settings.santaActive) return res.status(403).json({ error: 'The game is closed right now' });
-    const name = str(req.body && req.body.name, 30);
-    if (!name) return res.status(400).json({ error: 'Enter your name' });
-    const token = crypto.randomBytes(12).toString('hex');
-    runs.set(token, { name, telegram: str(req.body.telegram, 40), at: Date.now() });
-    res.json({ token });
-  });
-  app.post('/api/game/santa/finish', json, (req, res) => {
-    const run = runs.get(String(req.body && req.body.token));
-    if (!run) return res.status(404).json({ error: 'Session expired' });
-    runs.delete(String(req.body.token)); // one result per run
-    const score = parseInt(req.body.score);
-    // a simple sanity check: passing one obstacle takes about a second
-    if (!(score >= 0) || score > (Date.now() - run.at) / 900 + 1) return res.status(400).json({ error: 'Impossible score' });
-    let row = results.find(x => x.quizId === GAME && x.name.toLowerCase() === run.name.toLowerCase());
-    if (!row) { row = { id: crypto.randomUUID(), quizId: GAME, name: run.name, telegram: run.telegram, score, correct: 0, total: 0, attempts: 0, ms: 0, mode: 'game', at: Date.now() }; results.push(row); }
-    row.attempts++;
-    if (run.telegram) row.telegram = run.telegram;
-    if (score > row.score) { row.score = score; row.at = Date.now(); }
-    saveResults();
-    res.json({ best: row.score, top: gameTop() });
-  });
+  function miniGame(key, GAME, flag, limit) {
+    // the public leaderboard: names and best results only (no Telegram)
+    const gameTop = () => results.filter(x => x.quizId === GAME).sort((a, b) => b.score - a.score || a.at - b.at).slice(0, 10).map(x => ({ name: x.name, score: x.score }));
+    app.get(`/api/game/${key}`, (req, res) => res.json({ active: !!settings[flag], top: gameTop() }));
+    app.post(`/api/game/${key}/active`, guard, json, async (req, res) => {
+      const prev = settings[flag]; settings[flag] = !!(req.body && req.body.active);
+      try { await saveSettings(); res.json({ active: settings[flag] }); } catch (e) { settings[flag] = prev; fail(res, e); }
+    });
+    app.post(`/api/game/${key}/start`, json, (req, res) => {
+      if (!settings[flag]) return res.status(403).json({ error: 'The game is closed right now' });
+      const name = str(req.body && req.body.name, 30);
+      if (!name) return res.status(400).json({ error: 'Enter your name' });
+      const token = crypto.randomBytes(12).toString('hex');
+      runs.set(token, { key, name, telegram: str(req.body.telegram, 40), at: Date.now() });
+      res.json({ token });
+    });
+    app.post(`/api/game/${key}/finish`, json, (req, res) => {
+      const run = runs.get(String(req.body && req.body.token));
+      if (!run || run.key !== key) return res.status(404).json({ error: 'Session expired' });
+      runs.delete(String(req.body.token)); // one result per run
+      const score = parseInt(req.body.score);
+      if (!(score >= 0) || score > limit((Date.now() - run.at) / 1000)) return res.status(400).json({ error: 'Impossible score' });
+      let row = results.find(x => x.quizId === GAME && x.name.toLowerCase() === run.name.toLowerCase());
+      if (!row) { row = { id: crypto.randomUUID(), quizId: GAME, name: run.name, telegram: run.telegram, score, correct: 0, total: 0, attempts: 0, ms: 0, mode: 'game', at: Date.now() }; results.push(row); }
+      row.attempts++;
+      if (run.telegram) row.telegram = run.telegram;
+      if (score > row.score) { row.score = score; row.at = Date.now(); }
+      saveResults();
+      res.json({ best: row.score, top: gameTop() });
+    });
+  }
+  // sanity limits: one obstacle takes about a second; presents never give more than a few points per second
+  miniGame('santa', 'santa-flight', 'santaActive', sec => sec / 0.9 + 1);
+  miniGame('gifts', 'gift-catcher', 'giftsActive', sec => sec * 7 + 30);
 
   return init();
 };

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Gift Catcher · Retenza</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="quiz.css">
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  .stageBox { position: fixed; inset: 0; background: #121a33; touch-action: none; user-select: none; }
+  .stageBox canvas { width: 100%; height: 100%; display: block; }
+  .panelOver { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: rgba(10,13,26,.78); }
+  .panelOver h1 { margin: 0; font-size: 34px; font-weight: 900; }
+  .panelOver .input { width: 100%; max-width: 280px; }
+  .panelOver .btn-primary { min-width: 200px; padding: 12px 18px; }
+  #lb { position: fixed; top: 16px; right: 16px; z-index: 5; width: 240px; padding: 14px; border-radius: 16px; background: rgba(15,17,23,.78); border: 1px solid rgba(255,255,255,.1); pointer-events: none; }
+  #lb .label { display: block; margin-bottom: 10px; color: #a5b4fc; }
+  .lbRow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; color: #e5e9f2; font-weight: 600; }
+  .lbRow > span:first-child { width: 18px; color: #818cf8; font-weight: 900; }
+  .lbRow .nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .lbRow.me { background: rgba(99,102,241,.25); }
+  .lbEmpty { font-size: 13px; color: #94a3b8; }
+  @media (min-width: 701px) { .panelOver { padding-right: 270px; padding-left: 270px; } }
+  /* phones: a small table in the corner, out of the way while flying */
+  @media (max-width: 700px) {
+    #lb { top: 8px; right: 8px; width: 160px; padding: 8px; font-size: 12px; }
+    #lb .label { margin-bottom: 4px; } .lbRow { padding: 2px 4px; gap: 6px; } .lbRow:nth-child(n+6) { display: none; }
+    body.playing #lb { display: none; }
+  }
+  #snd { position: fixed; top: 16px; left: 16px; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(15,17,23,.78); border: 1px solid rgba(255,255,255,.1); }
+  #snd button { background: none; font-size: 18px; padding: 0 2px; }
+  #snd input { width: 100px; accent-color: #818cf8; }
+  @media (max-width: 700px) { #snd { top: 8px; left: 8px; padding: 6px 8px; } #snd input { width: 64px; } }
+  .big { font-size: 64px; font-weight: 900; color: #fff; line-height: 1; }
+</style>
+</head>
+<body class="plain">
+<div class="stageBox" id="box">
+  <canvas id="cv"></canvas>
+  <div id="panel" class="panelOver"><p class="muted">Loading…</p></div>
+</div>
+<div id="lb" hidden><span class="label">Best results</span><div id="lbList"></div></div>
+<div id="snd"><button id="mute" title="Music on/off">&#128266;</button><input id="vol" type="range" min="0" max="100" step="1" title="Music volume"></div>
+<script src="gifts.js"></script>
+</body>
+</html>

@@ -35,6 +35,9 @@
 fetch('/api/game/santa').then(r => r.json()).then(g => {
   if (g.active) document.querySelector('.tiles').insertAdjacentHTML('beforeend', '<a class="tile" href="santa.html"><div class="tIcon">&#127877;</div><h2>Santa Flight</h2><p>Fly between the icicles and the trees. Space or tap.</p><div class="tFoot"><span>Best result counts</span><b>Start &rarr;</b></div></a>');
 }).catch(() => {});
+fetch('/api/game/gifts').then(r => r.json()).then(g => {
+  if (g.active) document.querySelector('.tiles').insertAdjacentHTML('beforeend', '<a class="tile" href="gifts.html"><div class="tIcon">&#127873;</div><h2>Gift Catcher</h2><p>Catch the presents. Arrow keys.</p><div class="tFoot"><span>Best result counts</span><b>Start &rarr;</b></div></a>');
+}).catch(() => {});
 fetch('/api/quizzes').then(r => r.json()).then(l => {
   const a = l.filter(q => q.active); if (!a.length) return;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

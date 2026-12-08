@@ -41,7 +41,7 @@ const upload = async (url, file) => {
 // ===================== quiz list =====================
 async function showList() {
   quiz = null;
-  const [list, st, santa] = await Promise.all([fetch('/api/quizzes').then(r => r.json()), fetch('/api/settings').then(r => r.json()).catch(() => ({})), fetch('/api/game/santa').then(r => r.json()).catch(() => ({}))]);
+  const [list, st, santa, gifts] = await Promise.all([fetch('/api/quizzes').then(r => r.json()), fetch('/api/settings').then(r => r.json()).catch(() => ({})), fetch('/api/game/santa').then(r => r.json()).catch(() => ({})), fetch('/api/game/gifts').then(r => r.json()).catch(() => ({}))]);
   $('app').innerHTML = `
     ${storageMode === 'files' && !/^(localhost|127\.)/.test(location.hostname) ? '<div class="warnBox"><b>Temporary storage.</b> Quizzes, results and uploaded files are kept on the server&rsquo;s temporary disk and will be lost when the service restarts or is updated. Connect a database (the DATABASE_URL setting) to keep them for good. Until then, download results (CSV) and use Export.</div>' : ''}
     <div class="pageHead"><div><h1>Your quizzes</h1>
@@ -68,6 +68,14 @@ async function showList() {
         <button id="gLink" class="btn-primary small">Copy link</button>
         <span class="grow"></span>
         <button id="gRes" class="btn-ghost small">Results</button></div></div>
+    <div class="qrow2 card" style="margin-top:12px">
+      <div class="qtitle">Gift Catcher<span class="badge ${gifts.active ? 'on' : 'off'}">${gifts.active ? 'Active' : 'Inactive'}</span></div>
+      <div class="qmeta">Mini game &middot; catch the presents with the arrow keys &middot; unlimited attempts, the best result counts</div>
+      <div class="qbar">
+        <label class="switch"><input type="checkbox" id="cToggle" ${gifts.active ? 'checked' : ''}><span class="sl"></span></label>
+        <button id="cLink" class="btn-primary small">Copy link</button>
+        <span class="grow"></span>
+        <button id="cRes" class="btn-ghost small">Results</button></div></div>
     <div class="panel card" style="margin-top:24px"><div class="sectT">Background music</div>
       <div class="bgmRow">${st.bgm ? `<audio controls preload="none" src="${st.bgm}"></audio><button id="bgmDel" class="btn-ghost small danger">Remove</button>` : '<span class="muted">No background music. Upload a track if you want one.</span>'}
         <label class="btn-primary small upl">${st.bgm ? 'Replace track' : 'Upload track'}<input id="bgmFile" type="file" accept="audio/*" hidden></label></div>
@@ -79,6 +87,9 @@ async function showList() {
   $('gToggle').onchange = async e => { try { await api('POST', '/api/game/santa/active', { active: e.target.checked }); toast(e.target.checked ? 'The game is now open' : 'The game is now closed'); } catch (err) { toast(err.message, true); } showList(); };
   $('gLink').onclick = async () => { const l = location.origin + '/santa.html'; await copyText(l); toast('Link copied: ' + l); };
   $('gRes').onclick = () => showResults('santa-flight', 'Santa Flight');
+  $('cToggle').onchange = async e => { try { await api('POST', '/api/game/gifts/active', { active: e.target.checked }); toast(e.target.checked ? 'The game is now open' : 'The game is now closed'); } catch (err) { toast(err.message, true); } showList(); };
+  $('cLink').onclick = async () => { const l = location.origin + '/gifts.html'; await copyText(l); toast('Link copied: ' + l); };
+  $('cRes').onclick = () => showResults('gift-catcher', 'Gift Catcher');
   $('newBtn').onclick = () => { quiz = { title: '', description: '', questions: [{ ...blankQ('choice'), _open: true }] }; showEditor(); };
   $('impBtn').onclick = () => $('importFile').click();
   $('bgmFile').onchange = async e => {
@@ -110,13 +121,14 @@ async function showList() {
 }
 
 async function showResults(id, title) {
+  const isGame = id === 'santa-flight' || id === 'gift-catcher';
   let rows = [];
   try { rows = await api('GET', `/api/quizzes/${id}/results`); } catch (e) { return toast(e.message, true); }
   const fmt = t => new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
   $('app').innerHTML = `<div class="pageHead"><div><h1>Results</h1><p class="muted">${esc(title)} &middot; ${rows.length} attempt(s)</p></div>
     <div class="headBtns"><button id="rBack" class="btn-ghost">&larr; Back</button>${rows.length ? '<button id="rCsv" class="btn-ghost">Download CSV</button><button id="rClr" class="btn-ghost danger">Clear</button>' : ''}</div></div>
-    ${rows.length ? `<div class="card" style="overflow:auto"><table class="rtab"><thead><tr><th>#</th><th>Name</th><th>Telegram</th><th>${id === 'santa-flight' ? 'Best score' : 'Score'}</th><th>${id === 'santa-flight' ? 'Attempts' : 'Correct'}</th><th>Mode</th><th>Date</th></tr></thead><tbody>
-      ${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.telegram || '')}</td><td><b>${r.score}</b></td><td>${id === 'santa-flight' ? r.attempts : r.correct + '/' + r.total}</td><td>${r.mode}</td><td>${fmt(r.at)}</td></tr>`).join('')}</tbody></table></div>`
+    ${rows.length ? `<div class="card" style="overflow:auto"><table class="rtab"><thead><tr><th>#</th><th>Name</th><th>Telegram</th><th>${isGame ? 'Best score' : 'Score'}</th><th>${isGame ? 'Attempts' : 'Correct'}</th><th>Mode</th><th>Date</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.telegram || '')}</td><td><b>${r.score}</b></td><td>${isGame ? r.attempts : r.correct + '/' + r.total}</td><td>${r.mode}</td><td>${fmt(r.at)}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="muted">Nobody has played this quiz yet.</p>'}`;
   $('rBack').onclick = showList;
   if (rows.length) {
