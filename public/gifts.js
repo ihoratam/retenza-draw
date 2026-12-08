@@ -48,7 +48,13 @@ async function menu() {
   board(info.top);
   if (!info.active) return panel('<h1 class="gradient-text">Gift Catcher</h1><p class="waitMsg">The game is closed right now. Ask the host to open it, then reload this page.</p>');
   panel(`<h1 class="gradient-text">Gift Catcher</h1>
-    <p class="waitMsg">Move with the <b>&larr; &rarr;</b> arrow keys.<br>Present <b>+1</b>, Retenza present <b>+10</b>.<br>Coal and icicles take one of your ${LIVES} lives.</p>
+    <div class="rules">
+      <div><span>Move</span><b><kbd>&larr;</kbd> <kbd>&rarr;</kbd></b></div>
+      <div><span>&#127873; Present</span><b class="plus">+1</b></div>
+      <div><span><img src="logo.png" alt=""> Retenza present</span><b class="gold">+10</b></div>
+      <div><span>Coal or icicle</span><b class="minus">&minus;1 life</b></div>
+      <div><span>Lives</span><b>${LIVES}</b></div>
+    </div>
     <input id="n" class="input" placeholder="Name Surname" maxlength="30" value="${esc(player.name)}">
     <input id="tg" class="input" placeholder="Telegram (optional)" maxlength="40" value="${esc(player.telegram)}">
     <div id="err" class="qerr" hidden></div>
