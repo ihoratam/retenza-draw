@@ -1,5 +1,8 @@
 const quizId = new URLSearchParams(location.search).get('quiz') || '';
 const KEY = 'qaid:' + quizId;
+// stays after the tab is closed, so reopening the link continues the same attempt
+let pid = localStorage.getItem('qpid');
+if (!pid) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('qpid', pid); }
 let aid = null, timerId = null, cur = null, picked = null, busy = false;
 const screen = () => $('screen');
 const setScreen = h => { screen().innerHTML = h; };
@@ -14,11 +17,12 @@ const msg = (title, text) => setScreen(`<div class="pad center"><h2 class="bigTi
 async function init() {
   if (!quizId) return msg('Quiz not found', 'This link is not complete. Ask the host for the correct link.');
   let info;
-  try { info = await jget('/api/play/' + encodeURIComponent(quizId) + '?lang=' + uiLang); } catch (e) { return msg('Quiz not found', 'This quiz does not exist or was removed.'); }
+  try { info = await jget('/api/play/' + encodeURIComponent(quizId) + '?lang=' + uiLang + '&pid=' + pid); } catch (e) { return msg('Quiz not found', 'This quiz does not exist or was removed.'); }
   document.title = info.title + ' · Retenza';
   // continue an unfinished attempt after a page reload
-  const saved = sessionStorage.getItem(KEY);
-  if (saved) { aid = saved; Bgm.start(); try { return await loadQuestion(); } catch { sessionStorage.removeItem(KEY); aid = null; } }
+  const saved = localStorage.getItem(KEY);
+  if (saved) { aid = saved; Bgm.start(); try { return await loadQuestion(); } catch { localStorage.removeItem(KEY); aid = null; } }
+  if (info.taken) return msg('You have already taken this quiz', 'Thank you!');
   if (!info.active) return msg('This quiz is not active', 'It is closed right now. Ask the host to open it, then reload this page.');
   setScreen(`<div class="startScreen">
     <div class="startIcon">&#127876;</div>
@@ -39,8 +43,8 @@ async function init() {
     if (!/\S\s+\S/.test(name)) { $('serr').textContent = T('Enter your name and surname'); $('serr').hidden = false; return; }
     localStorage.setItem('sname', name);
     try {
-      const d = await jpost('/api/play/' + encodeURIComponent(quizId) + '/start', { name });
-      aid = d.aid; sessionStorage.setItem(KEY, aid); Bgm.start(); await loadQuestion();
+      const d = await jpost('/api/play/' + encodeURIComponent(quizId) + '/start', { name, pid });
+      aid = d.aid; localStorage.setItem(KEY, aid); Bgm.start(); await loadQuestion();
     } catch (e) { $('serr').textContent = T(e.message); $('serr').hidden = false; }
   };
   restoreTyped();
@@ -114,7 +118,7 @@ async function submit(value) {
 
 function showEnd() {
   clearInterval(timerId); Bgm.duck(true); // music stops at the end
-  sessionStorage.removeItem(KEY);
+  localStorage.removeItem(KEY);
   document.body.classList.add('done');
   document.body.insertAdjacentHTML('beforeend', '<div class="thanks"><h1 class="gradient-text">' + T('Thank you!') + '</h1></div>');
 }

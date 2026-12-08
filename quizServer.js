@@ -44,6 +44,7 @@ const translator = lang => {
 
 module.exports = function attach(app, io, ADMIN_CODE) {
   let quizzes = [], results = [], settings = {};
+  const attempts = new Map(); // quiz attempts; unfinished ones are stored, so a restart does not give a second try
 
   // writes go through one queue so they never overlap; callers can await the result
   let chain = Promise.resolve();
@@ -56,6 +57,19 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   const saveQuizzes = () => persist('quizzes', quizzes);
   const saveSettings = () => persist('settings', settings);
   const saveResults = () => persist('results', results.slice(-20000)).catch(e => console.error('[quiz] results save failed:', e.message));
+  let attemptsPending = false;
+  function saveAttempts() {
+    if (attemptsPending) return;
+    attemptsPending = true; // several changes close together become one write
+    setTimeout(() => {
+      attemptsPending = false;
+      persist('attempts', [...attempts.values()].filter(a => !a.done).map(({ quiz, ...a }) => ({ ...a, quizId: quiz.id })))
+        .catch(e => console.error('[quiz] attempts save failed:', e.message));
+    }, 500);
+  }
+  // "Ivan Petrenko", "petrenko  ivan" and the same browser are the same person
+  const nameKey = n => String(n).toLowerCase().replace(/ё/g, 'е').split(/\s+/).filter(Boolean).sort().join(' ');
+  const samePerson = (x, pid, name) => (!!pid && x.pid === pid) || nameKey(x.name) === nameKey(name);
   const fail = (res, e) => { console.error('[quiz] storage error:', e.message); res.status(500).json({ error: 'Could not save to storage. Try again.' }); };
 
   // Quizzes bundled in the repo (seed/*.json) are added if missing, except ones the host deleted.
@@ -75,6 +89,10 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const q = await store.get('quizzes'), r = await store.get('results'), s = await store.get('settings');
     quizzes = Array.isArray(q) ? q : []; results = Array.isArray(r) ? r : []; settings = s && typeof s === 'object' ? s : {};
     await addSeeds();
+    for (const { quizId, ...x } of (await store.get('attempts')) || []) {
+      const q = quizzes.find(z => z.id === quizId);
+      if (q && x.qi < q.questions.length) attempts.set(x.aid, { ...x, quiz: JSON.parse(JSON.stringify(q)) });
+    }
     // one-off: remove the entries of the load test (only those made before it finished)
     const kept = results.filter(x => !(x.at < 1796640115930 && /^LOADTEST \d\d$/.test(x.name)));
     if (kept.length !== results.length) { console.log(`[quiz] removed ${results.length - kept.length} load-test result(s)`); results = kept; await persist('results', results); }
@@ -213,12 +231,21 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   });
   app.delete('/api/quizzes/:id/results', guard, async (req, res) => {
     results = results.filter(x => x.quizId !== req.params.id);
+    attempts.forEach((a, k) => { if (a.quiz.id === req.params.id) attempts.delete(k); }); saveAttempts(); // everybody may start again
+    try { await persist('results', results.slice(-20000)); res.json({ ok: true }); } catch (e) { fail(res, e); }
+  });
+
+  // delete one result: that person may take the quiz again
+  app.delete('/api/quizzes/:id/results/:rid', guard, async (req, res) => {
+    const row = results.find(x => x.quizId === req.params.id && x.id === req.params.rid);
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    results = results.filter(x => x !== row);
+    attempts.forEach((a, k) => { if (a.quiz.id === row.quizId && samePerson(a, row.pid, row.name)) attempts.delete(k); }); saveAttempts();
     try { await persist('results', results.slice(-20000)); res.json({ ok: true }); } catch (e) { fail(res, e); }
   });
 
   // ---------- solo play through a shared link: the server keeps the answers, the browser only gets the questions ----------
-  const attempts = new Map();
-  setInterval(() => { const old = Date.now() - 3 * 3600 * 1000; attempts.forEach((a, k) => { if (a.at < old) attempts.delete(k); }); }, 10 * 60 * 1000).unref();
+  setInterval(() => { const old = Date.now() - 3 * 3600 * 1000; attempts.forEach((a, k) => { if (a.done && a.at < old) attempts.delete(k); }); }, 10 * 60 * 1000).unref();
   const summary = a => {
     const b = board(a.quiz.id), rank = b.findIndex(x => x.name.toLowerCase() === a.name.toLowerCase()) + 1;
     return { score: a.score, correct: a.correct, total: a.quiz.questions.length, rank, participants: b.length, leaderboard: b.slice(0, 10).map(x => ({ name: x.name, score: x.score, correct: x.correct, total: x.total })) };
@@ -234,7 +261,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     if (!a) return res.status(404).json({ error: 'Session expired' });
     if (a.done) return res.json({ done: true, ...summary(a) });
     const q = a.quiz.questions[a.qi];
-    if (!a.shownAt) { a.shownAt = Date.now(); a.t0 = q.media ? 0 : a.shownAt; }
+    if (!a.shownAt) { a.shownAt = Date.now(); a.t0 = q.media ? 0 : a.shownAt; saveAttempts(); }
     clockOf(a, q);
     const tr = translator(req.query.lang);
     res.json({ index: a.qi + 1, total: a.quiz.questions.length, type: q.type, text: tr(q.text), image: q.image, options: q.options && q.options.map(tr), time: q.time, media: q.media || null, kind: q.kind || '',
@@ -244,7 +271,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const a = attempts.get(req.params.aid);
     if (!a || a.done || !a.shownAt) return res.status(404).json({ error: 'Session expired' });
     const q = a.quiz.questions[a.qi]; clockOf(a, q);
-    if (!a.t0) a.t0 = Date.now();
+    if (!a.t0) { a.t0 = Date.now(); saveAttempts(); }
     res.json({ timeLeft: Math.max(0, Math.ceil(q.time - (Date.now() - a.t0) / 1000)) });
   });
   app.post('/api/play/attempt/:aid/answer', json, (req, res) => {
@@ -265,16 +292,18 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     a.qi++; a.shownAt = 0; a.t0 = 0;
     if (a.qi >= a.quiz.questions.length) {
       a.done = true;
-      results.push({ id: crypto.randomUUID(), quizId: a.quiz.id, name: a.name, telegram: a.telegram, score: a.score, correct: a.correct, total: a.quiz.questions.length, ms: a.totalMs, mode: 'solo', at: Date.now() });
+      results.push({ id: crypto.randomUUID(), quizId: a.quiz.id, pid: a.pid, name: a.name, telegram: a.telegram, score: a.score, correct: a.correct, total: a.quiz.questions.length, ms: a.totalMs, mode: 'solo', at: Date.now() });
       saveResults(); out.done = true; Object.assign(out, summary(a));
     }
+    saveAttempts();
     res.json(out);
   });
   app.get('/api/play/:id', (req, res) => {
     const q = quizzes.find(x => x.id === req.params.id);
     if (!q) return res.status(404).json({ error: 'Quiz not found' });
     const tr = translator(req.query.lang);
-    res.json({ id: q.id, title: tr(q.title), description: tr(q.description), count: q.questions.length, active: !!q.active, leaderboard: board(q.id).slice(0, 3).map(x => ({ name: x.name, score: x.score })) });
+    const pid = str(req.query.pid, 40);
+    res.json({ taken: !!pid && results.some(x => x.quizId === q.id && x.pid === pid), id: q.id, title: tr(q.title), description: tr(q.description), count: q.questions.length, active: !!q.active, leaderboard: board(q.id).slice(0, 3).map(x => ({ name: x.name, score: x.score })) });
   });
   app.post('/api/play/:id/start', json, (req, res) => {
     const q = quizzes.find(x => x.id === req.params.id);
@@ -282,8 +311,14 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     if (!q.active) return res.status(403).json({ error: 'This quiz is not active right now' });
     const name = str(req.body && req.body.name, 30);
     if (!/\S\s+\S/.test(name)) return res.status(400).json({ error: 'Enter your name and surname' });
+    // one attempt per person: recognised by the browser and by the name and surname
+    const pid = str(req.body.pid, 40);
+    if (results.some(x => x.quizId === q.id && samePerson(x, pid, name))) return res.status(403).json({ error: 'You have already taken this quiz' });
+    const open = [...attempts.values()].find(a => !a.done && a.quiz.id === q.id && samePerson(a, pid, name));
+    if (open) return res.json({ aid: open.aid, total: open.quiz.questions.length }); // continue where it stopped
     const aid = crypto.randomBytes(12).toString('hex');
-    attempts.set(aid, { aid, quiz: JSON.parse(JSON.stringify(q)), name, telegram: str(req.body.telegram, 40), score: 0, correct: 0, totalMs: 0, qi: 0, shownAt: 0, t0: 0, done: false, at: Date.now() });
+    attempts.set(aid, { pid, aid, quiz: JSON.parse(JSON.stringify(q)), name, telegram: str(req.body.telegram, 40), score: 0, correct: 0, totalMs: 0, qi: 0, shownAt: 0, t0: 0, done: false, at: Date.now() });
+    saveAttempts();
     console.log(`[quiz solo] ${name} started "${q.title}"`);
     res.json({ aid, total: q.questions.length });
   });

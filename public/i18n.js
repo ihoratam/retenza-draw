@@ -47,6 +47,7 @@
     'Retenza · Quiz': ['Retenza · Квиз', 'Retenza · Квіз'],
     '{n} questions · faster correct answers earn more points': ['Вопросов: {n} · чем быстрее правильный ответ, тем больше очков', 'Запитань: {n} · що швидша правильна відповідь, то більше балів'],
     'questions': ['вопросов', 'запитань'],
+    'You have already taken this quiz': ['Вы уже прошли этот квиз', 'Ви вже пройшли цей квіз'],
     'Start quiz': ['Начать квиз', 'Почати квіз'],
     'Question {n} / {total}': ['Вопрос {n} / {total}', 'Запитання {n} / {total}'],
     'Timer starts with the sound': ['Таймер начнётся вместе со звуком', 'Таймер почнеться разом зі звуком'],
@@ -178,7 +179,7 @@
   let skip = false;
   try {
     const quiz = new URLSearchParams(location.search).get('quiz');
-    skip = !!(sessionStorage.getItem(STEP) || sessionStorage.getItem('rejoin') || (quiz && sessionStorage.getItem('qaid:' + quiz)));
+    skip = !!(sessionStorage.getItem(STEP) || sessionStorage.getItem('rejoin') || (quiz && localStorage.getItem('qaid:' + quiz)));
     sessionStorage.removeItem(STEP);
   } catch (e) {}
   if (!skip) showStep();

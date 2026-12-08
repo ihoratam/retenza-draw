@@ -127,10 +127,14 @@ async function showResults(id, title) {
   const fmt = t => new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
   $('app').innerHTML = `<div class="pageHead"><div><h1>Results</h1><p class="muted">${esc(title)} &middot; ${rows.length} attempt(s)</p></div>
     <div class="headBtns"><button id="rBack" class="btn-ghost">&larr; Back</button>${rows.length ? '<button id="rCsv" class="btn-ghost">Download CSV</button><button id="rClr" class="btn-ghost danger">Clear</button>' : ''}</div></div>
-    ${rows.length ? `<div class="card" style="overflow:auto"><table class="rtab"><thead><tr><th>#</th><th>Name</th><th>Telegram</th><th>${isGame ? 'Best score' : 'Score'}</th><th>${isGame ? 'Attempts' : 'Correct'}</th><th>Mode</th><th>Date</th></tr></thead><tbody>
-      ${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.telegram || '')}</td><td><b>${r.score}</b></td><td>${isGame ? r.attempts : r.correct + '/' + r.total}</td><td>${r.mode}</td><td>${fmt(r.at)}</td></tr>`).join('')}</tbody></table></div>`
+    ${rows.length ? `<div class="card" style="overflow:auto"><table class="rtab"><thead><tr><th>#</th><th>Name</th><th>Telegram</th><th>${isGame ? 'Best score' : 'Score'}</th><th>${isGame ? 'Attempts' : 'Correct'}</th><th>Mode</th><th>Date</th><th></th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.telegram || '')}</td><td><b>${r.score}</b></td><td>${isGame ? r.attempts : r.correct + '/' + r.total}</td><td>${r.mode}</td><td>${fmt(r.at)}</td><td><button class="btn-ghost small danger" data-del="${r.id}" data-who="${esc(r.name)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`
       : '<p class="muted">Nobody has played this quiz yet.</p>'}`;
   $('rBack').onclick = showList;
+  $('app').querySelectorAll('[data-del]').forEach(b => (b.onclick = async () => {
+    if (!confirm('Delete the result of ' + b.dataset.who + '? They will be able to take it again.')) return;
+    try { await api('DELETE', `/api/quizzes/${id}/results/${b.dataset.del}`); showResults(id, title); } catch (e) { toast(e.message, true); }
+  }));
   if (rows.length) {
     $('rClr').onclick = async () => { if (confirm('Delete all results of this quiz?')) { await api('DELETE', `/api/quizzes/${id}/results`); showResults(id, title); } };
     $('rCsv').onclick = () => {
