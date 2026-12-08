@@ -107,16 +107,46 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   // ---------- uploaded clips and background music ----------
   const EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/opus': 'opus', 'audio/flac': 'flac', 'audio/x-flac': 'flac', 'audio/webm': 'weba', 'audio/x-aac': 'aac', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
   const mimeOf = req => String(req.get('content-type') || '').split(';')[0].toLowerCase();
+  // Clips are kept in memory, so a player does not wait for the database. The host's clips are loaded in advance.
+  const MEDIA_LIMIT = 200 * 1024 * 1024; // the free server has 512 MB
+  const mediaCache = new Map(); // name -> { m, loading }, the least recently used first
+  function loadMedia(name) {
+    let e = mediaCache.get(name);
+    if (e) { mediaCache.delete(name); mediaCache.set(name, e); return e.loading; } // players asking together share one read
+    e = { m: null };
+    e.loading = store.getMedia(name).then(m => {
+      if (!m) { mediaCache.delete(name); return null; }
+      e.m = m;
+      let total = 0; mediaCache.forEach(x => { total += x.m ? x.m.data.length : 0; });
+      for (const [k, x] of mediaCache) { if (total <= MEDIA_LIMIT) break; if (x !== e && x.m) { total -= x.m.data.length; mediaCache.delete(k); } }
+      return m;
+    }, err => { mediaCache.delete(name); throw err; });
+    mediaCache.set(name, e);
+    return e.loading;
+  }
+  let warming = Promise.resolve();
+  function warmMedia() {
+    if (!process.env.DATABASE_URL) return;
+    warming = warming.then(async () => {
+      let total = 0;
+      for (const q of quizzes.filter(z => z.active)) for (const x of q.questions) {
+        const u = x.media && x.media.url;
+        if (!u || !u.startsWith('/media/') || total > MEDIA_LIMIT) continue;
+        const m = await loadMedia(u.slice(7));
+        if (m) total += m.data.length;
+      }
+      if (total) console.log(`[media] ${Math.round(total / 1e6)} MB of clips ready in memory`);
+    }).catch(e => console.error('[media] preload failed:', e.message));
+  }
   if (!process.env.DATABASE_URL) app.use('/media', express.static(store.MEDIA_DIR));
   else {
     // media stored in the database, served with Range support so audio/video can start at a given second
-    const cache = new Map();
     app.get('/media/:name', async (req, res) => {
       const name = req.params.name;
       if (!/^[\w.\-]+$/.test(name)) return res.sendStatus(404);
       try {
-        let m = cache.get(name);
-        if (!m) { m = await store.getMedia(name); if (!m) return res.sendStatus(404); cache.set(name, m); if (cache.size > 4) cache.delete(cache.keys().next().value); }
+        const m = await loadMedia(name);
+        if (!m) return res.sendStatus(404);
         const buf = m.data, size = buf.length;
         res.set({ 'Content-Type': m.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400' });
         const rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
@@ -182,7 +212,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const q = { id: crypto.randomUUID(), active: false, ...sanitize(req.body || {}) };
     if (!q.questions.length) return res.status(400).json({ error: 'Add at least one complete question' });
     quizzes.push(q);
-    try { await saveQuizzes(); res.json(q); } catch (e) { quizzes = quizzes.filter(x => x !== q); fail(res, e); }
+    try { await saveQuizzes(); warmMedia(); res.json(q); } catch (e) { quizzes = quizzes.filter(x => x !== q); fail(res, e); }
   });
   app.put('/api/quizzes/:id', guard, json, async (req, res) => {
     const i = quizzes.findIndex(x => x.id === req.params.id);
@@ -190,7 +220,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const q = { id: quizzes[i].id, active: !!quizzes[i].active, ...sanitize(req.body || {}) };
     if (!q.questions.length) return res.status(400).json({ error: 'Add at least one complete question' });
     const prev = quizzes[i]; quizzes[i] = q;
-    try { await saveQuizzes(); res.json(q); } catch (e) { quizzes[i] = prev; fail(res, e); }
+    try { await saveQuizzes(); warmMedia(); res.json(q); } catch (e) { quizzes[i] = prev; fail(res, e); }
   });
   app.delete('/api/quizzes/:id', guard, async (req, res) => {
     const id = req.params.id; quizzes = quizzes.filter(x => x.id !== id);
@@ -201,7 +231,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const q = quizzes.find(x => x.id === req.params.id);
     if (!q) return res.status(404).json({ error: 'Not found' });
     const prev = q.active; q.active = !!(req.body && req.body.active);
-    try { await saveQuizzes(); res.json({ id: q.id, active: q.active }); } catch (e) { q.active = prev; fail(res, e); }
+    try { await saveQuizzes(); warmMedia(); res.json({ id: q.id, active: q.active }); } catch (e) { q.active = prev; fail(res, e); }
   });
 
   // ---------- background music (uploaded in the dashboard) ----------
@@ -361,5 +391,5 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   miniGame('santa', 'santa-flight', 'santaActive', sec => sec / 0.9 + 1);
   miniGame('gifts', 'gift-catcher', 'giftsActive', sec => sec * 7 + 30);
 
-  return init();
+  return init().then(warmMedia); // loading goes on in the background, the site opens at once
 };
