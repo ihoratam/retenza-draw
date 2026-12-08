@@ -119,11 +119,9 @@ function update(dt) {
   if (hit || y + R > FLOOR) crash();
 }
 
-// the present with the company logo in Santa's sleigh
-const logo = new Image(); logo.src = 'logo.png';
+// the present in Santa's sleigh
 function gift(x, y, size, ribbon) {
-  if (!logo.complete || !logo.naturalWidth) { ctx.fillStyle = '#f5b942'; ctx.fillRect(x, y, size, size); }
-  else ctx.drawImage(logo, x, y, size, size);
+  ctx.fillStyle = '#f5b942'; ctx.fillRect(x, y, size, size);
   ctx.strokeStyle = ribbon; ctx.lineWidth = Math.max(2, size * .08);
   ctx.strokeRect(x, y, size, size);
   ctx.fillStyle = ribbon;                                           // bow on top
