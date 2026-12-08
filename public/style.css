@@ -50,6 +50,9 @@ button { font: inherit; cursor: pointer; border: 0; }
 nav { position: sticky; top: 0; z-index: 40; height: 56px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 24px; background: rgba(15,17,23,.92); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.06); }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; color: #fff; font-size: 16px; }
 .brand img { width: 28px; height: 28px; }
+a.brand { text-decoration: none; }
+.homeFixed { position: fixed; top: 16px; left: 16px; z-index: 5; }
+body:has(#game:not([hidden])) .homeFixed { display: none; }
 #hint { font: 900 26px/1 ui-monospace, monospace; letter-spacing: 6px; color: #fff; text-align: center; }
 #timerWrap { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
 #timer { font-size: 18px; font-weight: 900; color: var(--accent-light); }
