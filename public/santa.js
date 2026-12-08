@@ -66,7 +66,7 @@ async function menu() {
   restoreTyped();
   const go = () => {
     player = { name: $('n').value.trim() };
-    if (!player.name) { $('err').textContent = T('Enter your name'); $('err').hidden = false; return; }
+    if (!/\S\s+\S/.test(player.name)) { $('err').textContent = T('Enter your name and surname'); $('err').hidden = false; return; }
     localStorage.setItem('sname', player.name);
     newRun();
   };

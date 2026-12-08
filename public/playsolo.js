@@ -36,7 +36,7 @@ async function init() {
 </div>`);
   const go = async () => {
     const name = $('sname').value.trim();
-    if (!name) { $('serr').textContent = T('Enter your name'); $('serr').hidden = false; return; }
+    if (!/\S\s+\S/.test(name)) { $('serr').textContent = T('Enter your name and surname'); $('serr').hidden = false; return; }
     localStorage.setItem('sname', name);
     try {
       const d = await jpost('/api/play/' + encodeURIComponent(quizId) + '/start', { name });

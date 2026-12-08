@@ -281,7 +281,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     if (!q) return res.status(404).json({ error: 'Quiz not found' });
     if (!q.active) return res.status(403).json({ error: 'This quiz is not active right now' });
     const name = str(req.body && req.body.name, 30);
-    if (!name) return res.status(400).json({ error: 'Enter your name' });
+    if (!/\S\s+\S/.test(name)) return res.status(400).json({ error: 'Enter your name and surname' });
     const aid = crypto.randomBytes(12).toString('hex');
     attempts.set(aid, { aid, quiz: JSON.parse(JSON.stringify(q)), name, telegram: str(req.body.telegram, 40), score: 0, correct: 0, totalMs: 0, qi: 0, shownAt: 0, t0: 0, done: false, at: Date.now() });
     console.log(`[quiz solo] ${name} started "${q.title}"`);
@@ -302,7 +302,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     app.post(`/api/game/${key}/start`, json, (req, res) => {
       if (!settings[flag]) return res.status(403).json({ error: 'The game is closed right now' });
       const name = str(req.body && req.body.name, 30);
-      if (!name) return res.status(400).json({ error: 'Enter your name' });
+      if (!/\S\s+\S/.test(name)) return res.status(400).json({ error: 'Enter your name and surname' });
       const token = crypto.randomBytes(12).toString('hex');
       runs.set(token, { key, name, telegram: str(req.body.telegram, 40), at: Date.now() });
       res.json({ token });
