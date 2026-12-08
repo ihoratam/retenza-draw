@@ -337,3 +337,19 @@ body.hurry::after { content: ''; position: fixed; inset: 0; z-index: 50; pointer
 @keyframes hurryBlink { to { opacity: .25; } }
 @keyframes hurryGlow { 50% { opacity: .35; } }
 .lobbyForm { margin-top: 12px; }
+
+/* quiz start screen: a compact card */
+#stage:has(.startScreen) { max-width: 480px; min-height: 0; margin: 24px auto 0; }
+.startScreen { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 32px 28px 28px; }
+.startIcon { width: 72px; height: 72px; margin-bottom: 16px; display: flex; align-items: center; justify-content: center; font-size: 36px; border-radius: 20px; background: rgba(99,102,241,.14); border: 1px solid rgba(129,140,248,.3); }
+.startScreen .bigTitle { margin: 6px 0 0; line-height: 1.2; text-wrap: balance; }
+.startDesc { margin: 10px 0 0; color: #94a3b8; }
+.facts { align-self: stretch; display: flex; gap: 10px; margin: 22px 0 20px; }
+.facts > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.facts > div:first-child { flex: none; min-width: 110px; } .facts > div:last-child { flex: 1; }
+.facts b { font-size: 22px; font-weight: 900; color: #fff; line-height: 1.1; }
+.facts span { font-size: 13px; color: #94a3b8; }
+.startScreen .lobbyForm { align-self: stretch; max-width: none; margin: 0; gap: 14px; }
+.startScreen .input { padding: 14px 16px; font-size: 16px; text-align: center; }
+.startScreen .btn-primary { padding: 15px; font-size: 16px; }
+@media (max-width: 500px) { .startScreen { padding: 24px 18px 20px; } }

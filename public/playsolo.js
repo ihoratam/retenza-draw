@@ -20,11 +20,15 @@ async function init() {
   const saved = sessionStorage.getItem(KEY);
   if (saved) { aid = saved; Bgm.start(); try { return await loadQuestion(); } catch { sessionStorage.removeItem(KEY); aid = null; } }
   if (!info.active) return msg('This quiz is not active', 'It is closed right now. Ask the host to open it, then reload this page.');
-  setScreen(`<div class="pad center">
+  setScreen(`<div class="startScreen">
+    <div class="startIcon">&#127876;</div>
     <div class="label">${T('Retenza · Quiz')}</div><h2 class="bigTitle gradient-text">${esc(info.title)}</h2>
-    ${info.description ? `<p class="waitMsg">${esc(info.description)}</p>` : ''}
-    <p class="muted">${T('{n} questions · faster correct answers earn more points', { n: info.count })}</p>
-    <div class="lobbyForm" style="margin-top:16px">
+    ${info.description ? `<p class="startDesc">${esc(info.description)}</p>` : ''}
+    <div class="facts">
+      <div><b>${info.count}</b><span>${T('questions')}</span></div>
+      <div><b>&#9889;</b><span>${T('faster correct answers earn more points')}</span></div>
+    </div>
+    <div class="lobbyForm">
       <input id="sname" class="input" placeholder="${T('Name Surname')}" maxlength="30" value="${esc(localStorage.getItem('sname') || '')}">
       ${langPicker()}
       <div id="serr" class="qerr" hidden></div>
