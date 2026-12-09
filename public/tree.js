@@ -144,7 +144,7 @@
     $('bEmpty').style.display = list.length ? 'none' : '';
     $('tNotes').innerHTML = list.length ? list.slice(bPage * PER_BOARD, bPage * PER_BOARD + PER_BOARD).map((t, i) => thanksCard(t, `bc rot${i % 4}${t.id === lastNew ? ' drop' : ''}`)).join('') : (narrow() ? `<p class="emptyTxt">${esc(T('The board is empty. Leave the first thanks!'))}</p>` : '');
     // board cards are smaller: a readable minimum, longer text is cut to two lines (the full text opens on click)
-    $('tNotes').querySelectorAll('.bc .rcp').forEach(e => (e.dataset.fs = '16,12')); $('tNotes').querySelectorAll('.bc .tx').forEach(e => (e.dataset.fs = '13.5,11'));
+    $('tNotes').querySelectorAll('.bc .rcp').forEach(e => (e.dataset.fs = narrow() ? '16,12' : '17.5,14')); $('tNotes').querySelectorAll('.bc .tx').forEach(e => (e.dataset.fs = narrow() ? '13.5,11' : '14.5,12.5'));
     fitText($('tNotes'));
     $('bNav').style.visibility = list.length ? 'visible' : 'hidden';
     $('bPrev').disabled = bPage <= 0; $('bNext').disabled = bPage >= pages - 1;
@@ -364,7 +364,7 @@
       <canvas class="shed" id="shed" aria-hidden="true"></canvas>
       <div class="gifts" id="gifts" aria-hidden="true"><img class="drift" src="img/drift.webp" alt=""><img class="gf g1" src="img/gift-blue.webp" alt=""><img class="gf g2" src="img/gift-sky.webp" alt=""><img class="gf g3" src="img/gift-green.webp" alt=""><img class="gf g4" src="img/gift-cream.webp" alt=""></div></div>
       <div class="info"><b class="t1">${esc(T('The tree grows with our team'))} ✨</b><div class="cnt" id="cnt"></div></div></div>
-    <section class="board" aria-label="${esc(T('Board of thanks'))}"><span class="legShadow" style="left:-44px;top:634px"></span><span class="legShadow" style="left:351px;top:634px"></span><img class="bFrame" src="img/board.webp" alt="" draggable="false"><img class="legSnow" src="img/drift.webp" alt="" style="left:-43px;top:628px"><img class="legSnow" src="img/drift.webp" alt="" style="left:352px;top:628px"><div class="bTitle"><h3>${HEART}${esc(T('Board of thanks'))}</h3><p>${esc(T('Leave warm words for colleagues'))} 💛</p></div>
+    <section class="board" aria-label="${esc(T('Board of thanks'))}"><span class="legShadow" style="left:-44px;top:634px"></span><span class="legShadow" style="left:351px;top:634px"></span><img class="bFrame" src="img/board.webp" alt="" draggable="false"><img class="legSnow" src="img/drift.webp" alt="" style="left:-43px;top:628px"><img class="legSnow" src="img/drift.webp" alt="" style="left:352px;top:628px"><div class="bTitle"><h3>${esc(T('Board of thanks'))}${HEART}</h3><p>${esc(T('Leave warm words for colleagues'))} 💛</p></div>
       <div class="empty" id="bEmpty">${EMPTY}<p>${esc(T('Your warm words for colleagues will appear here.'))}</p></div>
       <div class="bGrid" id="tNotes"></div>
       <div class="bNav" id="bNav"><button class="mini" id="bPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="bPg"></span><button class="mini" id="bNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini allBtn" id="bAll" title="${esc(T('All thanks'))}">${GRID}${esc(T('All'))}</button></div>
