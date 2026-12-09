@@ -185,9 +185,12 @@
   }
   const repaint = () => { paintTree(); paintGarlands(); paintBoard(); };
   // show a stage at once (first paint, reduced motion)
+  const loadLvl = im => { if (!im.src && im.dataset.src) im.src = im.dataset.src; };
   function setStage(s) {
     stageNow = s;
-    document.querySelectorAll('.lvl').forEach((im, i) => { setRect(im, rectOf(i)); im.classList.toggle('on', i === s); });
+    document.querySelectorAll('.lvl').forEach((im, i) => { setRect(im, rectOf(i)); im.classList.toggle('on', i === s); if (i === s) loadLvl(im); });
+    // the other four pictures come only after the page has finished loading (they are needed only when the tree grows)
+    if (!setStage.later) { setStage.later = true; const rest = () => setTimeout(() => document.querySelectorAll('.lvl').forEach(loadLvl), 1500); if (document.readyState === 'complete') rest(); else addEventListener('load', rest, { once: true }); }
     const t = $('tree'), gf = $('gifts');
     t.classList.add('still'); gf.classList.add('still'); setRect(t, rectOf(s)); gf.style.transform = `scale(${GIFT_SCALE[s]})`;
     void t.offsetWidth; t.classList.remove('still'); gf.classList.remove('still'); dress(s);
@@ -195,6 +198,7 @@
   // a new stage: the tree shivers, snow falls off its branches, it grows into the next picture, the ornaments follow, a golden sparkle
   // (getting smaller after a removal: the same without the snow and the sparkle)
   function grow(from, to, animateIds) {
+    document.querySelectorAll('.lvl').forEach(loadLvl);
     const up = to > from, imgs = [...document.querySelectorAll('.lvl')], a = imgs[from], b = imgs[to], ha = G.dims(from).H, hb = G.dims(to).H;
     stageNow = to; growing = true; paintOrnaments(from, null, up ? animateIds : null);
     if (up) { const sh = $('shake'); sh.classList.remove('shiver'); void sh.offsetWidth; sh.classList.add('shiver'); shed(from); }
@@ -352,7 +356,7 @@
     <section class="palPanel"><img class="palIco" src="img/o2-rp-gold.webp" alt=""><h3>${esc(T('Tree ornaments'))}</h3><p class="subt">${esc(T('Drag an ornament onto the tree, or pick one and tap the tree'))}</p>
       <div class="palette" id="palette">${CFG.ORNAMENTS.map((t, i) => `<button type="button" class="pal" data-t="${t}" style="${cell(i)}" aria-label="${esc(T('Ornament') + ' ' + (i + 1))}">${ART(t)}</button>`).join('')}</div>
       <div class="palNote">${SPARK('nt')}${esc(T('Every ornament helps the tree grow'))}</div></section>
-    <div class="treeWrap"><div class="treeBox" id="treeBox"><div class="shake" id="shake">${G.MAP.stages.map((_, i) => `<img class="lvl" src="img/tree-${i + 1}.webp" alt="" draggable="false" decoding="async">`).join('')}
+    <div class="treeWrap"><div class="treeBox" id="treeBox"><div class="shake" id="shake">${G.MAP.stages.map((_, i) => `<img class="lvl" data-src="img/tree-${i + 1}.webp" alt="" draggable="false" decoding="async">`).join('')}
       <div class="tree" id="tree"><div class="starGlow" id="starGlow"></div><div class="lights" id="lights"></div><div id="ornLayer"></div><div class="aim" id="aim" hidden></div></div></div>
       <canvas class="shed" id="shed" aria-hidden="true"></canvas>
       <div class="gifts" id="gifts" aria-hidden="true"><img class="drift" src="img/drift.webp" alt=""><img class="gf g1" src="img/gift-blue.webp" alt=""><img class="gf g2" src="img/gift-sky.webp" alt=""><img class="gf g3" src="img/gift-green.webp" alt=""><img class="gf g4" src="img/gift-cream.webp" alt=""></div></div>

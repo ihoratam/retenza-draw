@@ -255,21 +255,22 @@
 <script>
 // background music: quiet by default; browsers let it start only after the first click or key
 (function () {
-  var song = new Audio('tree-music.m4a'); song.loop = true; song.preload = 'none';
+  // the track (18 MB) is not touched until the first click or key, so it never competes with the page's pictures
+  var song = null;
   var vol = parseFloat(localStorage.getItem('treeVol')); if (!(vol >= 0 && vol <= 1)) vol = 0.15;
   var muted = localStorage.getItem('treeMuted') === '1';
   var $ = function (id) { return document.getElementById(id); };
-  function play() { song.volume = vol; if (muted || !vol) return song.pause(); if (song.paused) { var p = song.play(); if (p) p.catch(function () {}); } }
+  function play() { if (!started) return; if (!song) { song = new Audio('tree-music.m4a'); song.loop = true; song.addEventListener('play', ui); song.addEventListener('pause', ui); } song.volume = vol; if (muted || !vol) return song.pause(); if (song.paused) { var p = song.play(); if (p) p.catch(function () {}); } }
   // the icon shows what is actually happening: crossed out until the music really plays
-  function ui() { $('mute').textContent = muted || !vol || song.paused ? '\u{1F507}' : '\u{1F50A}'; $('vol').value = Math.round(vol * 100); }
-  song.addEventListener('play', ui); song.addEventListener('pause', ui);
+  function ui() { $('mute').textContent = muted || !vol || !song || song.paused ? '\u{1F507}' : '\u{1F50A}'; $('vol').value = Math.round(vol * 100); }
+  var started = false;
   // a press on the button while the music is silent (not started yet) starts it rather than muting it
-  $('mute').onclick = function () { if (!muted && vol && song.paused) { $('mute').blur(); return play(); } muted = !muted; if (!muted && !vol) { vol = 0.15; localStorage.setItem('treeVol', vol); } localStorage.setItem('treeMuted', muted ? '1' : '0'); $('mute').blur(); ui(); play(); };
+  $('mute').onclick = function () { started = true; if (!muted && vol && (!song || song.paused)) { $('mute').blur(); return play(); } muted = !muted; if (!muted && !vol) { vol = 0.15; localStorage.setItem('treeVol', vol); } localStorage.setItem('treeMuted', muted ? '1' : '0'); $('mute').blur(); ui(); play(); };
   $('vol').oninput = function (e) { vol = e.target.value / 100; muted = false; localStorage.setItem('treeVol', vol); localStorage.setItem('treeMuted', '0'); ui(); play(); };
   $('vol').onchange = function () { $('vol').blur(); };
   // every kind of first gesture, capture phase so no other handler can swallow it (Safari counts only some of them)
-  ['pointerdown', 'pointerup', 'click', 'touchend', 'keydown'].forEach(function (n) { document.addEventListener(n, function (e) { if (!(e.target.closest && e.target.closest('#snd'))) play(); }, true); });
-  ui(); play();
+  ['pointerdown', 'pointerup', 'click', 'touchend', 'keydown'].forEach(function (n) { document.addEventListener(n, function (e) { if (!(e.target.closest && e.target.closest('#snd'))) { started = true; play(); } }, true); });
+  ui();
 })();
 </script>
 </body>
