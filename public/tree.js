@@ -338,30 +338,6 @@
     if (kind === 'wish') { const { m } = modal(`<h3>${esc(T('All wishes'))}</h3><div class="bigGrid">${[STARTER, ...data.wish].map(w => wishCard(w)).join('')}</div>`, true); fitText(m); }
     else { const { m } = modal(`<h3>${esc(T('All thanks'))}</h3><div class="bigGrid">${data.thanks.slice().reverse().map((t, i) => thanksCard(t, 'rot' + (i % 4))).join('')}</div>`, true); fitText(m); }
   }
-  // discreet host tools (the host code is the one used in the Dashboard)
-  // the button is always there; without the code in this tab it asks for it first (the same code as in the Dashboard)
-  function adminTools() {
-    if (!data.admin) return askCode();
-    const { m, close } = modal(`<h3>${esc(T('Admin'))}</h3><div class="row" style="justify-content:stretch;flex-direction:column"><button type="button" class="btn-ghost" id="aTree">${esc(T('Restart the tree'))}</button><button type="button" class="btn-danger" id="aAll">${esc(T('Restart the activity'))}</button></div>`);
-    const run = (path, text) => () => { close(); confirmBox(text, T('Yes, restart'), async () => { try { adopt(await api('POST', path)); gPage = bPage = null; repaint(); } catch (e) { toast(e.message); } }); };
-    m.querySelector('#aTree').onclick = run('/reset-tree', T('Restart the tree? All ornaments will be removed, wishes and thanks stay.'));
-    m.querySelector('#aAll').onclick = run('/reset-all', T('Restart the whole activity? Everything will be erased.'));
-  }
-
-  function askCode() {
-    const { m, close } = modal(`<h3>${esc(T('Admin'))}</h3><input type="password" id="aCode" autocomplete="off" placeholder="${esc(T('Admin code'))}"><p class="err" id="aErr" hidden style="color:#ff9b9b;margin:0">${esc(T('Wrong admin code'))}</p><div class="row"><button type="button" class="btn-primary" id="aGo">${esc(T('Enter'))}</button></div>`);
-    const inp = m.querySelector('#aCode'); inp.focus();
-    const go = async () => {
-      const code = inp.value.trim(); if (!code) return;
-      const r = await fetch('/api/admin-check', { headers: { 'x-admin-code': code } }).catch(() => null);
-      if (!r || !r.ok) { m.querySelector('#aErr').hidden = false; return; }
-      try { sessionStorage.setItem('qadmin', code); } catch (e) {}
-      try { const d = await (await fetch('/api/tree', { headers: { 'x-owner': owner, 'x-admin-code': code } })).json(); adopt(d); repaint(); } catch (e) {}
-      close(); if (data.admin) adminTools();
-    };
-    m.querySelector('#aGo').onclick = go; inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  }
-
   // ---------- page ----------
   function layout() {
     const cell = i => { const [x0, x1] = PAL_X[i % 5], [y0, y1] = PAL_Y[(i / 5) | 0]; return `left:${x0 - 62}px;top:${y0 - 382}px;width:${x1 - x0}px;height:${y1 - y0}px`; };
@@ -386,11 +362,9 @@
       <div class="bGrid" id="tNotes"></div>
       <div class="bNav" id="bNav"><button class="mini" id="bPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="bPg"></span><button class="mini" id="bNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini allBtn" id="bAll" title="${esc(T('All thanks'))}">${GRID}${esc(T('All'))}</button></div>
       <button class="addThanks" id="addThanks" data-add="thanks"><b>+</b> ${esc(T('Add thanks'))}</button>
-      <div class="tag">${esc(T('Small words. Big meaning.'))}</div></section>
-    <button class="adminBtn" id="admBtn">${esc(T('Admin'))}</button></div>`;
+      <div class="tag">${esc(T('Small words. Big meaning.'))}</div></section></div>`;
     wire(); fit(); repaint();
     // the light snow of the other pages: on the wide scene it falls over the background picture, behind the tree and the panels
-    document.body.appendChild($('admBtn')); // next to the sound control, top left, where it can be seen
     const sn = document.querySelector('body > .snow'); if (sn && !narrow()) $('stage').querySelector('.plate').after(sn);
   }
 
@@ -428,7 +402,7 @@
     $('ornLayer').addEventListener('click', e => { const o = e.target.closest('.o.can'); if (o && !moving && !picked) ornMenu(o.dataset.id); });
     $('gPrev').onclick = () => { gPage--; paintGarlands(); }; $('gNext').onclick = () => { gPage++; paintGarlands(); };
     $('bPrev').onclick = () => { bPage--; paintBoard(); }; $('bNext').onclick = () => { bPage++; paintBoard(); };
-    $('gAll').onclick = () => bigView('wish'); $('bAll').onclick = () => bigView('thanks'); $('admBtn').onclick = adminTools;
+    $('gAll').onclick = () => bigView('wish'); $('bAll').onclick = () => bigView('thanks');
     $('app').addEventListener('click', e => {
       const a = e.target.closest('[data-add]'); if (a) return form(a.dataset.add);
       const c = e.target.closest('.wcard,.tCard'); if (c && c.dataset.id) openCard(c.dataset.k, c.dataset.id);

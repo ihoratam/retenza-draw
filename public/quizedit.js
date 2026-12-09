@@ -81,7 +81,10 @@ async function showList() {
       <div class="qmeta">Shared page &middot; ornaments on the tree, garland of wishes, board of thanks</div>
       <div class="qbar">
         <label class="switch"><input type="checkbox" id="tToggle" ${tree.active ? 'checked' : ''}><span class="sl"></span></label>
-        <button id="tLink" class="btn-primary small">Copy link</button></div></div>
+        <button id="tLink" class="btn-primary small">Copy link</button>
+        <span class="muted" style="margin-left:auto">${(tree.orn || []).length} ornaments &middot; ${(tree.wish || []).length} wishes &middot; ${(tree.thanks || []).length} thanks</span>
+        <button id="tClear" class="btn-ghost small">Clear the tree</button>
+        <button id="tReset" class="btn-ghost small danger">Reset everything</button></div></div>
     <div class="panel card" style="margin-top:24px"><div class="sectT">Background music</div>
       <div class="bgmRow">${st.bgm ? `<audio controls preload="none" src="${st.bgm}"></audio><button id="bgmDel" class="btn-ghost small danger">Remove</button>` : '<span class="muted">No background music. Upload a track if you want one.</span>'}
         <label class="btn-primary small upl">${st.bgm ? 'Replace track' : 'Upload track'}<input id="bgmFile" type="file" accept="audio/*" hidden></label></div>
@@ -97,6 +100,8 @@ async function showList() {
   $('cLink').onclick = async () => { const l = location.origin + '/gifts.html'; await copyText(l); toast('Link copied: ' + l); };
   $('cRes').onclick = () => showResults('gift-catcher', 'Gift Catcher');
   $('tToggle').onchange = async e => { try { await api('POST', '/api/tree/active', { active: e.target.checked }); toast(e.target.checked ? 'The page is now open' : 'The page is now closed'); } catch (err) { toast(err.message, true); } showList(); };
+  $('tClear').onclick = async () => { if (!confirm('Remove all ornaments from the tree? Wishes and thanks stay.')) return; try { await api('POST', '/api/tree/reset-tree'); toast('The tree is clear'); } catch (err) { toast(err.message, true); } showList(); };
+  $('tReset').onclick = async () => { if (!confirm('Erase everything on the Christmas Tree page: ornaments, wishes and thanks? This cannot be undone.')) return; try { await api('POST', '/api/tree/reset-all'); toast('The Christmas Tree page is reset'); } catch (err) { toast(err.message, true); } showList(); };
   $('tLink').onclick = async () => { const l = location.origin + '/tree.html'; await copyText(l); toast('Link copied: ' + l); };
   $('newBtn').onclick = () => { quiz = { title: '', description: '', questions: [{ ...blankQ('choice'), _open: true }] }; showEditor(); };
   $('impBtn').onclick = () => $('importFile').click();
