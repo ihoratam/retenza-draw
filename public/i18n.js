@@ -217,6 +217,7 @@
   let lang = null;
   try { lang = localStorage.getItem('uiLang'); } catch (e) {}
   if (!LANGS.some(l => l[0] === lang)) { const n = (navigator.language || '').slice(0, 2); lang = n === 'ru' || n === 'uk' ? n : 'en'; }
+  if (window.FORCE_LANG) lang = window.FORCE_LANG; // a page that exists in one language only (the Christmas tree)
   document.documentElement.lang = lang;
 
   window.T = (key, vars) => {
@@ -265,5 +266,5 @@
     skip = !!(sessionStorage.getItem(STEP) || sessionStorage.getItem('rejoin') || (quiz && localStorage.getItem('qaid:' + quiz)));
     sessionStorage.removeItem(STEP);
   } catch (e) {}
-  if (!skip) showStep();
+  if (!skip && !window.FORCE_LANG) showStep();
 })();

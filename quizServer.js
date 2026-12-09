@@ -93,8 +93,12 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     if (t && typeof t === 'object') tree = { orn: t.orn || [], slots: t.slots || [], wish: t.wish || [], thanks: t.thanks || [] };
     // the earlier draft added made-up example cards (marked by a tiny "at" value): the activity starts clean
     tree.wish = tree.wish.filter(x => x.at > 1e9); tree.thanks = tree.thanks.filter(x => x.at > 1e9);
-    // nothing hangs on the star: ornaments an earlier version left up there are moved to free places
-    tree.orn.filter(o => o.y < 0.4).forEach(o => { tree.orn.splice(tree.orn.indexOf(o), 1); const n = tree.slots.length; addSlot(); const s = tree.slots.pop(); tree.orn.push({ ...o, x: s.x, y: s.y }); });
+    // ornaments and free spots from an earlier tree picture: anything off the needles or too close to another one gets a free place
+    tree.slots = tree.slots.filter(s => onBranches(s.x, s.y));
+    const fine = [], moved = [];
+    for (const o of tree.orn) (onBranches(o.x, o.y) && fine.every(f => dist([f.x, f.y], [o.x, o.y]) >= ornSize(tree.orn.length) * 1.05) ? fine : moved).push(o);
+    tree.orn = fine;
+    for (const o of moved) { addSlot(); const s = tree.slots.pop(); tree.orn.push({ ...o, x: s.x, y: s.y }); }
     ensureSlots(); await persist('tree', tree);
     for (const { quizId, ...x } of (await store.get('attempts')) || []) {
       const q = quizzes.find(z => z.id === quizId);
@@ -406,10 +410,17 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   const ORN = ['rp-gold', 'star', 'navy', 'bow', 'snow', 'green', 'red', 'navy-stripe', 'gift', 'rp-purple'];
   const CARD_COLORS = ['cream', 'champagne', 'yellow', 'sage', 'green', 'red', 'blue', 'peach'];
   const MAGNETS = ['star', 'tree', 'bow', 'snow', 'candy', 'bell', 'bauble', 'ginger'];
-  const BAKED = [[.458, .293], [.607, .34], [.371, .421], [.503, .479], [.708, .476], [.383, .586], [.649, .61], [.503, .704], [.319, .714], [.743, .724], [.627, .836]]; // ornaments drawn on the picture
-  const START_SLOTS = [[.6, .465], [.43, .66]];
-  const onBranches = (x, y) => y >= 0.4 && y <= 0.8 && Math.abs(x - 0.52) <= 0.05 + (y - 0.12) / 0.76 * 0.36 - 0.045;
-  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  // The tree picture is 630 x 700. CROWN is its inner outline: for each height, the left and right edge of solid needles.
+  const CROWN = [[0.2,0.437,0.575],[0.22,0.413,0.581],[0.24,0.402,0.602],[0.26,0.389,0.606],[0.28,0.378,0.624],[0.3,0.368,0.637],[0.32,0.356,0.646],[0.34,0.343,0.654],[0.36,0.332,0.657],[0.38,0.321,0.657],[0.4,0.314,0.694],[0.42,0.297,0.7],[0.44,0.292,0.7],[0.46,0.279,0.7],[0.48,0.278,0.735],[0.5,0.268,0.74],[0.52,0.268,0.74],[0.54,0.268,0.74],[0.56,0.224,0.77],[0.58,0.238,0.798],[0.6,0.238,0.776],[0.62,0.213,0.776],[0.64,0.184,0.786],[0.66,0.184,0.844],[0.68,0.171,0.851],[0.7,0.17,0.865],[0.72,0.14,0.817],[0.74,0.16,0.814],[0.76,0.16,0.814],[0.78,0.16,0.822],[0.8,0.129,0.883],[0.82,0.103,0.883],[0.84,0.106,0.883]];
+  const START_SLOTS = [[0.614, 0.454], [0.352, 0.649]];
+  const ornSize = n => Math.max(0.055, 0.088 - 0.0003 * n); // same rule as in tree.js (share of the picture width)
+  const onBranches = (x, y) => {
+    if (y < 0.223 || y > 0.814) return false; // never on the star, never behind the gifts
+    const j = CROWN.findIndex(b => b[0] >= y), a = CROWN[Math.max(0, j - 1)], b = CROWN[j], t = b[0] === a[0] ? 0 : (y - a[0]) / (b[0] - a[0]);
+    const l = a[1] + (b[1] - a[1]) * t, r = a[2] + (b[2] - a[2]) * t, m = 0.07;
+    return x >= l + m && x <= r - m;
+  };
+  const dist = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * 700 / 630); // in picture widths
   let tree = { orn: [], slots: [], wish: [], thanks: [] };
   const saveTree = () => persist('tree', tree);
   const newId = () => crypto.randomBytes(6).toString('hex');
@@ -420,13 +431,13 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   function addSlot() {
     const used = [...tree.orn.map(o => [o.x, o.y]), ...tree.slots.map(s => [s.x, s.y])];
     let best = null, bestD = -1;
-    for (let k = 0; k < 400; k++) {
-      const p = [0.1 + Math.random() * 0.8, 0.4 + Math.random() * 0.4];
+    for (let k = 0; k < 1500; k++) {
+      const p = [0.1 + Math.random() * 0.8, 0.223 + Math.random() * 0.591];
       if (!onBranches(p[0], p[1])) continue;
-      const d = Math.min(...BAKED.map(b => dist(p, b) * 1.15), ...used.map(u => dist(p, u)), 1);
+      const d = Math.min(...used.map(u => dist(p, u)), 1);
       if (d > bestD) { bestD = d; best = p; }
     }
-    if (!best) best = [0.52, 0.5];
+    if (!best) best = [0.5, 0.5];
     tree.slots.push({ id: newId(), x: +best[0].toFixed(4), y: +best[1].toFixed(4) });
   }
   function ensureSlots() {
