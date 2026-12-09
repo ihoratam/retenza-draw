@@ -22,6 +22,7 @@
   };
   const ART = t => (SVG[t] || `<img src="img/${IMG[t] || 'o-red'}.png" alt="" draggable="false">`);
 
+  const wc = n => { const l = document.documentElement.lang, one = n % 10 === 1 && n % 100 !== 11, few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14); if (l === 'en') return T(n === 1 ? '{n} wish' : '{n} wishes', { n }); return T(one || (few && l === 'uk') ? '{n} wish' : few ? '{n} wishes few' : '{n} wishes', { n }); };
   const STAR = '<div class="starGlow"></div><div class="starGlow2"></div>';
 
   // ---------- helpers ----------
@@ -109,7 +110,7 @@
     $('gList').innerHTML = pages[gPage].map(i => garlandHtml(all[i], i === all.length - 1)).join('');
     $('gPrev').disabled = gPage <= 0; $('gNext').disabled = gPage >= pages.length - 1;
     $('gPg').textContent = pages.length > 1 ? `${gPage + 1} / ${pages.length}` : '';
-    $('gCount').textContent = T('{n} wishes', { n: data.wish.length });
+    $('gCount').textContent = wc(data.wish.length);
   }
 
   // ---------- board of thanks: four cards on a page ----------
