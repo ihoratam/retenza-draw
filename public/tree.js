@@ -136,15 +136,17 @@
     $('gPg').textContent = `${gPage + 1} / ${all.length}`;
   }
 
-  // ---------- board of thanks: four cards on a page, newest first ----------
-  const PER_BOARD = 4;
+  // ---------- board of thanks: six cards on a page (3 rows x 2), newest first ----------
+  const PER_BOARD = 6;
   function paintBoard() {
     const list = data.thanks.slice().reverse(), pages = Math.max(1, Math.ceil(list.length / PER_BOARD));
     if (bPage == null || bPage >= pages) bPage = 0;
     $('bEmpty').style.display = list.length ? 'none' : '';
-    $('tNotes').innerHTML = list.length ? list.slice(bPage * PER_BOARD, bPage * PER_BOARD + PER_BOARD).map((t, i) => thanksCard(t, `rot${i % 4}${t.id === lastNew ? ' drop' : ''}`)).join('') : (narrow() ? `<p class="emptyTxt">${esc(T('The board is empty. Leave the first thanks!'))}</p>` : '');
+    $('tNotes').innerHTML = list.length ? list.slice(bPage * PER_BOARD, bPage * PER_BOARD + PER_BOARD).map((t, i) => thanksCard(t, `bc rot${i % 4}${t.id === lastNew ? ' drop' : ''}`)).join('') : (narrow() ? `<p class="emptyTxt">${esc(T('The board is empty. Leave the first thanks!'))}</p>` : '');
+    // board cards are smaller: a readable minimum, longer text is cut to two lines (the full text opens on click)
+    $('tNotes').querySelectorAll('.bc .rcp').forEach(e => (e.dataset.fs = '16,12')); $('tNotes').querySelectorAll('.bc .tx').forEach(e => (e.dataset.fs = '13.5,11'));
     fitText($('tNotes'));
-    $('bNav').style.visibility = pages > 1 ? 'visible' : 'hidden';
+    $('bNav').style.visibility = list.length ? 'visible' : 'hidden';
     $('bPrev').disabled = bPage <= 0; $('bNext').disabled = bPage >= pages - 1;
     $('bPg').textContent = `${bPage + 1} / ${pages}`;
   }
@@ -257,7 +259,8 @@
     const q = p.inside && type ? G.snap(s, data.orn, Math.min(1, Math.max(0, p.u)), Math.min(1, Math.max(0, p.v)), type, n, moving) : null;
     if (!q) { a.hidden = true; return null; }
     if (a.dataset.t !== type) { a.innerHTML = ART(type); a.dataset.t = type; }
-    a.hidden = false; a.style.left = q.u * 100 + '%'; a.style.top = q.v * 100 + '%'; a.style.width = G.sizeOf(s, type, q.v, n) / G.dims(s).W * 100 + '%';
+    const key = q.u.toFixed(4) + ',' + q.v.toFixed(4) + type;
+    if (a.hidden || a.dataset.k !== key) { a.dataset.k = key; a.hidden = false; a.style.left = q.u * 100 + '%'; a.style.top = q.v * 100 + '%'; a.style.width = G.sizeOf(s, type, q.v, n) / G.dims(s).W * 100 + '%'; }
     return q;
   }
   const unaim = () => { $('aim').hidden = true; };
@@ -361,7 +364,7 @@
       <canvas class="shed" id="shed" aria-hidden="true"></canvas>
       <div class="gifts" id="gifts" aria-hidden="true"><img class="drift" src="img/drift.webp" alt=""><img class="gf g1" src="img/gift-blue.webp" alt=""><img class="gf g2" src="img/gift-sky.webp" alt=""><img class="gf g3" src="img/gift-green.webp" alt=""><img class="gf g4" src="img/gift-cream.webp" alt=""></div></div>
       <div class="info"><b class="t1">${esc(T('The tree grows with our team'))} ✨</b><div class="cnt" id="cnt"></div></div></div>
-    <section class="board" aria-label="${esc(T('Board of thanks'))}"><img class="bFrame" src="img/board.webp" alt="" draggable="false"><div class="bTitle"><h3>${HEART}${esc(T('Board of thanks'))}</h3><p>${esc(T('Leave warm words for colleagues'))} 💛</p></div>
+    <section class="board" aria-label="${esc(T('Board of thanks'))}"><span class="legShadow" style="left:-44px;top:634px"></span><span class="legShadow" style="left:351px;top:634px"></span><img class="bFrame" src="img/board.webp" alt="" draggable="false"><img class="legSnow" src="img/drift.webp" alt="" style="left:-43px;top:628px"><img class="legSnow" src="img/drift.webp" alt="" style="left:352px;top:628px"><div class="bTitle"><h3>${HEART}${esc(T('Board of thanks'))}</h3><p>${esc(T('Leave warm words for colleagues'))} 💛</p></div>
       <div class="empty" id="bEmpty">${EMPTY}<p>${esc(T('Your warm words for colleagues will appear here.'))}</p></div>
       <div class="bGrid" id="tNotes"></div>
       <div class="bNav" id="bNav"><button class="mini" id="bPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="bPg"></span><button class="mini" id="bNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini allBtn" id="bAll" title="${esc(T('All thanks'))}">${GRID}${esc(T('All'))}</button></div>
@@ -380,12 +383,15 @@
       p.addEventListener('pointerdown', e => {
         e.preventDefault(); if (moving) stopMove(); const t = p.dataset.t, sx = e.clientX, sy = e.clientY; let ghost = null, moved = false;
         const move = ev => {
-          if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) { moved = true; box.classList.add('armed'); ghost = document.createElement('div'); ghost.className = 'ghost'; ghost.innerHTML = ART(t); document.body.appendChild(ghost); }
-          if (ghost) { ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px'; ghost.classList.toggle('over', !!aimAt(ev.clientX, ev.clientY, t)); }
+          if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) { moved = true; box.classList.add('armed'); document.body.classList.add('dragging'); ghost = document.createElement('div'); ghost.className = 'ghost'; ghost.innerHTML = ART(t); document.body.appendChild(ghost); }
+          // at most one update per frame, and the ghost only moves (transform), so nothing has to be laid out or repainted
+          lx = ev.clientX; ly = ev.clientY; if (ghost && !raf) raf = requestAnimationFrame(() => { raf = 0; if (!ghost) return; ghost.style.transform = `translate3d(${lx}px,${ly}px,0)`; const over = !!aimAt(lx, ly, t); if (over !== wasOver) { wasOver = over; ghost.classList.toggle('over', over); } });
         };
+        let lx = 0, ly = 0, raf = 0, wasOver = false;
         const up = ev => {
           document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
-          if (ghost) ghost.remove(); if (!picked) box.classList.remove('armed');
+          cancelAnimationFrame(raf); raf = 0; document.body.classList.remove('dragging');
+          if (ghost) ghost.remove(); ghost = null; if (!picked) box.classList.remove('armed');
           if (moved) { const at = ev.type === 'pointerup' ? aimAt(ev.clientX, ev.clientY, t) : null; unaim(); if (at) place(t, at); } else select(t);
         };
         document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
