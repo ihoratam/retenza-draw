@@ -17,8 +17,6 @@
   .tHead p { margin: 0 auto; max-width: 520px; color: #b8c0dc; font-size: 15px; line-height: 1.5; }
   .tGrid { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(300px, 380px) minmax(320px, 1fr) minmax(300px, 400px); gap: 24px; align-items: start; max-width: 1500px; margin: 0 auto; padding: 18px 28px 110px; }
   .col { display: flex; flex-direction: column; gap: 22px; }
-  .cornerL, .cornerR { position: fixed; bottom: 0; z-index: 1; pointer-events: none; } .cornerL { left: 0; } .cornerR { right: 0; }
-  @media (max-width: 1000px) { .cornerL, .cornerR { width: 120px; } }
   .panelBox { border-radius: 20px; padding: 18px; background: rgba(20,24,52,.78); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(6px); }
   .panelBox h3 { margin: 0; font-size: 18px; color: #fff; font-weight: 800; }
   .subt { margin: 4px 0 14px; font-size: 13px; color: #a8b0cf; }
@@ -93,7 +91,6 @@
 </head>
 <body class="plain treePage">
 <a class="brand" id="home" href="/" title="All games"><img src="logo.png" alt=""><span>Retenza <span class="gradient-text">Games</span></span></a>
-<img class="cornerL" src="img/branch-bl.png" alt=""><img class="cornerR" src="img/branch-br.png" alt="">
 <div id="app"><p class="muted" style="text-align:center;padding:80px">Loading…</p></div>
 <script src="i18n.js"></script>
 <script src="snow.js"></script>
