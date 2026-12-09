@@ -16,7 +16,7 @@
     GAP: 0.9,                         // a new ornament's centre stays at least GAP x (their average size) from the others
     KEEP: 0.78,                       // an ornament already hanging stays put unless it comes closer than this (after the tree changed)
     EDGE: 0.3,                        // needles reach at least EDGE x size from an ornament's centre in every direction
-    TYPE: { bow: 1.08, gift: 0.95, star: 1.02 }, // small differences by kind
+    TYPE: { bow: 1.08, gift: 0.95, star: 1.02, snow: 1.3 }, // small differences by kind; 'snow' is the light Retenza ball: bigger, so the word can be read
     TOP: 0.9, BOTTOM: 1.05,           // smaller near the top, a little bigger near the bottom
     // the gift boxes under the tree (box pixels at full size, without the airy tops of their bows); they shrink with the
     // smaller trees around (306, 679), and no ornament hangs behind them. Must match the .gifts rules in tree.html.
