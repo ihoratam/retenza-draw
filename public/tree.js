@@ -290,10 +290,17 @@
     { const c = sprite.getContext('2d'), r = c.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(240,246,255,.8)'); r.addColorStop(1, 'rgba(230,238,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 32, 32); }
     const flakes = Array.from({ length: 130 }, () => { const z = .25 + Math.random() * .75; return { x: Math.random() * W, y: Math.random() * H, z, r: 1.8 + z * 4.8, v: 10 + z * 34, a: .3 + z * .55, ph: Math.random() * 6.3, sw: 6 + Math.random() * 16 }; });
     let k = 0, last = performance.now();
+    // without hardware acceleration every snow frame repaints the whole page, so the page crawls:
+    // watch the real frame times and switch the snow off for good when frames come too slowly
+    let slow = 0, seen = 0, bad = 0, stopped = false; const born = performance.now();
+    const stop = () => { stopped = true; g.clearRect(0, 0, cv.width, cv.height); cv.style.display = 'none'; };
     // soft dots: the scene's own resolution is plenty, so the canvas is never bigger than 1672 x 876
     const size = () => { const nk = Math.min(1, sceneScale * (devicePixelRatio || 1)); if (nk !== k) { k = nk; cv.width = Math.round(W * k); cv.height = Math.round(H * k); } };
     const tick = now => {
-      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      if (stopped) return;
+      const gap = now - last, dt = Math.min(.05, gap / 1000); last = now;
+      // skip the first seconds (pictures still decoding); then two bad 1.5-second windows in a row stop it
+      if (!document.hidden && gap < 1000 && now - born > 4000) { seen += gap; if (gap > 26) slow += gap; if (seen >= 1500) { bad = slow > seen * .5 ? bad + 1 : 0; seen = slow = 0; if (bad >= 2) return stop(); } }
       if (!document.hidden && !narrow()) {
         size(); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
         for (const f of flakes) {

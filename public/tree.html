@@ -261,12 +261,15 @@
   var muted = localStorage.getItem('treeMuted') === '1';
   var $ = function (id) { return document.getElementById(id); };
   function play() { song.volume = vol; if (muted || !vol) return song.pause(); if (song.paused) { var p = song.play(); if (p) p.catch(function () {}); } }
-  function ui() { $('mute').textContent = muted || !vol ? '\u{1F507}' : '\u{1F50A}'; $('vol').value = Math.round(vol * 100); }
-  $('mute').onclick = function () { muted = !muted; localStorage.setItem('treeMuted', muted ? '1' : '0'); $('mute').blur(); ui(); play(); };
+  // the icon shows what is actually happening: crossed out until the music really plays
+  function ui() { $('mute').textContent = muted || !vol || song.paused ? '\u{1F507}' : '\u{1F50A}'; $('vol').value = Math.round(vol * 100); }
+  song.addEventListener('play', ui); song.addEventListener('pause', ui);
+  // a press on the button while the music is silent (not started yet) starts it rather than muting it
+  $('mute').onclick = function () { if (!muted && vol && song.paused) { $('mute').blur(); return play(); } muted = !muted; if (!muted && !vol) { vol = 0.15; localStorage.setItem('treeVol', vol); } localStorage.setItem('treeMuted', muted ? '1' : '0'); $('mute').blur(); ui(); play(); };
   $('vol').oninput = function (e) { vol = e.target.value / 100; muted = false; localStorage.setItem('treeVol', vol); localStorage.setItem('treeMuted', '0'); ui(); play(); };
   $('vol').onchange = function () { $('vol').blur(); };
-  document.addEventListener('pointerdown', function (e) { if (!e.target.closest('#snd')) play(); });
-  document.addEventListener('keydown', play);
+  // every kind of first gesture, capture phase so no other handler can swallow it (Safari counts only some of them)
+  ['pointerdown', 'pointerup', 'click', 'touchend', 'keydown'].forEach(function (n) { document.addEventListener(n, function (e) { if (!(e.target.closest && e.target.closest('#snd'))) play(); }, true); });
   ui(); play();
 })();
 </script>
