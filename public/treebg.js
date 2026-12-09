@@ -21,7 +21,7 @@
     c.lineTo(W, H); c.closePath(); c.fill();
   }
   function paint() {
-    const W = innerWidth, H = innerHeight, d = Math.min(devicePixelRatio || 1, 2), s = Math.min(W / 1648, H / 928);
+    const W = innerWidth, H = innerHeight, d = 1, s = Math.min(W / 1648, H / 928);
     for (const cv of [bg, fg]) { cv.width = W * d; cv.height = H * d; cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
     seed = 11;
     let c = bg.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0);
@@ -45,5 +45,9 @@
     c.fillStyle = 'rgba(80,100,170,.28)';
     for (const [cx, w] of [[W * .5, 360 * s]]) { const g = c.createRadialGradient(cx, H - 70 * s, 0, cx, H - 70 * s, w); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.save(); c.translate(0, 0); c.beginPath(); c.ellipse(cx, H - 60 * s, w, 46 * s, 0, 0, 7); c.fill(); c.restore(); }
   }
-  paint(); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(paint, 120); });
+  // only phones show this picture (the wide scene uses img/bg.jpg); painting it costs a lot without graphics acceleration,
+  // so it is painted only when the narrow layout is actually on screen
+  const narrow = matchMedia('(max-width: 900px)');
+  const maybe = () => { if (narrow.matches) paint(); };
+  maybe(); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(maybe, 120); });
 })();
