@@ -257,7 +257,7 @@
     <div class="colC" id="colC"><button class="mini fullBtn" id="fullBtn" title="${esc(T('Expand'))}">⤢</button>
       <div class="treeStage" id="treeStage"><div class="treeBox" id="treeBox"><div class="tree" id="tree"><div class="shake" id="shake">${STAR}<img class="treeImg" src="img/tree.png" alt="" draggable="false"><div id="ornLayer"></div><div id="slotLayer"></div></div><div class="snowFx" id="snowFx"></div></div><div class="baseSnow"></div></div></div>
       <div class="info"><b>${esc(T('The tree grows with our team'))} ✨</b><span id="cnt"></span></div></div>
-    <div class="colR"><div class="board"><i class="leg" style="left:70px"></i><i class="leg" style="right:70px"></i>
+    <div class="colR"><div class="board"><img class="bBr" src="img/br-b.png" alt=""><i class="leg" style="left:70px"></i><i class="leg" style="right:70px"></i>
       <div class="pHead"><h3>♡ ${esc(T('Board of thanks'))}</h3></div>
       <p class="subt">${esc(T('Leave warm words for colleagues'))} 💛</p>
       <div class="bGrid" id="tNotes"></div>

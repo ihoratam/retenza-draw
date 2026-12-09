@@ -16,6 +16,13 @@
   .langTop .langPick button { padding: 5px 10px; font-size: 12px; }
   /* the whole scene is drawn on a 1648 x 928 canvas and scaled to the screen, so every proportion stays the same */
   .stage { position: absolute; left: 50%; bottom: 0; width: 1648px; height: 928px; transform: translateX(-50%) scale(var(--s)); transform-origin: 50% 100%; z-index: 3; }
+  .cb { position: fixed; z-index: 2; pointer-events: none; width: 25vw; filter: drop-shadow(0 8px 10px rgba(0,0,0,.45)); }
+  .cb.tl { left: -8vw; top: 3.2vw; transform: rotate(24deg); }
+  .cb.tr { right: -8vw; top: 3.2vw; transform: rotate(-24deg) scaleX(-1); }
+  .cb.bl { left: -9vw; bottom: 3vw; width: 22vw; transform: rotate(-26deg); z-index: 3; }
+  .cb.br { right: -9vw; bottom: 3vw; width: 22vw; transform: rotate(26deg) scaleX(-1); z-index: 3; }
+  .bBr { position: absolute; right: -62px; top: -44px; width: 190px; transform: rotate(-30deg) scaleX(-1); pointer-events: none; z-index: 3; filter: drop-shadow(0 5px 6px rgba(0,0,0,.4)); }
+  @media (max-width: 900px) { .cb, .bBr { display: none; } }
   .ground { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; height: calc(140px * var(--s)); z-index: 1; pointer-events: none; }
   .corner { position: fixed; z-index: 2; pointer-events: none; }
   .cTL { top: 0; left: 0; width: calc(300px * var(--s)); -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
@@ -192,6 +199,7 @@
 </svg>
 <a class="brand" id="home" href="/" title="All games"><img src="logo.png" alt=""><span>Retenza <span class="gradient-text">Games</span></span></a>
 <div class="langTop" data-picker></div>
+<img class="cb tl" src="img/br-a.png" alt=""><img class="cb tr" src="img/br-c.png" alt=""><img class="cb bl" src="img/br-b.png" alt=""><img class="cb br" src="img/br-a.png" alt="">
 <div id="app"><p class="muted" style="text-align:center;padding:80px">Loading…</p></div>
 <script src="i18n.js"></script>
 <script src="snow.js"></script>
