@@ -361,7 +361,7 @@
       <div class="gHead"><h2 class="lab">${SPARK('hd')}${esc(T('Garland of wishes'))}</h2><div class="gNav" id="gNav" style="display:flex;gap:6px;align-items:center"><button class="mini" id="gPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="gPg"></span><button class="mini" id="gNext" aria-label="${esc(T('Next'))}">▶</button></div></div>
       <div class="gList" id="gList"></div>
     </section>
-    <section class="palPanel"><img class="palIco" src="img/o2-rp-gold.webp" alt=""><h3>${esc(T('Tree ornaments'))}</h3><p class="subt">${esc(T('Drag an ornament onto the tree, or pick one and tap the tree'))}</p>
+    <section class="palPanel"><img class="palIco" src="img/o2-retenza-light.webp" alt=""><h3>${esc(T('Tree ornaments'))}</h3><p class="subt">${esc(T('Drag an ornament onto the tree, or pick one and tap the tree'))}</p>
       <div class="palette" id="palette">${CFG.ORNAMENTS.map((t, i) => `<button type="button" class="pal" data-t="${t}" style="${cell(i)}" aria-label="${esc(T('Ornament') + ' ' + (i + 1))}">${ART(t)}</button>`).join('')}</div>
       <div class="palNote">${SPARK('nt')}${esc(T('Every ornament helps the tree grow'))}</div></section>
     <div class="treeWrap"><div class="treeBox" id="treeBox"><div class="shake" id="shake">${G.MAP.stages.map((_, i) => `<img class="lvl" data-src="img/tree-${i + 1}.webp" alt="" draggable="false" decoding="async">`).join('')}
