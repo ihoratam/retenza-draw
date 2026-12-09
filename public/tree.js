@@ -208,6 +208,30 @@
     m.querySelector('#oMv').onclick = () => { close(); startMove(id); };
     m.querySelector('#oRm').onclick = () => { close(); confirmBox(T('Delete this? It cannot be undone.'), T('Remove ornament'), async () => { try { adopt(await api('DELETE', `/orn/${id}`)); repaint(); toast(T('Ornament removed')); } catch (e) { toast(e.message); } }); };
   }
+  // light snow over the background, behind the tree and the panels: far flakes are small and slow, near ones bigger and faster
+  function snowBg() {
+    const cv = $('snowBg'); if (!cv || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const W = 1672, H = 876, g = cv.getContext('2d');
+    const sprite = document.createElement('canvas'); sprite.width = sprite.height = 32;
+    { const c = sprite.getContext('2d'), r = c.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(240,246,255,.8)'); r.addColorStop(1, 'rgba(230,238,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 32, 32); }
+    const flakes = Array.from({ length: 170 }, () => { const z = .25 + Math.random() * .75; return { x: Math.random() * W, y: Math.random() * H, z, r: 1.8 + z * 4.8, v: 10 + z * 34, a: .3 + z * .55, ph: Math.random() * 6.3, sw: 6 + Math.random() * 16 }; });
+    let k = 0, last = performance.now();
+    const size = () => { const nk = Math.min(2, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1) * (devicePixelRatio || 1)); if (nk !== k) { k = nk; cv.width = Math.round(W * k); cv.height = Math.round(H * k); } };
+    const tick = now => {
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      if (!document.hidden && !narrow()) {
+        size(); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
+        for (const f of flakes) {
+          f.y += f.v * dt; f.ph += dt * (.4 + f.z * .5);
+          if (f.y > H + 10) { f.y = -10; f.x = Math.random() * W; }
+          const x = f.x + Math.sin(f.ph) * f.sw, d = f.r * 2;
+          g.globalAlpha = f.a; g.drawImage(sprite, x - f.r, f.y - f.r, d, d);
+        }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
   // the scene keeps its proportions: it fills the height, and on narrower screens it fills the width (the side edges of the picture may be cut a little)
   function fit() {
     const b = document.body;
@@ -275,7 +299,7 @@
   function layout() {
     const cell = i => { const [x0, x1] = PAL_X[i % 5], [y0, y1] = PAL_Y[(i / 5) | 0]; return `left:${x0 - 62}px;top:${y0 - 382}px;width:${x1 - x0}px;height:${y1 - y0}px`; };
     $('app').innerHTML = `<div class="stage" id="stage">
-    <img class="plate" src="img/bg.jpg" alt="" draggable="false">
+    <img class="plate" src="img/bg.jpg" alt="" draggable="false"><canvas class="snowBg" id="snowBg" aria-hidden="true"></canvas>
     <img class="corner c-tl" src="img/br-tl.webp" alt=""><img class="corner c-tr" src="img/br-tr.webp" alt=""><img class="corner c-bl" src="img/br-bl.webp" alt=""><img class="corner c-br" src="img/br-br.webp" alt="">
     <div class="tHead"><h1>Christmas Tree <span>RP</span></h1><p>${esc(T('Decorate our shared tree, add a wish to the garland and leave thanks to colleagues on the holiday board'))} 💛</p></div>
     <section class="gar" aria-label="${esc(T('Garland of wishes'))}">
@@ -294,7 +318,7 @@
       <button class="addThanks" id="addThanks" data-add="thanks"><b>+</b> ${esc(T('Add thanks'))}</button>
       <div class="tag">${esc(T('Small words. Big meaning.'))}</div></section>
     <button class="adminBtn" id="admBtn" hidden>${esc(T('Admin'))}</button></div>`;
-    wire(); fit(); repaint();
+    wire(); fit(); repaint(); snowBg();
   }
 
   function wire() {
