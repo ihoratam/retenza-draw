@@ -6,7 +6,7 @@
 <title>Christmas Tree RP · Retenza</title>
 <link rel="icon" href="logo.png">
 <link rel="preload" as="image" href="img/bg.jpg">
-<link rel="preload" as="image" href="img/tree.webp">
+
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="quiz.css">
 <style>
@@ -78,45 +78,53 @@
   .pal:hover img { transform: translateY(-2px) scale(1.05); }
   .pal:hover { background: rgba(255,255,255,.07); box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 0 18px rgba(255,214,120,.25); }
   .pal.sel { box-shadow: 0 0 0 2px #f5c76a, 0 0 20px rgba(245,199,106,.65); background: rgba(245,199,106,.1); }
-  .pal:focus-visible, .slot:focus-visible, .wcard:focus-visible, .tCard:focus-visible, .o:focus-visible, .addCard:focus-visible, .addThanks:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .pal:focus-visible, .wcard:focus-visible, .tCard:focus-visible, .o:focus-visible, .addCard:focus-visible, .addThanks:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .ghost { position: fixed; z-index: 80; width: 66px; height: 66px; margin: -33px 0 0 -33px; pointer-events: none; filter: drop-shadow(0 8px 10px rgba(0,0,0,.55)); }
   .ghost img, .ghost svg { width: 100%; height: 100%; }
 
-  /* ---------- the tree: its own layer, so it can grow from the trunk and shake ---------- */
-  .treeBox { position: absolute; left: 529px; top: 120px; width: 612px; height: 680px; pointer-events: none; }
-  .treeBox .o, .treeBox .slot { pointer-events: auto; }
+  /* ---------- the tree: five pictures standing on one point (bottom centre of the box); it grows with the ornaments ---------- */
+  .treeBox { position: absolute; left: 529px; top: 80px; width: 612px; height: 700px; pointer-events: none; } /* room for the biggest tree */
   @media (min-width: 901px) { body.treePage .snow { display: none; } } /* the shared falling glyphs: the wide scene has its own snow */
-  .tree { position: absolute; inset: 0; transform-origin: 50% 97%; transition: transform 1.6s cubic-bezier(.25,1.15,.4,1); }
-  .shake { position: absolute; inset: 0; transform-origin: 50% 97%; }
-  .shake.go { animation: shake .8s ease-in-out; }
-  @keyframes shake { 0%,100% { transform: none; } 15% { transform: rotate(-1.3deg); } 35% { transform: rotate(1.1deg); } 55% { transform: rotate(-.7deg); } 75% { transform: rotate(.35deg); } }
-  .treeImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; user-select: none; }
-  .gifts { position: absolute; inset: 0; pointer-events: none; user-select: none; }
+  .shake { position: absolute; inset: 0; transform-origin: 50% 100%; }
+  .shake.shiver { animation: shiver .62s ease-in-out; }
+  @keyframes shiver { 0%, 100% { transform: none; } 12% { transform: rotate(-.55deg) translateX(-1px); } 26% { transform: rotate(.5deg) translateX(1px); } 40% { transform: rotate(-.42deg); } 54% { transform: rotate(.34deg); } 68% { transform: rotate(-.22deg); } 84% { transform: rotate(.1deg); } }
+  .lvl { position: absolute; display: block; opacity: 0; transform-origin: 50% 100%; pointer-events: none; user-select: none; transition: opacity .95s ease, transform 1.35s cubic-bezier(.3,1.08,.4,1); }
+  .lvl.on { opacity: 1; }
+  .tree { position: absolute; pointer-events: none; transition: left 1.35s cubic-bezier(.3,1.08,.4,1), top 1.35s cubic-bezier(.3,1.08,.4,1), width 1.35s cubic-bezier(.3,1.08,.4,1), height 1.35s cubic-bezier(.3,1.08,.4,1); }
+  .still, .still .o { transition: none !important; }
+  .treeBox.armed .tree { pointer-events: auto; cursor: copy; }
+  .gifts { position: absolute; inset: 0; pointer-events: none; user-select: none; transform-origin: 50% 97%; transition: transform 1.35s cubic-bezier(.3,1.08,.4,1); }
   .gifts img { position: absolute; display: block; filter: drop-shadow(0 8px 8px rgba(0,0,0,.4)); }
-  .gifts .drift { left: -13.7%; top: 87.4%; width: 127.5%; filter: none; } /* shares of the tree box, so they scale with it */
-  .gifts .g1 { left: 1.6%; top: 80.6%; width: 25.5%; } .gifts .g2 { left: 19.6%; top: 88.2%; width: 22.5%; }
-  .gifts .g3 { left: 73.2%; top: 80%; width: 25.5%; } .gifts .g4 { left: 59.2%; top: 87.4%; width: 20.9%; }
-  .starGlow { position: absolute; left: 49.9%; top: 9.1%; width: 40%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255,226,150,.62) 0, rgba(255,205,110,.42) 14%, rgba(255,186,80,.2) 30%, rgba(255,170,60,.08) 48%, rgba(255,160,50,.02) 62%, transparent 72%); animation: glow 3.8s ease-in-out infinite; }
+  .gifts .drift { left: -13.7%; top: 90.6%; width: 127.5%; filter: none; } /* shares of the tree box, so they scale with it */
+  .gifts .g1 { left: 1.6%; top: 84%; width: 25.5%; } .gifts .g2 { left: 19.6%; top: 91.4%; width: 22.5%; }
+  .gifts .g3 { left: 73.2%; top: 83.4%; width: 25.5%; } .gifts .g4 { left: 59.2%; top: 90.6%; width: 20.9%; }
+  .starGlow { position: absolute; left: 50%; top: 9%; width: 40%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255,226,150,.62) 0, rgba(255,205,110,.42) 14%, rgba(255,186,80,.2) 30%, rgba(255,170,60,.08) 48%, rgba(255,160,50,.02) 62%, transparent 72%); animation: glow 3.8s ease-in-out infinite; }
   .starGlow::after { content: ''; position: absolute; inset: 27%; border-radius: 50%; background: radial-gradient(circle, rgba(255,250,220,.5) 0, rgba(255,225,150,.25) 40%, transparent 72%); animation: glow2 2.6s ease-in-out infinite; }
   @keyframes glow { 50% { opacity: .72; transform: translate(-50%, -50%) scale(.94); } }
   @keyframes glow2 { 50% { opacity: .45; transform: scale(1.12); } }
-  .lights i { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255,246,210,.95) 0, rgba(255,205,110,.55) 30%, transparent 70%); opacity: 0; animation: twinkle 3.2s ease-in-out infinite; }
+  .lights i { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255,246,210,.95) 0, rgba(255,205,110,.55) 30%, transparent 70%); opacity: 0; animation: twinkle 3.2s ease-in-out infinite; }
   @keyframes twinkle { 0%, 100% { opacity: 0; } 50% { opacity: .85; } }
-  .o { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); transform-origin: 50% 6%; padding: 0; background: none; border: 0; cursor: default; }
+  #ornLayer { position: absolute; inset: 0; }
+  .o { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); transform-origin: 50% 6%; padding: 0; background: none; border: 0; cursor: default; pointer-events: auto; transition: left 1.35s cubic-bezier(.3,1.08,.4,1), top 1.35s cubic-bezier(.3,1.08,.4,1), width 1.35s cubic-bezier(.3,1.08,.4,1), opacity .3s; }
   .o.can { cursor: pointer; } .o.can:hover { filter: brightness(1.12); }
+  .armed .o { pointer-events: none; } .o.lift { opacity: .35; }
   .o.new { animation: swing 1.7s ease-out; }
   @keyframes swing { 0% { transform: translate(-50%, -50%) rotate(0) scale(.2); opacity: 0; } 22% { transform: translate(-50%, -50%) rotate(20deg) scale(1.08); opacity: 1; } 45% { transform: translate(-50%, -50%) rotate(-13deg); } 68% { transform: translate(-50%, -50%) rotate(6deg); } 85% { transform: translate(-50%, -50%) rotate(-2deg); } 100% { transform: translate(-50%, -50%); } }
   .o svg, .o img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 4px rgba(0,0,0,.55)); pointer-events: none; }
-  .slot { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; animation: slotIn .9s ease-out; filter: drop-shadow(0 0 4px rgba(255,190,60,.95)) drop-shadow(0 0 12px rgba(255,170,40,.45)); transition: transform .2s, filter .2s; }
-  .slot svg { width: 100%; height: 100%; display: block; overflow: visible; }
-  @keyframes slotIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.3); } }
-  .slot:hover, .armed .slot { transform: translate(-50%, -50%) scale(1.08); }
-  .armed .slot { animation: pulse 1.4s ease-in-out infinite; }
-  @keyframes pulse { 50% { transform: translate(-50%, -50%) scale(1.14); filter: drop-shadow(0 0 6px rgba(255,200,80,1)) drop-shadow(0 0 18px rgba(255,170,40,.7)); } }
-  .slot.hot { animation: none; transform: translate(-50%, -50%) scale(1.25); filter: drop-shadow(0 0 8px #ffd36b) drop-shadow(0 0 22px rgba(255,170,40,.9)); }
-  .snowFx { position: absolute; inset: 0; pointer-events: none; }
-  .snowFx i { position: absolute; border-radius: 50%; background: #fff; opacity: 0; animation: fall 2s ease-in forwards; box-shadow: 0 0 5px rgba(255,255,255,.9); }
-  @keyframes fall { 0% { opacity: 0; transform: translate(0,0); } 12% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+  /* where the picked ornament would land */
+  .aim { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,214,120,.85), 0 0 16px 4px rgba(255,200,90,.55); animation: aim 1.3s ease-in-out infinite; }
+  .aim img, .aim svg { width: 100%; height: 100%; display: block; opacity: .7; }
+  @keyframes aim { 50% { box-shadow: 0 0 0 2px rgba(255,214,120,.5), 0 0 22px 7px rgba(255,200,90,.35); } }
+  .ghost.over { opacity: .3; }
+  /* snow shaken off the branches (drawn on a canvas a bit wider and taller than the box) */
+  .shed { position: absolute; left: -8%; top: 0; width: 116%; height: 106%; pointer-events: none; background: transparent; border-radius: 0; max-width: none; max-height: none; cursor: default; box-shadow: none; border: 0; }
+  /* golden sparkle when the tree reaches a new stage */
+  .burst { position: absolute; width: 0; height: 0; pointer-events: none; }
+  .burst b { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, rgba(255,236,170,.9), rgba(255,205,100,.35) 40%, transparent 70%); animation: flash 1.2s ease-out forwards; }
+  .burst i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; color: #ffd772; filter: drop-shadow(0 0 4px rgba(255,210,110,.9)); opacity: 0; animation: fly 1.3s ease-out forwards; }
+  .burst i svg { width: 100%; height: 100%; display: block; }
+  @keyframes flash { 0% { transform: scale(.3); opacity: 0; } 25% { opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+  @keyframes fly { 0% { transform: translate(0, 0) scale(.4) rotate(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(1) rotate(90deg); opacity: 0; } }
   @keyframes tw { 50% { opacity: .45; } }
   .moveBar { position: absolute; left: 50%; top: 742px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 12px; background: rgba(16,24,52,.95); border: 1px solid var(--gold); color: #ffe3a3; font-size: 14px; font-weight: 800; white-space: nowrap; }
 
@@ -204,7 +212,7 @@
     .tHead, .gar, .palPanel, .treeBox, .info, .board, .gHead, .gList { position: relative; left: auto; top: auto; width: auto; height: auto; }
     .tHead h1 { font-size: 28px; } .tHead p { font-size: 13px; }
     .treeWrap { order: 1; } .gar { order: 2; } .palPanel { order: 3; } .board { order: 4; }
-    .treeBox { width: 100%; max-width: 460px; margin: 0 auto; aspect-ratio: 630 / 700; }
+    .treeBox { width: 100%; max-width: 460px; margin: 0 auto; aspect-ratio: 612 / 700; }
     .info { margin: 8px auto 0; max-width: 380px; padding: 10px 18px; border-radius: 16px; background: rgba(10,18,42,.92); border: 1px solid rgba(245,199,106,.5); }
     .info b.t1 { display: block; color: #ffe3a3; font-size: 15px; } .info .cnt { position: static; font-size: 13px; }
     .gHead { display: flex; flex-wrap: wrap; } .gHead .lab { font-size: 20px; }
@@ -238,6 +246,7 @@
 <script src="i18n.js"></script>
 <script src="snow.js"></script>
 <script src="treeconfig.js"></script>
+<script src="treegeo.js"></script>
 <script src="tree.js"></script>
 </body>
 </html>

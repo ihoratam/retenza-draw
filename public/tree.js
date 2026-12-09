@@ -1,17 +1,16 @@
-// Christmas Tree RP: a shared tree with ornament slots, garlands of wishes and a board of thanks.
+// Christmas Tree RP: a shared tree that grows with its ornaments, garlands of wishes and a board of thanks.
 // The data lives on the server (/api/tree), so everybody sees the same tree.
 // On wide screens the scene is a 1672 x 876 stage scaled to the window: the night background (img/bg.jpg) with separate
-// layers on it — the tree (img/tree.webp, it grows and shakes), gifts, snow, the board frame, corner branches — and the panels.
+// layers on it — the tree (five pictures img/tree-1..5.webp, it grows with the ornaments), gifts, snow, the board frame,
+// corner branches — and the panels. Where ornaments may hang is decided by public/treegeo.js (shared with the server).
 (function () {
   const CFG = window.TREE_CFG;
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const STARTER = { id: 'starter', text: 'Щасливого Різдва!', color: 'cream', name: '', starter: true, can: false }; // the welcome card, not counted
-  // warm lights of the tree's own garland (shares of the tree box): they twinkle on top of it
-  const LIGHTS = [[0.521,0.175],[0.471,0.205],[0.571,0.22],[0.611,0.258],[0.41,0.267],[0.394,0.273],[0.572,0.279],[0.531,0.318],[0.489,0.344],[0.359,0.347],[0.421,0.356],[0.624,0.383],[0.588,0.407],[0.514,0.436],[0.339,0.436],[0.382,0.453],[0.455,0.459],[0.427,0.455],[0.314,0.49],[0.659,0.497],[0.641,0.519],[0.577,0.555],[0.344,0.565],[0.366,0.569],[0.519,0.575],[0.391,0.575],[0.43,0.575],[0.457,0.582],[0.767,0.615],[0.71,0.631],[0.72,0.645],[0.698,0.656],[0.284,0.672],[0.672,0.679],[0.344,0.707],[0.624,0.715],[0.443,0.728],[0.401,0.733],[0.559,0.732],[0.786,0.775],[0.76,0.793],[0.696,0.819],[0.251,0.824],[0.224,0.825],[0.326,0.853],[0.63,0.857],[0.558,0.864],[0.347,0.86],[0.4,0.877],[0.483,0.881],[0.455,0.886]];
   // the ten ornament cells of the panel: [left, top, right, bottom] in scene pixels
   const PAL_X = [[82, 165], [175, 257], [266, 349], [357, 440], [449, 530]], PAL_Y = [[490, 570], [580, 657]];
-  let data = { active: false, admin: false, orn: [], slots: [], wish: [], thanks: [] };
+  let data = { active: false, admin: false, orn: [], wish: [], thanks: [] };
   let picked = null, gPage = null, bPage = null, lastNew = null, busy = false, moving = null;
   let owner = '';
   try { owner = localStorage.getItem('treeOwner') || ''; if (!owner) { owner = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/[^a-z0-9]/gi, '').slice(0, 32); localStorage.setItem('treeOwner', owner); } } catch (e) { owner = 'anon' + Math.random().toString(36).slice(2); }
@@ -30,11 +29,8 @@
   const GRID = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.3"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1.3"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1.3"/><rect x="9" y="9" width="5.5" height="5.5" rx="1.3"/></svg>';
   const HEART = '<svg class="hrt" viewBox="0 0 32 30" aria-hidden="true"><path d="M16 27.5S3 19.6 3 10.6C3 6.4 6.2 3.2 10.1 3.2c2.5 0 4.6 1.3 5.9 3.3 1.3-2 3.4-3.3 5.9-3.3C25.8 3.2 29 6.4 29 10.6c0 9-13 16.9-13 16.9z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>';
   const EMPTY = '<svg viewBox="0 0 150 110" aria-hidden="true"><g fill="none" stroke="#b49a78" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><rect x="62" y="40" width="54" height="54" rx="6" transform="rotate(12 89 67)" fill="#f1e5cf"/><rect x="34" y="22" width="58" height="58" rx="6" transform="rotate(-10 63 51)" fill="#f6ecd9"/><path d="M63 62s-11-7-11-14c0-3.3 2.6-5.6 5.5-5.6 2.3 0 4.3 1.4 5.5 3.3 1.2-1.9 3.2-3.3 5.5-3.3 2.9 0 5.5 2.3 5.5 5.6 0 7-11 14-11 14z"/><path d="M108 18l5-10M119 27l9-5M100 14l-1-11"/></g></svg>';
-  const SLOT = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" fill="rgba(8,13,28,.5)" stroke="#ffcf5c" stroke-width="4.2" stroke-dasharray="8.5 7.2" stroke-linecap="round"/><path d="M50 32v36M32 50h36" stroke="#ffd56e" stroke-width="5" stroke-linecap="round"/></svg>';
 
   // ---------- helpers ----------
-  const ornSize = n => Math.max(0.055, 0.088 - 0.0003 * n); // share of the tree picture width; same rule as on the server
-  const scaleFor = n => (1 + 0.06 * (1 - Math.exp(-n / 25))).toFixed(4); // grows from the trunk with every contribution, quickly at first
   const total = () => data.orn.length + data.wish.length + data.thanks.length;
   const plural = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
   const narrow = () => matchMedia('(max-width: 900px)').matches;
@@ -46,7 +42,7 @@
     if (!r.ok) { const e = new Error(T(j.error || 'Something went wrong')); e.state = j; throw e; }
     return j;
   }
-  const adopt = d => { data = { active: true, admin: !!d.admin, orn: d.orn, slots: d.slots, wish: d.wish, thanks: d.thanks }; };
+  const adopt = d => { data = { active: true, admin: !!d.admin, orn: d.orn, wish: d.wish, thanks: d.thanks }; };
   // the biggest font that fits the card without cutting words
   function fitText(root) {
     root.querySelectorAll('[data-fit]').forEach(card => {
@@ -151,57 +147,133 @@
     $('bPg').textContent = `${bPage + 1} / ${pages}`;
   }
 
-  // ---------- the tree ----------
-  function paintTree(animateIds) {
-    const n = data.orn.length, size = ornSize(n) * 100;
-    $('tree').style.transform = `scale(${scaleFor(total())})`;
-    const layer = $('ornLayer'), have = new Map([...layer.children].map(e => [e.dataset.id, e]));
+  // ---------- the tree: five pictures, it grows with the number of ornaments (public/treegeo.js) ----------
+  const G = window.TreeGeo, GC = G.CFG, GIFT_SCALE = GC.GIFTS.scale;
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let stageNow = null, growing = false;
+  // where a stage's picture stands in the tree box (percent): bottom centre, its own height and proportions
+  const rectOf = s => { const { W, H } = G.dims(s); return { left: (GC.BOX.w - W) / 2 / GC.BOX.w * 100, top: (GC.BOX.h - H) / GC.BOX.h * 100, width: W / GC.BOX.w * 100, height: H / GC.BOX.h * 100 }; };
+  const setRect = (el, r) => { el.style.left = r.left + '%'; el.style.top = r.top + '%'; el.style.width = r.width + '%'; el.style.height = r.height + '%'; };
+  // the star's glow and the twinkling bulbs of a picture
+  function dress(s) {
+    const st = G.MAP.stages[s], [x0, y0, x1, y1] = st.star, glow = $('starGlow');
+    glow.style.left = (x0 + x1) / 2 * 100 + '%'; glow.style.top = (y0 + y1) / 2 * 100 + '%'; glow.style.width = (x1 - x0) * 260 + '%';
+    $('lights').innerHTML = st.lights.map(([x, y], i) => `<i style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%;animation-delay:-${((i * .83) % 3.4).toFixed(2)}s;animation-duration:${(2.4 + (i * .61) % 2.4).toFixed(2)}s"></i>`).join('');
+  }
+  function paintOrnaments(s, animateIds, later) {
+    const n = data.orn.length, { W } = G.dims(s), layer = $('ornLayer'), have = new Map([...layer.children].map(e => [e.dataset.id, e]));
     data.orn.forEach(o => {
+      if (later && later.has(o.id)) return; // a new ornament waits until the tree has grown
       let d = have.get(o.id);
       if (!d) { d = document.createElement('button'); d.type = 'button'; d.dataset.id = o.id; d.innerHTML = ART(o.type); layer.appendChild(d); }
-      d.className = 'o' + (o.can ? ' can' : '') + (animateIds && animateIds.has(o.id) ? ' new' : '');
-      d.style.left = o.x * 100 + '%'; d.style.top = o.y * 100 + '%'; d.style.width = size + '%'; have.delete(o.id);
+      d.className = 'o' + (o.can ? ' can' : '') + (animateIds && animateIds.has(o.id) ? ' new' : '') + (o.id === moving ? ' lift' : '');
+      d.style.left = o.u * 100 + '%'; d.style.top = o.v * 100 + '%'; d.style.width = G.sizeOf(s, o.type, o.v, n) / W * 100 + '%'; have.delete(o.id);
       d.tabIndex = o.can ? 0 : -1; d.setAttribute('aria-label', T('Ornament'));
     });
     have.forEach(e => e.remove());
-    const sl = $('slotLayer'), ids = new Set(data.slots.map(s => s.id));
-    [...sl.children].forEach(e => { if (!ids.has(e.dataset.id)) e.remove(); });
-    data.slots.forEach((s, i) => {
-      let b = [...sl.children].find(e => e.dataset.id === s.id);
-      if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.dataset.id = s.id; b.innerHTML = SLOT; sl.appendChild(b); }
-      b.style.left = s.x * 100 + '%'; b.style.top = s.y * 100 + '%'; b.style.width = size * 1.36 + '%'; b.setAttribute('aria-label', T('Ornament') + ' ' + (i + 1));
-    });
+  }
+  function paintTree(animateIds) {
+    const n = data.orn.length, s = G.stageOf(n);
+    if (stageNow == null || (calm() && s !== stageNow)) { setStage(s); paintOrnaments(s, animateIds); }
+    else if (s !== stageNow) grow(stageNow, s, animateIds);
+    else if (!growing) paintOrnaments(s, animateIds);
     $('cnt').innerHTML = `<b>${n}</b> ${plural(n, 'нова прикраса', 'нові прикраси', 'нових прикрас')} · Кожен внесок має значення`;
     $('treeBox').classList.toggle('armed', !!picked || !!moving);
     $('admBtn').hidden = !data.admin;
   }
   const repaint = () => { paintTree(); paintGarlands(); paintBoard(); };
-  // snow shaken off the branches
-  function snowFall() {
-    const fx = $('snowFx'); fx.innerHTML = '';
-    for (let i = 0; i < 46; i++) { const s = document.createElement('i'), y = 18 + Math.random() * 58, half = 8 + (y - 18) * .45; s.style.left = (50 + (Math.random() * 2 - 1) * half) + '%'; s.style.top = y + '%'; s.style.setProperty('--dx', (Math.random() * 46 - 23) + 'px'); s.style.setProperty('--dy', (70 + Math.random() * 110) + 'px'); s.style.animationDelay = Math.random() * .45 + 's'; s.style.width = s.style.height = (3 + Math.random() * 5) + 'px'; fx.appendChild(s); }
-    setTimeout(() => (fx.innerHTML = ''), 2800);
+  // show a stage at once (first paint, reduced motion)
+  function setStage(s) {
+    stageNow = s;
+    document.querySelectorAll('.lvl').forEach((im, i) => { setRect(im, rectOf(i)); im.classList.toggle('on', i === s); });
+    const t = $('tree'), gf = $('gifts');
+    t.classList.add('still'); gf.classList.add('still'); setRect(t, rectOf(s)); gf.style.transform = `scale(${GIFT_SCALE[s]})`;
+    void t.offsetWidth; t.classList.remove('still'); gf.classList.remove('still'); dress(s);
   }
-  // hang a NEW ornament: it swings into place, the tree shakes, snow falls, the tree grows, a new free spot appears
-  async function place(slotId, type) {
+  // a new stage: the tree shivers, snow falls off its branches, it grows into the next picture, the ornaments follow, a golden sparkle
+  // (getting smaller after a removal: the same without the snow and the sparkle)
+  function grow(from, to, animateIds) {
+    const up = to > from, imgs = [...document.querySelectorAll('.lvl')], a = imgs[from], b = imgs[to], ha = G.dims(from).H, hb = G.dims(to).H;
+    stageNow = to; growing = true; paintOrnaments(from, null, up ? animateIds : null);
+    if (up) { const sh = $('shake'); sh.classList.remove('shiver'); void sh.offsetWidth; sh.classList.add('shiver'); shed(from); }
+    setTimeout(() => {
+      b.classList.add('still'); b.style.transform = `scale(${ha / hb})`; b.style.opacity = '0'; void b.offsetWidth; b.classList.remove('still');
+      b.classList.add('on'); b.style.transform = ''; b.style.opacity = '';
+      a.classList.remove('on'); a.style.transform = `scale(${hb / ha})`;
+      setRect($('tree'), rectOf(to)); $('gifts').style.transform = `scale(${GIFT_SCALE[to]})`; dress(to);
+      paintOrnaments(to, up ? animateIds : null);
+      setTimeout(() => { a.classList.add('still'); a.style.transform = ''; void a.offsetWidth; a.classList.remove('still'); growing = false; paintOrnaments(G.stageOf(data.orn.length)); }, 1450);
+      if (up) setTimeout(() => sparkle(to), 1250);
+    }, up ? 420 : 0);
+  }
+  // snow and soft clumps slide off the branches of every tier and fall: gravity, a little drift, fading near the ground
+  function shed(s) {
+    const cv = $('shed'), cw = cv.clientWidth, ch = cv.clientHeight; if (!cw) return;
+    const dpr = Math.min(2, devicePixelRatio || 1); cv.width = cw * dpr; cv.height = ch * dpr;
+    const g = cv.getContext('2d'), k = cw / (GC.BOX.w * 1.16), r = rectOf(s), st = G.MAP.stages[s], cols = G.MAP.cols, rows = G.MAP.rows;
+    const spots = []; for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const v = (j + .5) / rows; if (v > st.star[3] + .04 && v < .93 && st.d[j * cols + i] > '3') spots.push([(i + .5) / cols, v]); }
+    if (!spots.length) return;
+    // the canvas covers the tree box plus 8 % on each side and 6 % below
+    const toPx = (u, v) => [((r.left + u * r.width) / 100 + .08) / 1.16 * cw, (r.top + v * r.height) / 100 / 1.06 * ch];
+    const ground = .975 / 1.06 * ch, parts = [];
+    for (let i = 0; i < 110; i++) {
+      const [u, v] = spots[(Math.random() * spots.length) | 0], [x, y] = toPx(u, v), clump = i % 7 === 0;
+      parts.push({ x, y, vx: (Math.random() - .5) * 40 * k, vy: (-10 + Math.random() * 30) * k, r: (clump ? 3 + Math.random() * 2.5 : .9 + Math.random() * 2) * k * 1.6, t0: Math.random() * .55, ph: Math.random() * 6.3,
+        bits: clump ? Array.from({ length: 4 }, () => [(Math.random() - .5) * 1.6, (Math.random() - .5) * 1.2, .55 + Math.random() * .5]) : null, a: .75 + Math.random() * .25 });
+    }
+    const t0 = performance.now(); let last = t0;
+    const tick = now => {
+      const t = (now - t0) / 1000, dt = Math.min(.05, (now - last) / 1000); last = now; let alive = 0;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, ch);
+      for (const p of parts) {
+        if (t < p.t0) { alive++; continue; }
+        p.vy = Math.min(p.vy + 620 * k * dt, (p.bits ? 330 : 260) * k); p.ph += dt * 3; p.x += (p.vx + Math.sin(p.ph) * 14 * k) * dt; p.y += p.vy * dt;
+        const fade = p.y > ground - 50 * k ? Math.max(0, (ground - p.y) / (50 * k)) : Math.min(1, (t - p.t0) * 6); if (fade <= 0) continue; alive++;
+        g.globalAlpha = p.a * fade; g.fillStyle = '#fff';
+        if (p.bits) for (const [dx, dy, s2] of p.bits) { g.beginPath(); g.arc(p.x + dx * p.r, p.y + dy * p.r, p.r * s2, 0, 7); g.fill(); }
+        else { g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); }
+      }
+      if (alive && t < 4) requestAnimationFrame(tick); else g.clearRect(0, 0, cw, ch);
+    };
+    requestAnimationFrame(tick);
+  }
+  // a short golden sparkle around the star when a new stage is reached
+  function sparkle(s) {
+    const r = rectOf(s), [x0, y0, x1, y1] = G.MAP.stages[s].star, el = document.createElement('div');
+    el.className = 'burst'; el.style.left = r.left + (x0 + x1) / 2 * r.width + '%'; el.style.top = r.top + (y0 + y1) / 2 * r.height + '%';
+    el.innerHTML = '<b></b>' + Array.from({ length: 12 }, (_, i) => { const a = i / 12 * 6.283 + .2, d = 46 + (i % 3) * 18; return `<i style="--dx:${(Math.cos(a) * d).toFixed(1)}px;--dy:${(Math.sin(a) * d).toFixed(1)}px;animation-delay:${(i % 4) * .05}s">${SPARK('')}</i>`; }).join('');
+    $('treeBox').appendChild(el); setTimeout(() => el.remove(), 1800);
+  }
+  // where an ornament would land under the pointer: shown as a soft preview on the branches
+  const treeUV = (x, y) => { const r = $('tree').getBoundingClientRect(); return { u: (x - r.left) / r.width, v: (y - r.top) / r.height, inside: x >= r.left - 8 && x <= r.right + 8 && y >= r.top && y <= r.bottom + 8 }; };
+  function aimAt(x, y, type) {
+    const a = $('aim'), p = treeUV(x, y), n = data.orn.length + (moving ? 0 : 1), s = stageNow;
+    const q = p.inside && type ? G.snap(s, data.orn, Math.min(1, Math.max(0, p.u)), Math.min(1, Math.max(0, p.v)), type, n, moving) : null;
+    if (!q) { a.hidden = true; return null; }
+    if (a.dataset.t !== type) { a.innerHTML = ART(type); a.dataset.t = type; }
+    a.hidden = false; a.style.left = q.u * 100 + '%'; a.style.top = q.v * 100 + '%'; a.style.width = G.sizeOf(s, type, q.v, n) / G.dims(s).W * 100 + '%';
+    return q;
+  }
+  const unaim = () => { $('aim').hidden = true; };
+  // hang a NEW ornament near (u, v), or on the next free spot of the spiral when no spot was chosen
+  async function place(type, at) {
     if (busy) return; if (!type) return toast(T('Pick an ornament first'));
     busy = true;
     try {
       const before = new Set(data.orn.map(o => o.id));
-      adopt(await api('POST', '/orn', { type, slotId }));
-      paintTree(new Set(data.orn.filter(o => !before.has(o.id)).map(o => o.id)));
-      const sh = $('shake'); sh.classList.remove('go'); void sh.offsetWidth; sh.classList.add('go');
-      snowFall();
-    } catch (e) { if (e.state && e.state.slots) { adopt(e.state); paintTree(); } toast(e.message); }
+      adopt(await api('POST', '/orn', at ? { type, u: at.u, v: at.v } : { type }));
+      picked = null; document.querySelectorAll('.pal').forEach(q => q.classList.remove('sel')); // hung: the pick is done
+      unaim(); paintTree(new Set(data.orn.filter(o => !before.has(o.id)).map(o => o.id)));
+    } catch (e) { if (e.state && e.state.orn) { adopt(e.state); paintTree(); } toast(e.message); }
     busy = false;
   }
   // move one of your own ornaments: no growth, no counter change; Esc cancels
   function startMove(id) { moving = id; picked = null; document.querySelectorAll('.pal').forEach(q => q.classList.remove('sel')); const bar = document.createElement('div'); bar.className = 'moveBar'; bar.id = 'moveBar'; bar.innerHTML = `${esc(T('Pick a new spot for the ornament'))} <button type="button" class="mini" id="mvNo">${esc(T('Cancel'))}</button>`; $('stage').appendChild(bar); $('mvNo').onclick = stopMove; paintTree(); }
-  function stopMove() { moving = null; const b = $('moveBar'); if (b) b.remove(); paintTree(); }
-  async function doMove(slotId) {
-    if (busy) return; busy = true; const id = moving;
-    try { adopt(await api('POST', `/orn/${id}/move`, { slotId })); stopMove(); toast(T('Ornament moved')); }
-    catch (e) { if (e.state && e.state.slots) { adopt(e.state); } stopMove(); toast(e.message); }
+  function stopMove() { moving = null; unaim(); const b = $('moveBar'); if (b) b.remove(); paintTree(); }
+  async function doMove(at) {
+    if (busy || !at) return; busy = true; const id = moving;
+    try { adopt(await api('POST', `/orn/${id}/move`, { u: at.u, v: at.v })); stopMove(); toast(T('Ornament moved')); }
+    catch (e) { if (e.state && e.state.orn) { adopt(e.state); } stopMove(); toast(e.message); }
     busy = false;
   }
   function ornMenu(id) {
@@ -308,10 +380,13 @@
       <div class="gHead"><h2 class="lab">${SPARK('hd')}${esc(T('Garland of wishes'))}</h2><div class="gNav" id="gNav" style="display:flex;gap:6px;align-items:center"><button class="mini" id="gPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="gPg"></span><button class="mini" id="gNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini allBtn" id="gAll" title="${esc(T('All wishes'))}">${GRID}${esc(T('All'))}</button></div></div>
       <div class="gList" id="gList"></div>
     </section>
-    <section class="palPanel"><img class="palIco" src="img/o2-rp-gold.webp" alt=""><h3>${esc(T('Tree ornaments'))}</h3><p class="subt">${esc(T('Drag an ornament onto the tree, or pick one and tap a free spot'))}</p>
+    <section class="palPanel"><img class="palIco" src="img/o2-rp-gold.webp" alt=""><h3>${esc(T('Tree ornaments'))}</h3><p class="subt">${esc(T('Drag an ornament onto the tree, or pick one and tap the tree'))}</p>
       <div class="palette" id="palette">${CFG.ORNAMENTS.map((t, i) => `<button type="button" class="pal" data-t="${t}" style="${cell(i)}" aria-label="${esc(T('Ornament') + ' ' + (i + 1))}">${ART(t)}</button>`).join('')}</div>
       <div class="palNote">${SPARK('nt')}${esc(T('Every ornament helps the tree grow'))}</div></section>
-    <div class="treeWrap"><div class="treeBox" id="treeBox"><div class="tree" id="tree"><div class="shake" id="shake"><img class="treeImg" src="img/tree.webp" alt="" draggable="false"><div class="starGlow"></div><div class="lights">${LIGHTS.map(([x, y], i) => `<i style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%;animation-delay:-${((i * .83) % 3.4).toFixed(2)}s;animation-duration:${(2.4 + (i * .61) % 2.4).toFixed(2)}s"></i>`).join('')}</div><div id="ornLayer"></div><div id="slotLayer"></div></div><div class="snowFx" id="snowFx"></div></div><div class="gifts" aria-hidden="true"><img class="drift" src="img/drift.webp" alt=""><img class="gf g1" src="img/gift-blue.webp" alt=""><img class="gf g2" src="img/gift-sky.webp" alt=""><img class="gf g3" src="img/gift-green.webp" alt=""><img class="gf g4" src="img/gift-cream.webp" alt=""></div></div>
+    <div class="treeWrap"><div class="treeBox" id="treeBox"><div class="shake" id="shake">${G.MAP.stages.map((_, i) => `<img class="lvl" src="img/tree-${i + 1}.webp" alt="" draggable="false" decoding="async">`).join('')}
+      <div class="tree" id="tree"><div class="starGlow" id="starGlow"></div><div class="lights" id="lights"></div><div id="ornLayer"></div><div class="aim" id="aim" hidden></div></div></div>
+      <canvas class="shed" id="shed" aria-hidden="true"></canvas>
+      <div class="gifts" id="gifts" aria-hidden="true"><img class="drift" src="img/drift.webp" alt=""><img class="gf g1" src="img/gift-blue.webp" alt=""><img class="gf g2" src="img/gift-sky.webp" alt=""><img class="gf g3" src="img/gift-green.webp" alt=""><img class="gf g4" src="img/gift-cream.webp" alt=""></div></div>
       <div class="info"><b class="t1">${esc(T('The tree grows with our team'))} ✨</b><div class="cnt" id="cnt"></div></div></div>
     <section class="board" aria-label="${esc(T('Board of thanks'))}"><img class="bFrame" src="img/board.webp" alt="" draggable="false"><div class="bTitle"><h3>${HEART}${esc(T('Board of thanks'))}</h3><p>${esc(T('Leave warm words for colleagues'))} 💛</p></div>
       <div class="empty" id="bEmpty">${EMPTY}<p>${esc(T('Your warm words for colleagues will appear here.'))}</p></div>
@@ -326,28 +401,35 @@
   function wire() {
     const box = $('treeBox');
     const select = t => { picked = picked === t ? null : t; document.querySelectorAll('.pal').forEach(q => q.classList.toggle('sel', q.dataset.t === picked)); box.classList.toggle('armed', !!picked); };
-    const nearSlot = (x, y) => { let best = null, bd = 70; document.querySelectorAll('.slot').forEach(s => { const r = s.getBoundingClientRect(), d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)); if (d < Math.max(bd, r.width * .75) && d < bd + r.width) { if (!best || d < bd) { bd = d; best = s; } } }); return best; };
+    const typeNow = () => picked || (data.orn.find(o => o.id === moving) || {}).type;
     document.querySelectorAll('.pal').forEach(p => {
       p.addEventListener('pointerdown', e => {
         e.preventDefault(); if (moving) stopMove(); const t = p.dataset.t, sx = e.clientX, sy = e.clientY; let ghost = null, moved = false;
-        box.classList.add('armed');
         const move = ev => {
-          if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) { moved = true; ghost = document.createElement('div'); ghost.className = 'ghost'; ghost.innerHTML = ART(t); document.body.appendChild(ghost); }
-          if (ghost) { ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px'; const h = nearSlot(ev.clientX, ev.clientY); document.querySelectorAll('.slot').forEach(s => s.classList.toggle('hot', s === h)); }
+          if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) { moved = true; box.classList.add('armed'); ghost = document.createElement('div'); ghost.className = 'ghost'; ghost.innerHTML = ART(t); document.body.appendChild(ghost); }
+          if (ghost) { ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px'; ghost.classList.toggle('over', !!aimAt(ev.clientX, ev.clientY, t)); }
         };
         const up = ev => {
           document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
-          const h = moved && ev.type === 'pointerup' ? nearSlot(ev.clientX, ev.clientY) : null;
-          document.querySelectorAll('.slot').forEach(s => s.classList.remove('hot')); if (ghost) ghost.remove();
-          if (!picked) box.classList.remove('armed');
-          if (moved) { if (h) place(h.dataset.id, t); } else select(t);
+          if (ghost) ghost.remove(); if (!picked) box.classList.remove('armed');
+          if (moved) { const at = ev.type === 'pointerup' ? aimAt(ev.clientX, ev.clientY, t) : null; unaim(); if (at) place(t, at); } else select(t);
         };
         document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
       });
-      p.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(p.dataset.t); } });
+      // keyboard: Enter picks the ornament; Enter again hangs it on the next free spot
+      p.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (picked === p.dataset.t) { const t = picked; select(t); place(t); } else select(p.dataset.t); } });
     });
-    $('slotLayer').addEventListener('click', e => { const s = e.target.closest('.slot'); if (!s) return; if (moving) doMove(s.dataset.id); else place(s.dataset.id, picked); });
-    $('ornLayer').addEventListener('click', e => { const o = e.target.closest('.o.can'); if (o && !moving) ornMenu(o.dataset.id); });
+    // with an ornament picked (or one being moved), the tree shows where it would land, and a tap hangs it there
+    let raf = 0;
+    document.addEventListener('pointermove', e => { if ((!picked && !moving) || e.buttons) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => aimAt(e.clientX, e.clientY, typeNow())); });
+    $('tree').addEventListener('click', e => {
+      if (!picked && !moving) return;
+      e.stopPropagation();
+      const at = aimAt(e.clientX, e.clientY, typeNow());
+      if (!at) return toast(T('Pick a spot on the branches'));
+      if (moving) doMove(at); else place(picked, at);
+    }, true);
+    $('ornLayer').addEventListener('click', e => { const o = e.target.closest('.o.can'); if (o && !moving && !picked) ornMenu(o.dataset.id); });
     $('gPrev').onclick = () => { gPage--; paintGarlands(); }; $('gNext').onclick = () => { gPage++; paintGarlands(); };
     $('bPrev').onclick = () => { bPage--; paintBoard(); }; $('bNext').onclick = () => { bPage++; paintBoard(); };
     $('gAll').onclick = () => bigView('wish'); $('bAll').onclick = () => bigView('thanks'); $('admBtn').onclick = adminTools;
@@ -371,9 +453,9 @@
       }
       if (!d.active) return location.reload();
       if (busy || moving || document.querySelector('.modal')) return;
-      const sig = x => JSON.stringify([x.orn.map(o => o.id + o.x + o.y), x.wish.map(w => w.id + w.text + w.color + w.name), x.thanks.map(t => t.id + t.text + t.to + t.color + t.magnet + t.name), x.slots.map(s => s.id)]);
+      const sig = x => JSON.stringify([x.orn.map(o => o.id + o.u + o.v), x.wish.map(w => w.id + w.text + w.color + w.name), x.thanks.map(t => t.id + t.text + t.to + t.color + t.magnet + t.name)]);
       if (sig(d) !== sig(data)) { adopt(d); repaint(); }
-    } catch (e) { if (first) $('app').innerHTML = `<p class="muted" style="text-align:center;padding:80px">${esc(T('Something went wrong'))}</p>`; }
+    } catch (e) { console.error(e); if (first) $('app').innerHTML = `<p class="muted" style="text-align:center;padding:80px">${esc(T('Something went wrong'))}</p>`; }
   }
   load(true);
   setInterval(() => { if (document.visibilityState === 'visible') load(false); }, 15000);
