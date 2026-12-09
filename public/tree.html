@@ -46,7 +46,7 @@
   .gHead .lab { margin: 0 auto 0 22px; display: flex; align-items: center; gap: 12px; font-size: 27px; font-weight: 800; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.55); }
   .gHead .lab .sp { position: static; width: 28px; height: 28px; color: #f5c76a; filter: drop-shadow(0 0 6px rgba(255,200,90,.8)); }
   .gList { position: absolute; left: 0; top: 38px; width: 532px; height: 188px; }
-  .cord { position: absolute; left: 0; width: 532px; pointer-events: none; background: url(img/lights.webp) no-repeat; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+  .cord { position: absolute; left: 0; width: 532px; pointer-events: none; background: url(img/lights.webp) no-repeat; -webkit-mask-image: linear-gradient(90deg, transparent 2%, #000 11%, #000 89%, transparent 98%); mask-image: linear-gradient(90deg, transparent 2%, #000 11%, #000 89%, transparent 98%); /* both ends fade the same way, so the wire hangs evenly */ filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
   .wcard, .addCard { position: absolute; transform-origin: 50% 0; }
   .wcard { padding: 12px 14px; border-radius: 11px; color: var(--ink); font-weight: 800; line-height: 1.18; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
     background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 55%, rgba(120,80,20,.08)); box-shadow: 0 10px 18px rgba(0,0,0,.5), 0 2px 3px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.55); transition: transform .2s; }
@@ -71,15 +71,17 @@
 
   /* ---------- ornaments panel (cells sit exactly over the ornaments in the picture) ---------- */
   .palPanel { position: absolute; left: 62px; top: 382px; width: 483px; height: 318px; border-radius: 24px; background: linear-gradient(180deg, rgba(22,32,66,.82), rgba(12,19,44,.86)); border: 1px solid rgba(190,205,255,.22); box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.1); }
-  .palIco { position: absolute; left: 22px; top: 6px; width: 50px; height: 50px; filter: drop-shadow(0 3px 5px rgba(0,0,0,.5)); }
-  .palPanel h3 { position: absolute; left: 86px; top: 20px; margin: 0; font-size: 25px; color: #fff; font-weight: 800; letter-spacing: -.2px; }
-  .palPanel .subt { position: absolute; left: 86px; right: 20px; top: 56px; margin: 0; color: #c3cbe2; font-size: 15px; line-height: 1.4; }
+  .palIco { position: absolute; left: 18px; top: 2px; width: 66px; height: 66px; filter: drop-shadow(0 3px 5px rgba(0,0,0,.5)); }
+  .palPanel h3 { position: absolute; left: 94px; top: 20px; margin: 0; font-size: 25px; color: #fff; font-weight: 800; letter-spacing: -.2px; }
+  .palPanel .subt { position: absolute; left: 94px; right: 20px; top: 56px; margin: 0; color: #c3cbe2; font-size: 15px; line-height: 1.4; }
   .palNote { position: absolute; left: 22px; bottom: 15px; display: flex; align-items: center; gap: 8px; color: #d6dcef; font-size: 15px; }
   .palNote .sp { position: static; width: 15px; height: 15px; color: #f5c76a; }
   .palette { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   .pal { position: absolute; padding: 0; border-radius: 15px; background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.13); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); cursor: grab; touch-action: none; user-select: none; transition: box-shadow .2s, background .2s; }
   .pal img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: block; padding: 8px; filter: drop-shadow(0 4px 4px rgba(0,0,0,.45)); transition: transform .2s; }
   .pal:hover img { transform: translateY(-2px) scale(1.05); }
+  .pal[data-t="snow"]:hover img { transform: translateY(-2px) scale(1.2); }
+  .pal[data-t="snow"] img { transform: scale(1.14); } /* the Retenza ball, a little bigger like on the tree */
   .pal:hover { background: rgba(255,255,255,.07); box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 0 18px rgba(255,214,120,.25); }
   .pal.sel { box-shadow: 0 0 0 2px #f5c76a, 0 0 20px rgba(245,199,106,.65); background: rgba(245,199,106,.1); }
   .pal:focus-visible, .wcard:focus-visible, .tCard:focus-visible, .o:focus-visible, .addCard:focus-visible, .addThanks:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
