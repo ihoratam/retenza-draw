@@ -94,7 +94,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     // the earlier draft added made-up example cards (marked by a tiny "at" value): the activity starts clean
     tree.wish = tree.wish.filter(x => x.at > 1e9); tree.thanks = tree.thanks.filter(x => x.at > 1e9);
     // nothing hangs on the star: ornaments an earlier version left up there are moved to free places
-    tree.orn.filter(o => o.y < 0.27).forEach(o => { tree.orn.splice(tree.orn.indexOf(o), 1); const n = tree.slots.length; addSlot(); const s = tree.slots.pop(); tree.orn.push({ ...o, x: s.x, y: s.y }); });
+    tree.orn.filter(o => o.y < 0.34).forEach(o => { tree.orn.splice(tree.orn.indexOf(o), 1); const n = tree.slots.length; addSlot(); const s = tree.slots.pop(); tree.orn.push({ ...o, x: s.x, y: s.y }); });
     ensureSlots(); await persist('tree', tree);
     for (const { quizId, ...x } of (await store.get('attempts')) || []) {
       const q = quizzes.find(z => z.id === quizId);
