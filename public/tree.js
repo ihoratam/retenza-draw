@@ -22,6 +22,8 @@
   };
   const ART = t => (SVG[t] || `<img src="img/${IMG[t] || 'o-red'}.png" alt="" draggable="false">`);
 
+  const STAR = '<svg class="starSvg" viewBox="0 0 100 100"><defs><radialGradient id="sg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".75"/><stop offset=".4" stop-color="#ffc857" stop-opacity=".3"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient><radialGradient id="sh" cx=".35" cy=".3" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="52" r="50" fill="url(#sg)" class="sGlow"/><g stroke="#b97a12" stroke-width=".6" stroke-linejoin="round"><polygon points="50,52 50.0,6.0 38.8,36.6" fill="#fff4b8"/><polygon points="50,52 50.0,6.0 61.2,36.6" fill="#e9a820"/><polygon points="50,52 93.7,37.8 61.2,36.6" fill="#ffe888"/><polygon points="50,52 93.7,37.8 68.1,57.9" fill="#d9941a"/><polygon points="50,52 77.0,89.2 68.1,57.9" fill="#fcd45a"/><polygon points="50,52 77.0,89.2 50.0,71.0" fill="#c98516"/><polygon points="50,52 23.0,89.2 50.0,71.0" fill="#f2b932"/><polygon points="50,52 23.0,89.2 31.9,57.9" fill="#d99a1c"/><polygon points="50,52 6.3,37.8 31.9,57.9" fill="#ffe27a"/><polygon points="50,52 6.3,37.8 38.8,36.6" fill="#f0b52a"/></g><polygon points="50.0,6.0 61.2,36.6 93.7,37.8 68.1,57.9 77.0,89.2 50.0,71.0 23.0,89.2 31.9,57.9 6.3,37.8 38.8,36.6" fill="none" stroke="#a8690c" stroke-width="1.1" stroke-linejoin="round"/><ellipse cx="42" cy="34" rx="9" ry="6" fill="url(#sh)" transform="rotate(-30 42 34)"/><circle cx="50" cy="52" r="3.5" fill="#fff6c2" opacity=".7"/><g class="sTw" fill="#fff"><path d="M82 18 83.6 22.4 88 24 83.6 25.6 82 30 80.4 25.6 76 24 80.4 22.4Z"/><path d="M16 30 17 33 20 34 17 35 16 38 15 35 12 34 15 33Z"/></g></svg>';
+
   // ---------- helpers ----------
   const ornSize = n => Math.max(0.026, 0.095 - 0.0005 * n); // same rule as on the server
   const scaleFor = n => (0.9 + 0.1 * (1 - Math.exp(-n / 20))).toFixed(3); // grows fast at first, then slower; never above the full picture
@@ -253,7 +255,7 @@
         <div class="palNote">✦ ${esc(T('Every ornament helps the tree grow'))}</div></div>
     </div>
     <div class="colC" id="colC"><button class="mini fullBtn" id="fullBtn" title="${esc(T('Expand'))}">⤢</button>
-      <div class="treeStage" id="treeStage"><div class="treeBox" id="treeBox"><div class="tree" id="tree"><div class="shake" id="shake"><i class="starGlow"></i><img class="treeImg" src="img/tree.png" alt="" draggable="false"><div id="ornLayer"></div><div id="slotLayer"></div></div><div class="snowFx" id="snowFx"></div></div><div class="baseSnow"></div></div></div>
+      <div class="treeStage" id="treeStage"><div class="treeBox" id="treeBox"><div class="tree" id="tree"><div class="shake" id="shake">${STAR}<img class="treeImg" src="img/tree.png" alt="" draggable="false"><div id="ornLayer"></div><div id="slotLayer"></div></div><div class="snowFx" id="snowFx"></div></div><div class="baseSnow"></div></div></div>
       <div class="info"><b>${esc(T('The tree grows with our team'))} ✨</b><span id="cnt"></span></div></div>
     <div class="colR"><div class="board"><i class="leg" style="left:70px"></i><i class="leg" style="right:70px"></i>
       <div class="pHead"><h3>♡ ${esc(T('Board of thanks'))}</h3></div>
