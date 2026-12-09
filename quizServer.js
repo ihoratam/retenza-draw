@@ -90,10 +90,10 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     quizzes = Array.isArray(q) ? q : []; results = Array.isArray(r) ? r : []; settings = s && typeof s === 'object' ? s : {};
     await addSeeds();
     const t = await store.get('tree');
-    if (t && typeof t === 'object') tree = { orn: t.orn || [], slots: t.slots || [], wish: t.wish || [], thanks: t.thanks || [], seeded: !!t.seeded };
-    // old test data without the new fields: keep it, but do not add examples on top of it
-    if (tree.wish.length || tree.thanks.length || tree.orn.length) tree.seeded = true;
-    seedTree(); ensureSlots(); await persist('tree', tree);
+    if (t && typeof t === 'object') tree = { orn: t.orn || [], slots: t.slots || [], wish: t.wish || [], thanks: t.thanks || [] };
+    // the earlier draft added made-up example cards (marked by a tiny "at" value): the activity starts clean
+    tree.wish = tree.wish.filter(x => x.at > 1e9); tree.thanks = tree.thanks.filter(x => x.at > 1e9);
+    ensureSlots(); await persist('tree', tree);
     for (const { quizId, ...x } of (await store.get('attempts')) || []) {
       const q = quizzes.find(z => z.id === quizId);
       if (q && x.qi < q.questions.length) attempts.set(x.aid, { ...x, quiz: JSON.parse(JSON.stringify(q)) });
@@ -398,28 +398,30 @@ module.exports = function attach(app, io, ADMIN_CODE) {
 
   // ---------- Christmas tree: ornaments on slots, garlands of wishes, board of thanks ----------
   // Positions are fractions (0..1) of the tree picture, so they stay correct when the tree is drawn at any size.
-  // Lists below must match public/treeconfig.js.
-  const ORN = ['rp-gold', 'star', 'navy', 'bow', 'snow', 'green', 'red', 'navy-stripe', 'gift', 'rp-navy', 'bell', 'candy'];
+  // The lists below must match public/treeconfig.js.
+  // Every item keeps an internal `owner` (a random id of the browser that created it). It is never sent to other people:
+  // the author gets `can: true` for their own items, and the host (admin code) can change everything.
+  const ORN = ['rp-gold', 'star', 'navy', 'bow', 'snow', 'green', 'red', 'navy-stripe', 'gift', 'rp-purple'];
   const CARD_COLORS = ['cream', 'champagne', 'yellow', 'sage', 'green', 'red', 'blue', 'peach'];
   const MAGNETS = ['star', 'tree', 'bow', 'snow', 'candy', 'bell', 'bauble', 'ginger'];
-  const EXAMPLE_WISHES = [['Щасливого Різдва!', 'cream'], ['Миру, тепла та затишку!', 'champagne'], ['Натхнення у новому році!', 'sage'], ['May all your wishes come true!', 'peach'], ['Wishing you a wonderful holiday season!', 'blue']];
-  const EXAMPLE_THANKS = [['HR Юля', 'Дякую за твою підтримку!', 'yellow', 'star'], ['HRD Ігор', 'I appreciate your positive energy!', 'sage', 'tree'], ['QA Team Lead', 'Дякую, що завжди знаходиш час допомогти.', 'blue', 'bell']];
-  const BAKED = [[.458, .293], [.607, .34], [.371, .421], [.503, .479], [.708, .476], [.383, .586], [.649, .61], [.503, .704], [.319, .714], [.743, .724], [.627, .836]]; // ornaments already on the picture
+  const BAKED = [[.458, .293], [.607, .34], [.371, .421], [.503, .479], [.708, .476], [.383, .586], [.649, .61], [.503, .704], [.319, .714], [.743, .724], [.627, .836]]; // ornaments drawn on the picture
   const START_SLOTS = [[.6, .465], [.43, .66]];
-  const ornSize = n => Math.max(0.026, 0.095 - 0.0005 * n); // ornaments get smaller as the tree fills up
   const onBranches = (x, y) => y >= 0.2 && y <= 0.8 && Math.abs(x - 0.52) <= 0.05 + (y - 0.12) / 0.76 * 0.36 - 0.045;
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  let tree = { orn: [], slots: [], wish: [], thanks: [], seeded: false };
+  let tree = { orn: [], slots: [], wish: [], thanks: [] };
   const saveTree = () => persist('tree', tree);
   const newId = () => crypto.randomBytes(6).toString('hex');
+  const ownerOf = req => str(req.get('x-owner'), 40);
+  const canEdit = (req, it) => isAdmin(req) || (!!it.owner && it.owner === ownerOf(req));
+  const pub = (req, it) => { const { owner, ...rest } = it; return { ...rest, can: canEdit(req, it) }; };
   // a new free spot in the emptiest place on the branches
   function addSlot() {
-    const used = [...tree.orn.filter(o => o.x != null).map(o => [o.x, o.y]), ...tree.slots.map(s => [s.x, s.y])];
+    const used = [...tree.orn.map(o => [o.x, o.y]), ...tree.slots.map(s => [s.x, s.y])];
     let best = null, bestD = -1;
     for (let k = 0; k < 400; k++) {
       const p = [0.1 + Math.random() * 0.8, 0.2 + Math.random() * 0.6];
       if (!onBranches(p[0], p[1])) continue;
-      let d = Math.min(...BAKED.map(b => dist(p, b) * 1.15), ...used.map(u => dist(p, u)), 1);
+      const d = Math.min(...BAKED.map(b => dist(p, b) * 1.15), ...used.map(u => dist(p, u)), 1);
       if (d > bestD) { bestD = d; best = p; }
     }
     if (!best) best = [0.52, 0.5];
@@ -428,57 +430,89 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   function ensureSlots() {
     if (!tree.orn.length && !tree.slots.length) START_SLOTS.forEach(p => tree.slots.push({ id: newId(), x: p[0], y: p[1] }));
     while (tree.slots.length < 2) addSlot();
+    while (tree.slots.length > 2) tree.slots.shift(); // always exactly two free spots
   }
-  function seedTree() {
-    if (tree.seeded) return;
-    tree.seeded = true;
-    if (!tree.wish.length) EXAMPLE_WISHES.forEach(([text, color], i) => tree.wish.push({ id: newId(), text, name: '', color, at: i }));
-    if (!tree.thanks.length) EXAMPLE_THANKS.forEach(([to, text, color, magnet], i) => tree.thanks.push({ id: newId(), to, text, name: '', color, magnet, at: i }));
-  }
-  const hits = new Map(); // simple limit: 30 additions a minute from one address
-  const slow = req => { const k = String(req.get('x-forwarded-for') || req.ip).split(',')[0].trim(), n = (hits.get(k) || []).filter(t => Date.now() - t < 60000); n.push(Date.now()); hits.set(k, n); return n.length > 30; };
-  const treeState = () => ({ active: !!settings.treeActive, orn: tree.orn, slots: tree.slots, wish: tree.wish, thanks: tree.thanks });
-  app.get('/api/tree', (req, res) => res.json(treeState()));
+  const hits = new Map(); // simple limit: 40 changes a minute from one address
+  const slow = req => { const k = String(req.get('x-forwarded-for') || req.ip).split(',')[0].trim(), n = (hits.get(k) || []).filter(t => Date.now() - t < 60000); n.push(Date.now()); hits.set(k, n); return n.length > 40; };
+  const treeState = req => ({ active: !!settings.treeActive, admin: isAdmin(req), orn: tree.orn.map(o => pub(req, o)), slots: tree.slots, wish: tree.wish.map(w => pub(req, w)), thanks: tree.thanks.map(t => pub(req, t)) });
+  const closed = (req, res) => { if (!settings.treeActive) { res.status(403).json({ error: 'This page is closed right now' }); return true; } if (slow(req)) { res.status(429).json({ error: 'Too fast. Wait a little' }); return true; } return false; };
+  const find = (req, res, kind) => {
+    const list = tree[kind], i = list ? list.findIndex(x => x.id === req.params.id) : -1;
+    if (i < 0) { res.status(404).json({ error: 'Not found' }); return null; }
+    if (!canEdit(req, list[i])) { res.status(403).json({ error: 'Not allowed' }); return null; }
+    return i;
+  };
+  app.get('/api/tree', (req, res) => res.json(treeState(req)));
   app.post('/api/tree/active', guard, json, async (req, res) => {
     const prev = settings.treeActive; settings.treeActive = !!(req.body && req.body.active);
     try { await saveSettings(); res.json({ active: settings.treeActive }); } catch (e) { settings.treeActive = prev; fail(res, e); }
   });
-  const closed = (req, res) => { if (!settings.treeActive) { res.status(403).json({ error: 'This page is closed right now' }); return true; } if (slow(req)) { res.status(429).json({ error: 'Too fast. Wait a little' }); return true; } return false; };
+  // run a change; if saving fails the old state comes back
+  async function change(req, res, fn) {
+    const backup = JSON.stringify(tree);
+    try { fn(); await saveTree(); res.json(treeState(req)); } catch (e) { tree = JSON.parse(backup); fail(res, e); }
+  }
   // hang an ornament on a free slot (the server decides, so two people can never take the same spot)
   app.post('/api/tree/orn', json, async (req, res) => {
     if (closed(req, res)) return;
     const b = req.body || {};
     if (!ORN.includes(b.type)) return res.status(400).json({ error: 'Something went wrong' });
     const i = tree.slots.findIndex(s => s.id === String(b.slotId));
-    if (i < 0) return res.status(409).json({ error: 'This spot was just taken', ...treeState() });
+    if (i < 0) return res.status(409).json({ error: 'This spot was just taken', ...treeState(req) });
     if (tree.orn.length >= 600) return res.status(400).json({ error: 'No more room here' });
-    const backup = JSON.stringify(tree);
-    const [slot] = tree.slots.splice(i, 1);
-    const orn = { id: newId(), type: b.type, slotId: slot.id, x: slot.x, y: slot.y, at: Date.now() };
-    tree.orn.push(orn); ensureSlots();
-    try { await saveTree(); res.json({ ...treeState(), placed: orn }); } catch (e) { tree = JSON.parse(backup); fail(res, e); }
+    let placed;
+    await change(req, res, () => {
+      const [slot] = tree.slots.splice(i, 1);
+      placed = { id: newId(), type: b.type, slotId: slot.id, x: slot.x, y: slot.y, owner: ownerOf(req), at: Date.now() };
+      tree.orn.push(placed); ensureSlots();
+    });
   });
-  function treeAdd(kind, cap, make) {
+  // move one ornament to another free spot: the old spot becomes free, nothing grows
+  app.post('/api/tree/orn/:id/move', json, async (req, res) => {
+    if (closed(req, res)) return;
+    const i = find(req, res, 'orn'); if (i == null) return;
+    const j = tree.slots.findIndex(s => s.id === String(req.body && req.body.slotId));
+    if (j < 0) return res.status(409).json({ error: 'This spot was just taken', ...treeState(req) });
+    await change(req, res, () => {
+      const o = tree.orn[i], [slot] = tree.slots.splice(j, 1);
+      tree.slots.push({ id: newId(), x: o.x, y: o.y });
+      o.x = slot.x; o.y = slot.y; o.slotId = slot.id; ensureSlots();
+    });
+  });
+  app.delete('/api/tree/orn/:id', async (req, res) => {
+    if (closed(req, res)) return;
+    const i = find(req, res, 'orn'); if (i == null) return;
+    await change(req, res, () => { const [o] = tree.orn.splice(i, 1); tree.slots.push({ id: newId(), x: o.x, y: o.y }); ensureSlots(); });
+  });
+  const color = v => (CARD_COLORS.includes(v) ? v : 'cream');
+  const MAKE = {
+    wish: b => (str(b.text, 120) ? { text: str(b.text, 120), name: str(b.name, 30), color: color(b.color) } : null),
+    thanks: b => (str(b.text, 200) && str(b.to, 40) ? { to: str(b.to, 40), text: str(b.text, 200), name: str(b.name, 30), color: color(b.color), magnet: MAGNETS.includes(b.magnet) ? b.magnet : 'star' } : null)
+  };
+  for (const kind of ['wish', 'thanks']) {
     app.post(`/api/tree/${kind}`, json, async (req, res) => {
       if (closed(req, res)) return;
-      const item = make(req.body || {});
+      const item = MAKE[kind](req.body || {});
       if (!item) return res.status(400).json({ error: 'Fill in the text' });
-      if (tree[kind].length >= cap) return res.status(400).json({ error: 'No more room here' });
-      item.id = newId(); item.at = Date.now();
-      tree[kind].push(item);
-      try { await saveTree(); res.json(item); } catch (e) { tree[kind].pop(); fail(res, e); }
+      if (tree[kind].length >= 2000) return res.status(400).json({ error: 'No more room here' });
+      const full = { ...item, id: newId(), owner: ownerOf(req), at: Date.now() };
+      await change(req, res, () => tree[kind].push(full));
+    });
+    app.put(`/api/tree/${kind}/:id`, json, async (req, res) => {
+      if (closed(req, res)) return;
+      const i = find(req, res, kind); if (i == null) return;
+      const item = MAKE[kind](req.body || {}); if (!item) return res.status(400).json({ error: 'Fill in the text' });
+      await change(req, res, () => { tree[kind][i] = { ...tree[kind][i], ...item }; });
+    });
+    app.delete(`/api/tree/${kind}/:id`, async (req, res) => {
+      if (closed(req, res)) return;
+      const i = find(req, res, kind); if (i == null) return;
+      await change(req, res, () => tree[kind].splice(i, 1));
     });
   }
-  const color = v => (CARD_COLORS.includes(v) ? v : 'cream');
-  treeAdd('wish', 2000, b => str(b.text, 120) ? { text: str(b.text, 120), name: str(b.name, 30), color: color(b.color) } : null);
-  treeAdd('thanks', 2000, b => str(b.text, 200) && str(b.to, 40) ? { to: str(b.to, 40), text: str(b.text, 200), name: str(b.name, 30), color: color(b.color), magnet: MAGNETS.includes(b.magnet) ? b.magnet : 'star' } : null);
-  // the host removes an inappropriate item: DELETE /api/tree/<orn|wish|thanks>/<id> with the admin code
-  app.delete('/api/tree/:kind/:id', guard, async (req, res) => {
-    const list = ['orn', 'wish', 'thanks'].includes(req.params.kind) ? tree[req.params.kind] : null; if (!list) return res.status(404).json({ error: 'Not found' });
-    const i = list.findIndex(x => x.id === req.params.id); if (i < 0) return res.status(404).json({ error: 'Not found' });
-    const [gone] = list.splice(i, 1);
-    try { await saveTree(); res.json({ ok: true }); } catch (e) { list.splice(i, 0, gone); fail(res, e); }
-  });
+  // host only: start the tree again (wishes and thanks stay) or the whole activity
+  app.post('/api/tree/reset-tree', guard, async (req, res) => change(req, res, () => { tree.orn = []; tree.slots = []; ensureSlots(); }));
+  app.post('/api/tree/reset-all', guard, async (req, res) => change(req, res, () => { tree = { orn: [], slots: [], wish: [], thanks: [] }; ensureSlots(); }));
 
   return init().then(warmMedia); // loading goes on in the background, the site opens at once
 };
