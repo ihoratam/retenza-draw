@@ -1,6 +1,6 @@
 // Settings of the Christmas Tree page. Lists of ornaments, colours and magnets must match quizServer.js.
 window.TREE_CFG = {
-  ORNAMENTS: ['rp-gold', 'star', 'navy', 'bow', 'snow', 'green', 'red', 'navy-stripe', 'gift', 'rp-purple'],
+  ORNAMENTS: ['rp-gold', 'star', 'navy', 'bow', 'snow', 'green', 'red', 'navy-stripe', 'gift', 'retenza'],
   MAGNETS: ['star', 'tree', 'bow', 'snow', 'candy', 'bell', 'bauble', 'ginger'],
   CARD_COLORS: { cream: '#f6efdc', champagne: '#ecd7a8', yellow: '#f5d86e', sage: '#b4c79b', green: '#cfe6c4', red: '#d98a84', blue: '#b8cfe6', peach: '#f4c7a3' },
   WISHES_PER_GARLAND: 5,

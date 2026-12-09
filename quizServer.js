@@ -405,7 +405,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   // The lists below must match public/treeconfig.js.
   // Every item keeps an internal `owner` (a random id of the browser that created it). It is never sent to other people:
   // the author gets `can: true` for their own items, and the host (admin code) can change everything.
-  const ORN = ['rp-gold', 'star', 'navy', 'bow', 'snow', 'green', 'red', 'navy-stripe', 'gift', 'rp-purple'];
+  const ORN = ['rp-gold', 'star', 'navy', 'bow', 'snow', 'green', 'red', 'navy-stripe', 'gift', 'retenza', 'rp-purple'];
   const CARD_COLORS = ['cream', 'champagne', 'yellow', 'sage', 'green', 'red', 'blue', 'peach'];
   const MAGNETS = ['star', 'tree', 'bow', 'snow', 'candy', 'bell', 'bauble', 'ginger'];
   // The tree grows through five pictures with the number of ornaments; public/treegeo.js knows their branches and
