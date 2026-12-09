@@ -171,6 +171,10 @@
   .tCard.drop { animation: place .7s cubic-bezier(.2,1.4,.4,1); }
   @keyframes place { from { transform: scale(1.35) rotate(5deg); opacity: 0; } }
   .bNav { position: absolute; left: 0; right: 0; top: 408px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  /* "all thanks": a quiet text link next to the page counter, not one more button */
+  .bAllLink { background: none; border: 0; padding: 4px 2px; font-size: 14px; font-weight: 700; color: #7a5a35; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(122,90,53,.35); text-underline-offset: 3px; }
+  .bAllLink:hover { color: #4a3320; text-decoration-color: currentColor; }
+  .bNav { gap: 14px !important; } .bNav .pgLbl { font-size: 14px; font-weight: 800; }
   .bSide { position: absolute; top: 216px; width: 32px; height: 56px; padding: 0; border-radius: 12px; border: 1px solid rgba(90,60,25,.3); background: rgba(255,255,255,.6); color: #4a3320; font-size: 30px; font-weight: 700; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 6px rgba(90,60,25,.15); transition: background .2s, transform .2s; }
   .bSide:hover { background: rgba(255,255,255,.9); transform: scale(1.06); } .bSide[hidden] { display: none; }
   .bPrevS { left: 6px; } .bNextS { right: 6px; }
