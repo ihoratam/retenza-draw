@@ -4,3 +4,6 @@ node_modules
 # copyrighted track: keep out of the repo, add it on the server yourself
 public/music.mp3
 data/
+
+# design sources (big originals; the site uses the optimised copies in public/img)
+design/

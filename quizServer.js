@@ -410,12 +410,13 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   const ORN = ['rp-gold', 'star', 'navy', 'bow', 'snow', 'green', 'red', 'navy-stripe', 'gift', 'rp-purple'];
   const CARD_COLORS = ['cream', 'champagne', 'yellow', 'sage', 'green', 'red', 'blue', 'peach'];
   const MAGNETS = ['star', 'tree', 'bow', 'snow', 'candy', 'bell', 'bauble', 'ginger'];
-  // The tree picture is 630 x 700. CROWN is its inner outline: for each height, the left and right edge of solid needles.
-  const CROWN = [[0.2,0.437,0.575],[0.22,0.413,0.581],[0.24,0.402,0.602],[0.26,0.389,0.606],[0.28,0.378,0.624],[0.3,0.368,0.637],[0.32,0.356,0.646],[0.34,0.343,0.654],[0.36,0.332,0.657],[0.38,0.321,0.657],[0.4,0.314,0.694],[0.42,0.297,0.7],[0.44,0.292,0.7],[0.46,0.279,0.7],[0.48,0.278,0.735],[0.5,0.268,0.74],[0.52,0.268,0.74],[0.54,0.268,0.74],[0.56,0.224,0.77],[0.58,0.238,0.798],[0.6,0.238,0.776],[0.62,0.213,0.776],[0.64,0.184,0.786],[0.66,0.184,0.844],[0.68,0.171,0.851],[0.7,0.17,0.865],[0.72,0.14,0.817],[0.74,0.16,0.814],[0.76,0.16,0.814],[0.78,0.16,0.822],[0.8,0.129,0.883],[0.82,0.103,0.883],[0.84,0.106,0.883]];
-  const START_SLOTS = [[0.614, 0.454], [0.352, 0.649]];
+  // The tree box is 630 x 700; the tree picture (img/tree.webp) stands in its middle, full height.
+  // CROWN is its inner outline: for each height, the left and right edge of solid needles (shares of the box).
+  const CROWN = [[0.16,0.432,0.567],[0.18,0.416,0.587],[0.2,0.413,0.592],[0.22,0.364,0.63],[0.24,0.367,0.616],[0.26,0.375,0.616],[0.28,0.359,0.635],[0.3,0.324,0.66],[0.32,0.343,0.656],[0.34,0.359,0.659],[0.36,0.309,0.694],[0.38,0.298,0.695],[0.4,0.315,0.683],[0.42,0.305,0.683],[0.44,0.291,0.717],[0.46,0.255,0.741],[0.48,0.282,0.704],[0.5,0.286,0.704],[0.52,0.271,0.756],[0.54,0.238,0.736],[0.56,0.23,0.735],[0.58,0.211,0.78],[0.6,0.197,0.802],[0.62,0.213,0.769],[0.64,0.243,0.769],[0.66,0.243,0.808],[0.68,0.172,0.826],[0.7,0.16,0.797],[0.72,0.192,0.797],[0.74,0.182,0.823],[0.76,0.149,0.843],[0.78,0.138,0.813],[0.8,0.121,0.814],[0.82,0.163,0.863],[0.84,0.164,0.869],[0.86,0.137,0.873],[0.88,0.115,0.888]];
+  const START_SLOTS = [[0.6, 0.45], [0.37, 0.66]];
   const ornSize = n => Math.max(0.055, 0.088 - 0.0003 * n); // same rule as in tree.js (share of the picture width)
   const onBranches = (x, y) => {
-    if (y < 0.223 || y > 0.814) return false; // never on the star, never behind the gifts
+    if (y < 0.24 || y > 0.86) return false; // never on the star, never behind the gifts
     const j = CROWN.findIndex(b => b[0] >= y), a = CROWN[Math.max(0, j - 1)], b = CROWN[j], t = b[0] === a[0] ? 0 : (y - a[0]) / (b[0] - a[0]);
     const l = a[1] + (b[1] - a[1]) * t, r = a[2] + (b[2] - a[2]) * t, m = 0.07;
     return x >= l + m && x <= r - m;
@@ -432,7 +433,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const used = [...tree.orn.map(o => [o.x, o.y]), ...tree.slots.map(s => [s.x, s.y])];
     let best = null, bestD = -1;
     for (let k = 0; k < 1500; k++) {
-      const p = [0.1 + Math.random() * 0.8, 0.223 + Math.random() * 0.591];
+      const p = [0.1 + Math.random() * 0.8, 0.24 + Math.random() * 0.62];
       if (!onBranches(p[0], p[1])) continue;
       const d = Math.min(...used.map(u => dist(p, u)), 1);
       if (d > bestD) { bestD = d; best = p; }

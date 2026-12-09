@@ -1,15 +1,15 @@
 // Christmas Tree RP: a shared tree with ornament slots, garlands of wishes and a board of thanks.
 // The data lives on the server (/api/tree), so everybody sees the same tree.
-// On wide screens the whole scene is one picture (img/scene.jpg, 1672 x 876); the parts that change are drawn on top of it
-// at the same coordinates. The tree itself is a separate layer (img/tree-l.png) so it can grow from the trunk and shake.
+// On wide screens the scene is a 1672 x 876 stage scaled to the window: the night background (img/bg.jpg) with separate
+// layers on it — the tree (img/tree.webp, it grows and shakes), gifts, snow, the board frame, corner branches — and the panels.
 (function () {
   const CFG = window.TREE_CFG;
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const STARTER = { id: 'starter', text: 'Щасливого Різдва!', color: 'cream', name: '', starter: true, can: false }; // the welcome card, not counted
-  // warm lights on the tree picture (share of its width and height): they twinkle on top of it
-  const LIGHTS = [[0.456,0.2],[0.425,0.21],[0.57,0.211],[0.592,0.214],[0.535,0.227],[0.433,0.23],[0.41,0.236],[0.486,0.247],[0.465,0.253],[0.486,0.269],[0.549,0.279],[0.565,0.291],[0.527,0.309],[0.402,0.31],[0.435,0.311],[0.375,0.323],[0.657,0.341],[0.479,0.344],[0.632,0.347],[0.438,0.353],[0.646,0.366],[0.595,0.376],[0.373,0.377],[0.357,0.39],[0.31,0.439],[0.511,0.451],[0.387,0.47],[0.343,0.473],[0.457,0.481],[0.71,0.504],[0.611,0.509],[0.684,0.52],[0.706,0.529],[0.663,0.564],[0.31,0.573],[0.632,0.573],[0.613,0.584],[0.537,0.619],[0.432,0.633],[0.478,0.637],[0.462,0.651],[0.187,0.656],[0.211,0.667],[0.362,0.696],[0.776,0.704],[0.763,0.72],[0.275,0.721],[0.733,0.729],[0.271,0.74],[0.725,0.76],[0.175,0.763],[0.198,0.77],[0.652,0.774],[0.673,0.779],[0.737,0.783],[0.578,0.786],[0.559,0.796],[0.841,0.801],[0.514,0.817],[0.454,0.819],[0.27,0.823],[0.417,0.839],[0.324,0.84],[0.802,0.887]];
-  // the ten ornament cells of the panel on the scene picture: [left, top, right, bottom] in scene pixels
+  // warm lights of the tree's own garland (shares of the tree box): they twinkle on top of it
+  const LIGHTS = [[0.521,0.175],[0.471,0.205],[0.571,0.22],[0.611,0.258],[0.41,0.267],[0.394,0.273],[0.572,0.279],[0.531,0.318],[0.489,0.344],[0.359,0.347],[0.421,0.356],[0.624,0.383],[0.588,0.407],[0.514,0.436],[0.339,0.436],[0.382,0.453],[0.455,0.459],[0.427,0.455],[0.314,0.49],[0.659,0.497],[0.641,0.519],[0.577,0.555],[0.344,0.565],[0.366,0.569],[0.519,0.575],[0.391,0.575],[0.43,0.575],[0.457,0.582],[0.767,0.615],[0.71,0.631],[0.72,0.645],[0.698,0.656],[0.284,0.672],[0.672,0.679],[0.344,0.707],[0.624,0.715],[0.443,0.728],[0.401,0.733],[0.559,0.732],[0.786,0.775],[0.76,0.793],[0.696,0.819],[0.251,0.824],[0.224,0.825],[0.326,0.853],[0.63,0.857],[0.558,0.864],[0.347,0.86],[0.4,0.877],[0.483,0.881],[0.455,0.886]];
+  // the ten ornament cells of the panel: [left, top, right, bottom] in scene pixels
   const PAL_X = [[82, 165], [175, 257], [266, 349], [357, 440], [449, 530]], PAL_Y = [[490, 570], [580, 657]];
   let data = { active: false, admin: false, orn: [], slots: [], wish: [], thanks: [] };
   let picked = null, gPage = null, bPage = null, lastNew = null, busy = false, moving = null;
@@ -18,20 +18,22 @@
   const adminCode = () => { try { return sessionStorage.getItem('qadmin') || ''; } catch (e) { return ''; } };
 
   // ---------- pictures ----------
-  const IMG = { 'rp-gold': 'o-rp-gold', star: 'o-star', navy: 'o-navy', bow: 'o-bow-red', snow: 'o-snow-white', green: 'o-green', red: 'o-red', 'navy-stripe': 'o-navy-stripe', gift: 'o-gift', 'rp-purple': 'o-rp-purple', bauble: 'o-red' };
+  const IMG = { 'rp-gold': 'rp-gold', star: 'star', navy: 'navy', bow: 'bow', snow: 'snow', green: 'green', red: 'red', 'navy-stripe': 'navy-stripe', gift: 'gift', 'rp-purple': 'rp-purple', bauble: 'red' };
   const SVG = {
     bell: '<svg viewBox="0 0 48 56"><circle cx="24" cy="6" r="3.5" fill="none" stroke="#c98f1a" stroke-width="2"/><path d="M24 8c-10 0-14 9-14 20 0 8-3 11-6 14h40c-3-3-6-6-6-14 0-11-4-20-14-20z" fill="url(#gGold2)" stroke="#9a6a10" stroke-width="1"/><ellipse cx="24" cy="42" rx="20" ry="4.5" fill="url(#gGold2)" stroke="#9a6a10"/><circle cx="24" cy="48" r="4.5" fill="url(#gGold2)" stroke="#9a6a10"/><path d="M16 18c-3 5-4 10-4 16" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M20 12 24 16 28 12 26 20 22 20Z" fill="#d82c3c"/></svg>',
     candy: '<svg viewBox="0 0 48 56"><path d="M34 52V20a11 11 0 0 0-22 0v5" fill="none" stroke="#7f1d1d" stroke-width="11" stroke-linecap="round"/><path d="M34 52V20a11 11 0 0 0-22 0v5" fill="none" stroke="#e11d2e" stroke-width="8.5" stroke-linecap="round"/><path d="M34 50V20a11 11 0 0 0-22 0v5" fill="none" stroke="#fff" stroke-width="8.5" stroke-dasharray="5 7"/><path d="M31 48V20a8 8 0 0 0-14-5" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/></svg>',
     tree: '<svg viewBox="0 0 48 56"><rect x="21" y="46" width="6" height="8" fill="#7a4a22"/><polygon points="24,4 12,22 36,22" fill="url(#gGreenT)"/><polygon points="24,14 8,36 40,36" fill="url(#gGreenT)"/><polygon points="24,26 4,50 44,50" fill="url(#gGreenT)"/><polygon points="24,0 26,5 31,5 27,8 29,13 24,10 19,13 21,8 17,5 22,5" fill="#ffd86a"/><circle cx="18" cy="30" r="2.4" fill="#e11d2e"/><circle cx="30" cy="38" r="2.4" fill="#ffd86a"/><circle cx="16" cy="44" r="2.4" fill="#7dd3fc"/><circle cx="31" cy="46" r="2.2" fill="#e11d2e"/></svg>',
     ginger: '<svg viewBox="0 0 48 56"><g stroke="url(#gBrown)" stroke-width="8.5" stroke-linecap="round"><path d="M10 27 38 27"/><path d="M18 40 16 51"/><path d="M30 40 32 51"/></g><rect x="14" y="20" width="20" height="22" rx="8" fill="url(#gBrown)"/><circle cx="24" cy="12" r="9.5" fill="url(#gBrown)"/><g stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M7 30 11 30M37 30 41 30M15 50 19 51M29 51 33 50"/><path d="M19.5 14.5q4.5 4 9 0"/></g><circle cx="20.5" cy="10" r="1.4" fill="#3b2412"/><circle cx="27.5" cy="10" r="1.4" fill="#3b2412"/><circle cx="24" cy="28" r="2.4" fill="#e11d2e"/><circle cx="24" cy="35" r="2.4" fill="#16a34a"/></svg>'
   };
-  const ART = t => (SVG[t] || `<img src="img/${IMG[t] || 'o-red'}.png" alt="" draggable="false">`);
+  const ART = t => (SVG[t] || `<img src="img/o2-${IMG[t] || 'red'}.webp" alt="" draggable="false">`);
   const SPARK = c => `<svg class="sp ${c}" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0C11 7 13 9 20 10 13 11 11 13 10 20 9 13 7 11 0 10 7 9 9 7 10 0Z" fill="currentColor"/></svg>`;
+  const HEART = '<svg class="hrt" viewBox="0 0 32 30" aria-hidden="true"><path d="M16 27.5S3 19.6 3 10.6C3 6.4 6.2 3.2 10.1 3.2c2.5 0 4.6 1.3 5.9 3.3 1.3-2 3.4-3.3 5.9-3.3C25.8 3.2 29 6.4 29 10.6c0 9-13 16.9-13 16.9z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>';
+  const EMPTY = '<svg viewBox="0 0 150 110" aria-hidden="true"><g fill="none" stroke="#b49a78" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><rect x="62" y="40" width="54" height="54" rx="6" transform="rotate(12 89 67)" fill="#f1e5cf"/><rect x="34" y="22" width="58" height="58" rx="6" transform="rotate(-10 63 51)" fill="#f6ecd9"/><path d="M63 62s-11-7-11-14c0-3.3 2.6-5.6 5.5-5.6 2.3 0 4.3 1.4 5.5 3.3 1.2-1.9 3.2-3.3 5.5-3.3 2.9 0 5.5 2.3 5.5 5.6 0 7-11 14-11 14z"/><path d="M108 18l5-10M119 27l9-5M100 14l-1-11"/></g></svg>';
   const SLOT = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" fill="rgba(8,13,28,.5)" stroke="#ffcf5c" stroke-width="4.2" stroke-dasharray="8.5 7.2" stroke-linecap="round"/><path d="M50 32v36M32 50h36" stroke="#ffd56e" stroke-width="5" stroke-linecap="round"/></svg>';
 
   // ---------- helpers ----------
   const ornSize = n => Math.max(0.055, 0.088 - 0.0003 * n); // share of the tree picture width; same rule as on the server
-  const scaleFor = n => (1 + 0.07 * (1 - Math.exp(-n / 25))).toFixed(4); // grows from the trunk with every contribution, quickly at first
+  const scaleFor = n => (1 + 0.06 * (1 - Math.exp(-n / 25))).toFixed(4); // grows from the trunk with every contribution, quickly at first
   const total = () => data.orn.length + data.wish.length + data.thanks.length;
   const plural = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
   const narrow = () => matchMedia('(max-width: 900px)').matches;
@@ -96,31 +98,32 @@
     if (out[out.length - 1].length >= per) out.push([]);
     return out;
   }
-  // a cord across the area (a gentle curve) with warm bulbs; y(x) tells where it passes
-  function cord(y0, sag) {
-    const y = x => { const t = (x - 2) / 528; return (1 - t) * (1 - t) * y0 + 2 * t * (1 - t) * (y0 + 2 * sag) + t * t * (y0 - 2); };
-    let bulbs = '';
-    for (let x = 20, k = 0; x < 525; x += 47, k++) { const by = y(x) + 5; bulbs += `<g class="bulb" style="animation-delay:-${(k * .7) % 2.8}s"><circle cx="${x}" cy="${by}" r="13" fill="url(#gHalo)"/><rect x="${x - 2}" y="${by - 8}" width="4" height="4" rx="1" fill="#6d5a3a"/><circle cx="${x}" cy="${by}" r="5.2" fill="url(#gBulb)"/></g>`; }
-    const svg = `<svg class="cord" style="top:0" viewBox="0 0 532 60" aria-hidden="true"><path d="M2 ${y0}Q266 ${y0 + 2 * sag} 530 ${y0 - 2}" fill="none" stroke="#5c4428" stroke-width="2.2"/><path d="M2 ${y0 - .8}Q266 ${y0 + 2 * sag - .8} 530 ${y0 - 2.8}" fill="none" stroke="#c9a165" stroke-opacity=".55" stroke-width=".9"/>${bulbs}</svg>`;
-    return { y, svg };
+  // a string of lights (img/lights.webp, 1400 x 196) across the area; y(x) tells where its wire passes.
+  // The wire in the picture is a parabola: 2.6 px at the ends, 106.7 px in the middle. `f` is the share of its width shown
+  // (the middle part): the whole string sags deeply, a shorter piece sags less and its bulbs look bigger.
+  function cord(y0, f) {
+    const s = 532 / (1400 * f), top = 2.6 + 104.1 * (1 - f * f) - 10; // picture rows above the wire's highest point
+    const y = x => { const t = x / 532; return y0 + (2.6 + 104.1 * (1 - f * f * (2 * t - 1) ** 2) - top) * s; };
+    const html = `<div class="cord" style="top:${y0}px;height:${Math.round((196 - top) * s)}px;background-size:${(1400 * s).toFixed(1)}px ${(196 * s).toFixed(1)}px;background-position:${(-1400 * (1 - f) / 2 * s).toFixed(1)}px ${(-top * s).toFixed(1)}px"></div>`;
+    return { y, svg: html };
   }
   function garlandHtml(cards, withAdd) {
     const items = cards.map(c => ({ c })); if (withAdd) items.push({ add: true });
     // sizes: up to two items - big cards (as on the reference); three - one cord of medium cards; more - two cords of small cards
     const row = (list, y0, sag, size) => {
-      const n = list.length, big = size === 'big', [w, h] = big ? [204, 114] : size === 'mid' ? [156, 98] : [150, 62];
+      const n = list.length, big = size === 'big', [w, h] = big ? [204, 114] : size === 'mid' ? [156, 98] : [150, 54];
       const xs = big ? (n === 1 ? [266] : [172, 397]) : (n === 1 ? [272] : n === 2 ? [188, 356] : [106, 272, 438]);
-      const c = cord(y0, sag); let html = c.svg;
+      const c = cord(y0, sag); let html = c.svg; // sag here is the share of the string shown
       list.forEach((it, i) => {
-        const x = xs[i], cy = c.y(x), top = cy + (size === 'small' ? 20 : 28), rot = [-2.4, 1.8, -1.2][i % 3], style = `left:${x - w / 2}px;top:${top.toFixed(1)}px;width:${w}px;height:${h}px;transform:rotate(${rot}deg)`;
+        const x = xs[i], cy = c.y(x), top = cy + (size === 'small' ? 16 : 28), rot = [-2.4, 1.8, -1.2][i % 3], style = `left:${x - w / 2}px;top:${top.toFixed(1)}px;width:${w}px;height:${h}px;transform:rotate(${rot}deg)`;
         html += it.add ? `<button type="button" class="addCard${big ? '' : ' small'}" data-add="wish" style="${style}"><b>+</b>${esc(T('Add a wish'))}</button>` : wishCard(it.c, (big ? '' : size) + (it.c.id === lastNew ? ' drop' : ''), style);
-        html += `<i class="pin${size === 'small' ? ' small' : ''}" style="left:${x}px;top:${(cy - (size === 'small' ? 5 : 6)).toFixed(1)}px;transform:rotate(${rot}deg)"></i>`;
+        html += `<img class="pin${size === 'small' ? ' small' : ''}" src="img/pin.webp" alt="" draggable="false" style="left:${x}px;top:${(cy - (size === 'small' ? 7 : 9)).toFixed(1)}px;transform:rotate(${rot}deg)">`;
       });
       return `<div style="position:absolute;inset:0">${html}</div>`;
     };
-    if (items.length <= 2) return row(items, 4, 18, 'big');
-    if (items.length === 3) return row(items, 4, 16, 'mid');
-    return row(items.slice(0, 3), 2, 12, 'small') + `<div style="position:absolute;left:0;right:0;top:92px;height:96px">${row(items.slice(3), 0, 12, 'small')}</div>`;
+    if (items.length <= 2) return row(items, 0, .8, 'big');
+    if (items.length === 3) return row(items, 0, .7, 'mid');
+    return row(items.slice(0, 3), 0, .55, 'small') + `<div style="position:absolute;left:0;right:0;top:86px;height:102px">${row(items.slice(3), 0, .55, 'small')}</div>`;
   }
   function paintGarlands() {
     const all = garlands();
@@ -175,7 +178,7 @@
   // snow shaken off the branches
   function snowFall() {
     const fx = $('snowFx'); fx.innerHTML = '';
-    for (let i = 0; i < 46; i++) { const s = document.createElement('i'), y = 18 + Math.random() * 58, half = 8 + (y - 18) * .45; s.style.left = (50.8 + (Math.random() * 2 - 1) * half) + '%'; s.style.top = y + '%'; s.style.setProperty('--dx', (Math.random() * 46 - 23) + 'px'); s.style.setProperty('--dy', (70 + Math.random() * 110) + 'px'); s.style.animationDelay = Math.random() * .45 + 's'; s.style.width = s.style.height = (3 + Math.random() * 5) + 'px'; fx.appendChild(s); }
+    for (let i = 0; i < 46; i++) { const s = document.createElement('i'), y = 18 + Math.random() * 58, half = 8 + (y - 18) * .45; s.style.left = (50 + (Math.random() * 2 - 1) * half) + '%'; s.style.top = y + '%'; s.style.setProperty('--dx', (Math.random() * 46 - 23) + 'px'); s.style.setProperty('--dy', (70 + Math.random() * 110) + 'px'); s.style.animationDelay = Math.random() * .45 + 's'; s.style.width = s.style.height = (3 + Math.random() * 5) + 'px'; fx.appendChild(s); }
     setTimeout(() => (fx.innerHTML = ''), 2800);
   }
   // hang a NEW ornament: it swings into place, the tree shakes, snow falls, the tree grows, a new free spot appears
@@ -272,22 +275,23 @@
   function layout() {
     const cell = i => { const [x0, x1] = PAL_X[i % 5], [y0, y1] = PAL_Y[(i / 5) | 0]; return `left:${x0 - 62}px;top:${y0 - 382}px;width:${x1 - x0}px;height:${y1 - y0}px`; };
     $('app').innerHTML = `<div class="stage" id="stage">
-    <img class="plate" src="img/scene.jpg" alt="" draggable="false">
+    <img class="plate" src="img/bg.jpg" alt="" draggable="false">
+    <img class="corner c-tl" src="img/br-tl.webp" alt=""><img class="corner c-tr" src="img/br-tr.webp" alt=""><img class="corner c-bl" src="img/br-bl.webp" alt=""><img class="corner c-br" src="img/br-br.webp" alt="">
     <div class="tHead"><h1>Christmas Tree <span>RP</span></h1><p>${esc(T('Decorate our shared tree, add a wish to the garland and leave thanks to colleagues on the holiday board'))} 💛</p></div>
     <section class="gar" aria-label="${esc(T('Garland of wishes'))}">
-      <div class="gHead"><h2 class="lab onPlate">✦ ${esc(T('Garland of wishes'))}</h2><div class="gNav" id="gNav" style="display:flex;gap:6px;align-items:center"><button class="mini" id="gPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="gPg"></span><button class="mini" id="gNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini" id="gAll" title="${esc(T('Expand'))}">⤢</button></div></div>
+      <div class="gHead"><h2 class="lab">${SPARK('hd')}${esc(T('Garland of wishes'))}</h2><div class="gNav" id="gNav" style="display:flex;gap:6px;align-items:center"><button class="mini" id="gPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="gPg"></span><button class="mini" id="gNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini" id="gAll" title="${esc(T('Expand'))}">⤢</button></div></div>
       <div class="gList" id="gList"></div>
     </section>
-    <section class="palPanel"><h3 class="onPlate">${esc(T('Tree ornaments'))}</h3><p class="subt onPlate">${esc(T('Drag an ornament onto the tree, or pick one and tap a free spot'))}</p>
+    <section class="palPanel"><img class="palIco" src="img/o2-rp-gold.webp" alt=""><h3>${esc(T('Tree ornaments'))}</h3><p class="subt">${esc(T('Drag an ornament onto the tree, or pick one and tap a free spot'))}</p>
       <div class="palette" id="palette">${CFG.ORNAMENTS.map((t, i) => `<button type="button" class="pal" data-t="${t}" style="${cell(i)}" aria-label="${esc(T('Ornament') + ' ' + (i + 1))}">${ART(t)}</button>`).join('')}</div>
-      <div class="palNote onPlate">✦ ${esc(T('Every ornament helps the tree grow'))}</div></section>
-    <div class="treeWrap"><div class="treeBox" id="treeBox"><div class="tree" id="tree"><div class="shake" id="shake"><img class="treeImg" src="img/tree-l.png" alt="" draggable="false"><div class="starGlow"></div><div class="lights">${LIGHTS.map(([x, y], i) => `<i style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%;animation-delay:-${((i * .83) % 3.4).toFixed(2)}s;animation-duration:${(2.4 + (i * .61) % 2.4).toFixed(2)}s"></i>`).join('')}</div><div id="ornLayer"></div><div id="slotLayer"></div></div><div class="snowFx" id="snowFx"></div></div><img class="gifts" src="img/gifts.png" alt="" draggable="false"></div>
+      <div class="palNote">${SPARK('nt')}${esc(T('Every ornament helps the tree grow'))}</div></section>
+    <div class="treeWrap"><div class="treeBox" id="treeBox"><div class="tree" id="tree"><div class="shake" id="shake"><img class="treeImg" src="img/tree.webp" alt="" draggable="false"><div class="starGlow"></div><div class="lights">${LIGHTS.map(([x, y], i) => `<i style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%;animation-delay:-${((i * .83) % 3.4).toFixed(2)}s;animation-duration:${(2.4 + (i * .61) % 2.4).toFixed(2)}s"></i>`).join('')}</div><div id="ornLayer"></div><div id="slotLayer"></div></div><div class="snowFx" id="snowFx"></div></div><div class="gifts" aria-hidden="true"><img class="drift" src="img/drift.webp" alt=""><img class="gf g1" src="img/gift-blue.webp" alt=""><img class="gf g2" src="img/gift-sky.webp" alt=""><img class="gf g3" src="img/gift-green.webp" alt=""><img class="gf g4" src="img/gift-cream.webp" alt=""></div></div>
       <div class="info"><b class="t1">${esc(T('The tree grows with our team'))} ✨</b><div class="cnt" id="cnt"></div></div></div>
-    <section class="board" aria-label="${esc(T('Board of thanks'))}"><div class="bTitle onPlate"><h3>♡ ${esc(T('Board of thanks'))}</h3><p>${esc(T('Leave warm words for colleagues'))} 💛</p></div>
-      <img class="empty" id="bEmpty" src="img/empty.jpg" alt="">
+    <section class="board" aria-label="${esc(T('Board of thanks'))}"><img class="bFrame" src="img/board.webp" alt="" draggable="false"><div class="bTitle"><h3>${HEART}${esc(T('Board of thanks'))}</h3><p>${esc(T('Leave warm words for colleagues'))} 💛</p></div>
+      <div class="empty" id="bEmpty">${EMPTY}<p>${esc(T('Your warm words for colleagues will appear here.'))}</p></div>
       <div class="bGrid" id="tNotes"></div>
       <div class="bNav" id="bNav"><button class="mini" id="bPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="bPg"></span><button class="mini" id="bNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini" id="bAll" title="${esc(T('Expand'))}">⤢</button></div>
-      <button class="addThanks" id="addThanks" data-add="thanks" aria-label="${esc(T('Add thanks'))}">+ ${esc(T('Add thanks'))}</button>
+      <button class="addThanks" id="addThanks" data-add="thanks"><b>+</b> ${esc(T('Add thanks'))}</button>
       <div class="tag">${esc(T('Small words. Big meaning.'))}</div></section>
     <button class="adminBtn" id="admBtn" hidden>${esc(T('Admin'))}</button></div>`;
     wire(); fit(); repaint();

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Christmas Tree RP · Retenza</title>
 <link rel="icon" href="logo.png">
-<link rel="preload" as="image" href="img/scene.jpg">
-<link rel="preload" as="image" href="img/tree-l.png">
+<link rel="preload" as="image" href="img/bg.jpg">
+<link rel="preload" as="image" href="img/tree.webp">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="quiz.css">
 <style>
@@ -15,12 +15,14 @@
   body.treePage { background: #0d1330; color: #e5e9f2; overflow: hidden; }
   #sceneBg, #sceneFg { position: fixed; left: 0; top: 0; pointer-events: none; background: transparent; border-radius: 0; max-width: none; max-height: none; cursor: default; display: none; }
 
-  /* ---------- the scene: one 1672 x 876 picture, scaled to the screen; everything interactive sits on it ---------- */
+  /* ---------- the scene: a 1672 x 876 stage scaled to the screen: the background picture and the layers on it ---------- */
   .stage { position: absolute; left: 50%; bottom: 0; width: 1672px; height: 876px; transform: translateX(-50%) scale(var(--s)); transform-origin: 50% 100%; z-index: 3; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   .plate { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; pointer-events: none; }
   .gapTop .plate { -webkit-mask-image: linear-gradient(transparent, #000 56px); mask-image: linear-gradient(transparent, #000 56px); }
   .gapSide .plate { -webkit-mask-image: linear-gradient(90deg, transparent, #000 60px, #000 calc(100% - 60px), transparent); mask-image: linear-gradient(90deg, transparent, #000 60px, #000 calc(100% - 60px), transparent); }
-  .onPlate { display: none !important; } /* written on the picture already; shown on phones */
+  .corner { position: absolute; pointer-events: none; user-select: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
+  .c-tl { left: -46px; top: -34px; width: 400px; } .c-tr { right: -40px; top: -48px; width: 360px; }
+  .c-bl { left: -50px; bottom: -46px; width: 430px; } .c-br { right: -46px; bottom: -36px; width: 420px; }
 
   .tHead { position: absolute; left: 0; right: 0; top: 6px; text-align: center; pointer-events: none; }
   .tHead h1 { margin: 0; font-size: 52px; font-weight: 800; color: #fff; line-height: 1.12; letter-spacing: -.6px; text-shadow: 0 3px 14px rgba(0,0,0,.45); }
@@ -32,12 +34,12 @@
   .pgLbl { font-size: 12px; font-weight: 800; color: #e9dcb8; min-width: 30px; text-align: center; }
 
   /* ---------- garland of wishes ---------- */
-  .gar { position: absolute; left: 30px; top: 150px; width: 532px; height: 226px; }
+  .gar { position: absolute; left: 44px; top: 150px; width: 532px; height: 226px; }
   .gHead { position: absolute; left: 0; right: 0; top: 0; height: 36px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-  .gHead .lab { margin: 0 auto 0 0; font-size: 26px; font-weight: 800; color: #fff; }
+  .gHead .lab { margin: 0 auto 0 22px; display: flex; align-items: center; gap: 12px; font-size: 27px; font-weight: 800; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.55); }
+  .gHead .lab .sp { position: static; width: 28px; height: 28px; color: #f5c76a; filter: drop-shadow(0 0 6px rgba(255,200,90,.8)); }
   .gList { position: absolute; left: 0; top: 38px; width: 532px; height: 188px; }
-  .cord { position: absolute; left: 0; top: 0; width: 532px; height: 60px; overflow: visible; pointer-events: none; }
-  .bulb { animation: tw 2.8s ease-in-out infinite; }
+  .cord { position: absolute; left: 0; width: 532px; pointer-events: none; background: url(img/lights.webp) no-repeat; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
   .wcard, .addCard { position: absolute; transform-origin: 50% 0; }
   .wcard { padding: 12px 14px; border-radius: 11px; color: var(--ink); font-weight: 800; line-height: 1.18; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
     background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 55%, rgba(120,80,20,.08)); box-shadow: 0 10px 18px rgba(0,0,0,.5), 0 2px 3px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.55); transition: transform .2s; }
@@ -50,23 +52,27 @@
   .wcard.small .sp { width: 9px; height: 9px; } .wcard.small { padding: 8px 9px; border-radius: 8px; }
   .wcard.drop { animation: hangIn .9s cubic-bezier(.2,1.3,.4,1); }
   @keyframes hangIn { 0% { transform: translateY(-16px) rotate(-10deg); opacity: 0; } 60% { opacity: 1; } }
-  .pin { position: absolute; width: 13px; height: 40px; margin-left: -6.5px; border-radius: 3px; z-index: 2; pointer-events: none; background: linear-gradient(90deg, #a87340, #e7c38a 40%, #d6a868 60%, #9c6a39); box-shadow: 0 3px 4px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.4); }
-  .pin::after { content: ''; position: absolute; left: 1px; right: 1px; top: 48%; height: 2px; background: rgba(70,40,15,.55); }
-  .pin.small { width: 10px; height: 30px; margin-left: -5px; }
+  .pin { position: absolute; width: 16px; height: 49px; margin-left: -8px; z-index: 2; pointer-events: none; transform-origin: 50% 0; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
+  .pin.small { width: 12px; height: 37px; margin-left: -6px; }
   .addCard { border-radius: 12px; border: 2px dashed rgba(236,200,125,.85); background: rgba(9,14,34,.55); color: #ead5a2; font-size: 15px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px; backdrop-filter: blur(2px); transition: background .2s; }
   .addCard b { font-size: 40px; font-weight: 300; line-height: .8; color: #f2d38c; }
   .addCard.small { font-size: 12px; } .addCard.small b { font-size: 28px; }
   .addCard:hover { background: rgba(40,46,80,.7); }
-  .c-cream { background-color: #f6ead0; } .c-champagne { background-color: #ecd7a8; } .c-yellow { background-color: #f5d86e; } .c-sage { background-color: #b4c79b; } .c-green { background-color: #cfe6c4; } .c-red { background-color: #e79a92; } .c-blue { background-color: #b8cfe6; } .c-peach { background-color: #f4c7a3; }
+  .c-cream { background-color: #f6ead0; } .wcard.c-cream { background: #f3e6cc url(img/card.webp) center / 100% 100% no-repeat; } .wcard.c-cream .sp { display: none; } .c-champagne { background-color: #ecd7a8; } .c-yellow { background-color: #f5d86e; } .c-sage { background-color: #b4c79b; } .c-green { background-color: #cfe6c4; } .c-red { background-color: #e79a92; } .c-blue { background-color: #b8cfe6; } .c-peach { background-color: #f4c7a3; }
   .mList { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
   .mList .wcard, .mList .addCard { position: relative; height: 96px; }
 
   /* ---------- ornaments panel (cells sit exactly over the ornaments in the picture) ---------- */
-  .palPanel { position: absolute; left: 62px; top: 382px; width: 483px; height: 318px; }
-  .palPanel h3 { margin: 0; font-size: 22px; color: #fff; font-weight: 800; } .palPanel .subt { margin: 4px 0 10px; color: #c3cbe2; font-size: 14px; }
+  .palPanel { position: absolute; left: 62px; top: 382px; width: 483px; height: 318px; border-radius: 24px; background: linear-gradient(180deg, rgba(22,32,66,.82), rgba(12,19,44,.86)); border: 1px solid rgba(190,205,255,.22); box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.1); backdrop-filter: blur(6px); }
+  .palIco { position: absolute; left: 22px; top: 18px; width: 50px; height: 50px; filter: drop-shadow(0 3px 5px rgba(0,0,0,.5)); }
+  .palPanel h3 { position: absolute; left: 86px; top: 20px; margin: 0; font-size: 25px; color: #fff; font-weight: 800; letter-spacing: -.2px; }
+  .palPanel .subt { position: absolute; left: 86px; right: 20px; top: 56px; margin: 0; color: #c3cbe2; font-size: 15px; line-height: 1.4; }
+  .palNote { position: absolute; left: 22px; bottom: 15px; display: flex; align-items: center; gap: 8px; color: #d6dcef; font-size: 15px; }
+  .palNote .sp { position: static; width: 15px; height: 15px; color: #f5c76a; }
   .palette { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-  .pal { position: absolute; padding: 0; border-radius: 15px; background: transparent; border: 0; cursor: grab; touch-action: none; user-select: none; transition: box-shadow .2s, background .2s; }
-  .pal img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: block; opacity: 0; padding: 9px; }
+  .pal { position: absolute; padding: 0; border-radius: 15px; background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.13); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); cursor: grab; touch-action: none; user-select: none; transition: box-shadow .2s, background .2s; }
+  .pal img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: block; padding: 8px; filter: drop-shadow(0 4px 4px rgba(0,0,0,.45)); transition: transform .2s; }
+  .pal:hover img { transform: translateY(-2px) scale(1.05); }
   .pal:hover { background: rgba(255,255,255,.07); box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 0 18px rgba(255,214,120,.25); }
   .pal.sel { box-shadow: 0 0 0 2px #f5c76a, 0 0 20px rgba(245,199,106,.65); background: rgba(245,199,106,.1); }
   .pal:focus-visible, .slot:focus-visible, .wcard:focus-visible, .tCard:focus-visible, .o:focus-visible, .addCard:focus-visible, .addThanks:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -74,14 +80,18 @@
   .ghost img, .ghost svg { width: 100%; height: 100%; }
 
   /* ---------- the tree: its own layer, so it can grow from the trunk and shake ---------- */
-  .treeBox { position: absolute; left: 520px; top: 95px; width: 630px; height: 700px; }
-  .tree { position: absolute; inset: 0; transform-origin: 50.8% 95.7%; transition: transform 1.6s cubic-bezier(.25,1.15,.4,1); }
-  .shake { position: absolute; inset: 0; transform-origin: 50.8% 95.7%; }
+  .treeBox { position: absolute; left: 529px; top: 120px; width: 612px; height: 680px; }
+  .tree { position: absolute; inset: 0; transform-origin: 50% 97%; transition: transform 1.6s cubic-bezier(.25,1.15,.4,1); }
+  .shake { position: absolute; inset: 0; transform-origin: 50% 97%; }
   .shake.go { animation: shake .8s ease-in-out; }
   @keyframes shake { 0%,100% { transform: none; } 15% { transform: rotate(-1.3deg); } 35% { transform: rotate(1.1deg); } 55% { transform: rotate(-.7deg); } 75% { transform: rotate(.35deg); } }
-  .treeImg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; }
-  .gifts { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; user-select: none; }
-  .starGlow { position: absolute; left: 50.2%; top: 12.4%; width: 42%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle, rgba(255,226,150,.62) 0, rgba(255,205,110,.42) 14%, rgba(255,186,80,.2) 30%, rgba(255,170,60,.08) 48%, rgba(255,160,50,.02) 62%, transparent 72%); animation: glow 3.8s ease-in-out infinite; }
+  .treeImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; user-select: none; }
+  .gifts { position: absolute; inset: 0; pointer-events: none; user-select: none; }
+  .gifts img { position: absolute; display: block; filter: drop-shadow(0 8px 8px rgba(0,0,0,.4)); }
+  .gifts .drift { left: -13.7%; top: 87.4%; width: 127.5%; filter: none; } /* shares of the tree box, so they scale with it */
+  .gifts .g1 { left: 1.6%; top: 80.6%; width: 25.5%; } .gifts .g2 { left: 19.6%; top: 88.2%; width: 22.5%; }
+  .gifts .g3 { left: 73.2%; top: 80%; width: 25.5%; } .gifts .g4 { left: 59.2%; top: 87.4%; width: 20.9%; }
+  .starGlow { position: absolute; left: 49.9%; top: 9.1%; width: 40%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle, rgba(255,226,150,.62) 0, rgba(255,205,110,.42) 14%, rgba(255,186,80,.2) 30%, rgba(255,170,60,.08) 48%, rgba(255,160,50,.02) 62%, transparent 72%); animation: glow 3.8s ease-in-out infinite; }
   .starGlow::after { content: ''; position: absolute; inset: 27%; border-radius: 50%; background: radial-gradient(circle, rgba(255,250,220,.5) 0, rgba(255,225,150,.25) 40%, transparent 72%); animation: glow2 2.6s ease-in-out infinite; }
   @keyframes glow { 50% { opacity: .72; transform: translate(-50%, -50%) scale(.94); } }
   @keyframes glow2 { 50% { opacity: .45; transform: scale(1.12); } }
@@ -106,15 +116,20 @@
   .moveBar { position: absolute; left: 50%; top: 742px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 12px; background: rgba(16,24,52,.95); border: 1px solid var(--gold); color: #ffe3a3; font-size: 14px; font-weight: 800; white-space: nowrap; }
 
   /* ---------- the counter under the tree (the first line is on the picture) ---------- */
-  .info { position: absolute; left: 580px; top: 786px; width: 512px; height: 66px; text-align: center; pointer-events: none; }
-  .info b.t1 { display: none; }
-  .info .cnt { position: absolute; left: 0; right: 0; top: 34px; font-size: 15.5px; color: #cfd6ea; }
+  .info { position: absolute; left: 580px; top: 796px; width: 512px; height: 66px; text-align: center; pointer-events: none; border-radius: 20px; background: linear-gradient(180deg, rgba(20,29,62,.92), rgba(10,16,40,.94)); border: 1.5px solid rgba(245,199,106,.75); box-shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 18px rgba(245,199,106,.18), inset 0 1px 0 rgba(255,255,255,.1); display: flex; flex-direction: column; justify-content: center; }
+  .info b.t1 { display: block; font-size: 19px; font-weight: 800; color: #ffe1a0; letter-spacing: .1px; }
+  .info .cnt { margin-top: 3px; font-size: 15.5px; color: #cfd6ea; }
   .info .cnt b { color: #f5c76a; font-weight: 800; }
 
   /* ---------- board of thanks (the frame, title and button are on the picture) ---------- */
   .board { position: absolute; left: 1158px; top: 150px; width: 436px; height: 530px; color: #3b2a1c; }
-  .board .bTitle h3 { margin: 0; font-size: 28px; font-weight: 900; color: #1f1a17; } .board .bTitle p { margin: 2px 0 0; font-size: 14px; color: #3b2f24; }
-  .empty { position: absolute; left: 2px; top: 161px; width: 426px; height: 224px; display: block; pointer-events: none; }
+  .bFrame { position: absolute; left: -62.3px; top: -88.8px; width: 563.6px; height: auto; pointer-events: none; user-select: none; filter: drop-shadow(0 16px 24px rgba(0,0,0,.5)); }
+  .board .bTitle { position: absolute; left: 22px; top: 22px; right: 70px; }
+  .board .bTitle h3 { margin: 0; display: flex; align-items: center; gap: 12px; font-size: 34px; font-weight: 900; color: #1f1a17; letter-spacing: -.4px; }
+  .board .bTitle .hrt { width: 36px; height: 34px; color: #1f1a17; flex: none; }
+  .board .bTitle p { margin: 4px 0 0 48px; font-size: 16px; color: #3b2f24; }
+  .empty { position: absolute; left: 2px; top: 150px; width: 432px; height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none; }
+  .empty svg { width: 150px; height: 110px; } .empty p { margin: 0; max-width: 300px; text-align: center; font-size: 19px; line-height: 1.35; color: #5c4632; }
   .bGrid { position: absolute; left: 14px; top: 150px; width: 404px; height: 248px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 20px 16px; padding-top: 16px; }
   .tCard { position: relative; padding: 18px 10px 14px; border-radius: 6px; color: var(--ink); text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; overflow: hidden; overflow: visible;
     background-image: linear-gradient(180deg, rgba(255,255,255,.4), rgba(255,255,255,0) 60%, rgba(120,80,20,.06)); box-shadow: 0 8px 14px rgba(60,40,15,.35), 0 1px 2px rgba(60,40,15,.3); transition: transform .2s; }
@@ -130,9 +145,10 @@
   @keyframes place { from { transform: scale(1.35) rotate(5deg); opacity: 0; } }
   .bNav { position: absolute; left: 0; right: 0; top: 402px; display: flex; align-items: center; justify-content: center; gap: 8px; }
   .bNav .mini { background: rgba(255,255,255,.55); border-color: rgba(90,60,25,.35); color: #4a3320; } .bNav .pgLbl { color: #5b4630; }
-  .addThanks { position: absolute; left: 20px; top: 433px; width: 388px; height: 49px; border-radius: 14px; border: 0; background: transparent; color: transparent; font-size: 0; transition: background .2s, box-shadow .2s; }
-  .addThanks:hover { background: rgba(255,255,255,.3); box-shadow: 0 0 0 1px rgba(90,60,25,.25); }
-  .board .tag { display: none; }
+  .addThanks { position: absolute; left: 20px; top: 433px; width: 396px; height: 52px; border-radius: 14px; border: 2px dashed #a8865a; background: rgba(255,250,238,.55); color: #2f5a2a; font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background .2s, box-shadow .2s, transform .2s; }
+  .addThanks b { font-size: 30px; font-weight: 400; line-height: 1; margin-top: -3px; }
+  .addThanks:hover { background: rgba(255,255,255,.8); box-shadow: 0 4px 14px rgba(90,60,25,.25); transform: translateY(-1px); }
+  .board .tag { position: absolute; left: 0; right: 0; top: 498px; text-align: center; font-size: 14px; color: #6e5a43; }
 
   .adminBtn { position: absolute; left: 8px; bottom: 8px; z-index: 6; opacity: .45; font-size: 12px; padding: 5px 10px; border-radius: 8px; background: rgba(10,16,36,.7); color: #cbd5ef; border: 1px solid rgba(255,255,255,.15); }
   .adminBtn:hover { opacity: 1; }
@@ -175,7 +191,11 @@
     body.treePage { overflow: auto; }
     #sceneBg { display: block; z-index: -1; }
     .stage { position: relative; left: auto; bottom: auto; width: 100%; height: auto; transform: none; padding: 26px 14px 60px; display: flex; flex-direction: column; gap: 22px; overflow-x: hidden; }
-    .plate { display: none; } .onPlate { display: revert !important; }
+    .plate, .corner, .bFrame { display: none; }
+    .palPanel h3, .palPanel .subt, .palNote, .board .bTitle, .board .tag { position: static; }
+    .palIco { left: 16px; top: 14px; width: 40px; height: 40px; } .palPanel h3 { margin-left: 50px; font-size: 22px; } .palPanel .subt { margin: 8px 0 0; font-size: 14px; } .palNote { margin-top: 10px; font-size: 14px; }
+    .board .bTitle h3 { font-size: 28px; } .board .bTitle p { margin-left: 0; font-size: 14px; }
+    .addThanks { display: flex; }
     .tHead, .gar, .palPanel, .treeBox, .info, .board, .gHead, .gList { position: relative; left: auto; top: auto; width: auto; height: auto; }
     .tHead h1 { font-size: 34px; } .tHead p { font-size: 14px; }
     .treeWrap { order: 1; } .gar { order: 2; } .palPanel { order: 3; } .board { order: 4; }
