@@ -10,7 +10,7 @@
 
   // is the point (fractions of the tree picture) on the branches?
   const onTree = (fx, fy) => { if (fy < 0.17 || fy > 0.88) return false; return Math.abs(fx - 0.52) <= 0.05 + (fy - 0.12) / 0.76 * 0.36 - 0.03; };
-  const scaleFor = n => (0.6 + 0.4 * Math.min(1, n / 40)).toFixed(3);
+  const scaleFor = n => (0.55 + 0.45 * Math.min(1, n / 15)).toFixed(3);
 
   function layout() {
     const w = data.orn.length;
