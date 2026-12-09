@@ -33,7 +33,8 @@
   // ---------- helpers ----------
   const total = () => data.orn.length + data.wish.length + data.thanks.length;
   const plural = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
-  const narrow = () => matchMedia('(max-width: 900px)').matches;
+  const NARROW = matchMedia('(max-width: 900px)'), narrow = () => NARROW.matches;
+  let sceneScale = 1; // set by fit(); read every frame by the snow, so it must not come from getComputedStyle
   const toast = m => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = m; document.body.appendChild(e); setTimeout(() => e.remove(), 2600); };
   async function api(method, path, body) {
     const h = { 'Content-Type': 'application/json', 'x-owner': owner }; if (adminCode()) h['x-admin-code'] = adminCode();
@@ -158,7 +159,8 @@
   function dress(s) {
     const st = G.MAP.stages[s], [x0, y0, x1, y1] = st.star, glow = $('starGlow');
     glow.style.left = (x0 + x1) / 2 * 100 + '%'; glow.style.top = (y0 + y1) / 2 * 100 + '%'; glow.style.width = (x1 - x0) * 260 + '%';
-    $('lights').innerHTML = st.lights.map(([x, y], i) => `<i style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%;animation-delay:-${((i * .83) % 3.4).toFixed(2)}s;animation-duration:${(2.4 + (i * .61) % 2.4).toFixed(2)}s"></i>`).join('');
+    const step = Math.max(1, st.lights.length / 32);
+    $('lights').innerHTML = st.lights.filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step) || i === 0).map(([x, y], i) => `<i style="left:${(x * 100).toFixed(1)}%;top:${(y * 100).toFixed(1)}%;animation-delay:-${((i * .83) % 3.4).toFixed(2)}s;animation-duration:${(2.4 + (i * .61) % 2.4).toFixed(2)}s"></i>`).join('');
   }
   function paintOrnaments(s, animateIds, later) {
     const n = data.orn.length, { W } = G.dims(s), layer = $('ornLayer'), have = new Map([...layer.children].map(e => [e.dataset.id, e]));
@@ -179,7 +181,6 @@
     else if (!growing) paintOrnaments(s, animateIds);
     $('cnt').innerHTML = `<b>${n}</b> ${plural(n, 'нова прикраса', 'нові прикраси', 'нових прикрас')} · Кожен внесок має значення`;
     $('treeBox').classList.toggle('armed', !!picked || !!moving);
-    $('admBtn').hidden = !data.admin;
   }
   const repaint = () => { paintTree(); paintGarlands(); paintBoard(); };
   // show a stage at once (first paint, reduced motion)
@@ -290,7 +291,7 @@
     const flakes = Array.from({ length: 130 }, () => { const z = .25 + Math.random() * .75; return { x: Math.random() * W, y: Math.random() * H, z, r: 1.8 + z * 4.8, v: 10 + z * 34, a: .3 + z * .55, ph: Math.random() * 6.3, sw: 6 + Math.random() * 16 }; });
     let k = 0, last = performance.now();
     // soft dots: the scene's own resolution is plenty, so the canvas is never bigger than 1672 x 876
-    const size = () => { const nk = Math.min(1, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1) * (devicePixelRatio || 1)); if (nk !== k) { k = nk; cv.width = Math.round(W * k); cv.height = Math.round(H * k); } };
+    const size = () => { const nk = Math.min(1, sceneScale * (devicePixelRatio || 1)); if (nk !== k) { k = nk; cv.width = Math.round(W * k); cv.height = Math.round(H * k); } };
     const tick = now => {
       const dt = Math.min(.05, (now - last) / 1000); last = now;
       if (!document.hidden && !narrow()) {
@@ -309,9 +310,9 @@
   // the scene keeps its proportions: it fills the height, and on narrower screens it fills the width (the side edges of the picture may be cut a little)
   function fit() {
     const b = document.body;
-    if (narrow()) { document.documentElement.style.setProperty('--s', 1); b.classList.remove('gapTop', 'gapSide'); return; }
+    if (narrow()) { sceneScale = 1; document.documentElement.style.setProperty('--s', 1); b.classList.remove('gapTop', 'gapSide'); return; }
     const s = Math.min(innerWidth / 1576, innerHeight / 876);
-    document.documentElement.style.setProperty('--s', s);
+    sceneScale = s; document.documentElement.style.setProperty('--s', s);
     b.classList.toggle('gapTop', innerHeight - 876 * s > 3); b.classList.toggle('gapSide', innerWidth - 1672 * s > 3);
   }
 
@@ -362,11 +363,27 @@
     else { const { m } = modal(`<h3>${esc(T('All thanks'))}</h3><div class="bigGrid">${data.thanks.slice().reverse().map((t, i) => thanksCard(t, 'rot' + (i % 4))).join('')}</div>`, true); fitText(m); }
   }
   // discreet host tools (the host code is the one used in the Dashboard)
+  // the button is always there; without the code in this tab it asks for it first (the same code as in the Dashboard)
   function adminTools() {
+    if (!data.admin) return askCode();
     const { m, close } = modal(`<h3>${esc(T('Admin'))}</h3><div class="row" style="justify-content:stretch;flex-direction:column"><button type="button" class="btn-ghost" id="aTree">${esc(T('Restart the tree'))}</button><button type="button" class="btn-danger" id="aAll">${esc(T('Restart the activity'))}</button></div>`);
     const run = (path, text) => () => { close(); confirmBox(text, T('Yes, restart'), async () => { try { adopt(await api('POST', path)); gPage = bPage = null; repaint(); } catch (e) { toast(e.message); } }); };
     m.querySelector('#aTree').onclick = run('/reset-tree', T('Restart the tree? All ornaments will be removed, wishes and thanks stay.'));
     m.querySelector('#aAll').onclick = run('/reset-all', T('Restart the whole activity? Everything will be erased.'));
+  }
+
+  function askCode() {
+    const { m, close } = modal(`<h3>${esc(T('Admin'))}</h3><input type="password" id="aCode" autocomplete="off" placeholder="${esc(T('Admin code'))}"><p class="err" id="aErr" hidden style="color:#ff9b9b;margin:0">${esc(T('Wrong admin code'))}</p><div class="row"><button type="button" class="btn-primary" id="aGo">${esc(T('Enter'))}</button></div>`);
+    const inp = m.querySelector('#aCode'); inp.focus();
+    const go = async () => {
+      const code = inp.value.trim(); if (!code) return;
+      const r = await fetch('/api/admin-check', { headers: { 'x-admin-code': code } }).catch(() => null);
+      if (!r || !r.ok) { m.querySelector('#aErr').hidden = false; return; }
+      try { sessionStorage.setItem('qadmin', code); } catch (e) {}
+      try { const d = await (await fetch('/api/tree', { headers: { 'x-owner': owner, 'x-admin-code': code } })).json(); adopt(d); repaint(); } catch (e) {}
+      close(); if (data.admin) adminTools();
+    };
+    m.querySelector('#aGo').onclick = go; inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   }
 
   // ---------- page ----------
@@ -394,7 +411,7 @@
       <div class="bNav" id="bNav"><button class="mini" id="bPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="bPg"></span><button class="mini" id="bNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini allBtn" id="bAll" title="${esc(T('All thanks'))}">${GRID}${esc(T('All'))}</button></div>
       <button class="addThanks" id="addThanks" data-add="thanks"><b>+</b> ${esc(T('Add thanks'))}</button>
       <div class="tag">${esc(T('Small words. Big meaning.'))}</div></section>
-    <button class="adminBtn" id="admBtn" hidden>${esc(T('Admin'))}</button></div>`;
+    <button class="adminBtn" id="admBtn">${esc(T('Admin'))}</button></div>`;
     wire(); fit(); repaint(); snowBg();
   }
 
