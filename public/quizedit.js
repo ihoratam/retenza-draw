@@ -41,7 +41,7 @@ const upload = async (url, file) => {
 // ===================== quiz list =====================
 async function showList() {
   quiz = null;
-  const [list, st, santa, gifts] = await Promise.all([fetch('/api/quizzes').then(r => r.json()), fetch('/api/settings').then(r => r.json()).catch(() => ({})), fetch('/api/game/santa').then(r => r.json()).catch(() => ({})), fetch('/api/game/gifts').then(r => r.json()).catch(() => ({}))]);
+  const [list, st, santa, gifts, tree] = await Promise.all([fetch('/api/quizzes').then(r => r.json()), fetch('/api/settings').then(r => r.json()).catch(() => ({})), fetch('/api/game/santa').then(r => r.json()).catch(() => ({})), fetch('/api/game/gifts').then(r => r.json()).catch(() => ({})), fetch('/api/tree').then(r => r.json()).catch(() => ({}))]);
   $('app').innerHTML = `
     ${storageMode === 'files' && !/^(localhost|127\.)/.test(location.hostname) ? '<div class="warnBox"><b>Temporary storage.</b> Quizzes, results and uploaded files are kept on the server&rsquo;s temporary disk and will be lost when the service restarts or is updated. Connect a database (the DATABASE_URL setting) to keep them for good. Until then, download results (CSV) and use Export.</div>' : ''}
     <div class="pageHead"><div><h1>Your quizzes</h1>
@@ -76,6 +76,12 @@ async function showList() {
         <button id="cLink" class="btn-primary small">Copy link</button>
         <span class="grow"></span>
         <button id="cRes" class="btn-ghost small">Results</button></div></div>
+    <div class="qrow2 card" style="margin-top:12px">
+      <div class="qtitle">Christmas Tree<span class="badge ${tree.active ? 'on' : 'off'}">${tree.active ? 'Active' : 'Inactive'}</span></div>
+      <div class="qmeta">Shared page &middot; ornaments on the tree, garland of wishes, board of thanks</div>
+      <div class="qbar">
+        <label class="switch"><input type="checkbox" id="tToggle" ${tree.active ? 'checked' : ''}><span class="sl"></span></label>
+        <button id="tLink" class="btn-primary small">Copy link</button></div></div>
     <div class="panel card" style="margin-top:24px"><div class="sectT">Background music</div>
       <div class="bgmRow">${st.bgm ? `<audio controls preload="none" src="${st.bgm}"></audio><button id="bgmDel" class="btn-ghost small danger">Remove</button>` : '<span class="muted">No background music. Upload a track if you want one.</span>'}
         <label class="btn-primary small upl">${st.bgm ? 'Replace track' : 'Upload track'}<input id="bgmFile" type="file" accept="audio/*" hidden></label></div>
@@ -90,6 +96,8 @@ async function showList() {
   $('cToggle').onchange = async e => { try { await api('POST', '/api/game/gifts/active', { active: e.target.checked }); toast(e.target.checked ? 'The game is now open' : 'The game is now closed'); } catch (err) { toast(err.message, true); } showList(); };
   $('cLink').onclick = async () => { const l = location.origin + '/gifts.html'; await copyText(l); toast('Link copied: ' + l); };
   $('cRes').onclick = () => showResults('gift-catcher', 'Gift Catcher');
+  $('tToggle').onchange = async e => { try { await api('POST', '/api/tree/active', { active: e.target.checked }); toast(e.target.checked ? 'The page is now open' : 'The page is now closed'); } catch (err) { toast(err.message, true); } showList(); };
+  $('tLink').onclick = async () => { const l = location.origin + '/tree.html'; await copyText(l); toast('Link copied: ' + l); };
   $('newBtn').onclick = () => { quiz = { title: '', description: '', questions: [{ ...blankQ('choice'), _open: true }] }; showEditor(); };
   $('impBtn').onclick = () => $('importFile').click();
   $('bgmFile').onchange = async e => {

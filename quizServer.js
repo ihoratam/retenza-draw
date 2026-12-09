@@ -44,6 +44,7 @@ const translator = lang => {
 
 module.exports = function attach(app, io, ADMIN_CODE) {
   let quizzes = [], results = [], settings = {};
+  let tree = { orn: [], wish: [], thanks: [] }; // the shared Christmas tree page
   const attempts = new Map(); // quiz attempts; unfinished ones are stored, so a restart does not give a second try
 
   // writes go through one queue so they never overlap; callers can await the result
@@ -89,6 +90,8 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const q = await store.get('quizzes'), r = await store.get('results'), s = await store.get('settings');
     quizzes = Array.isArray(q) ? q : []; results = Array.isArray(r) ? r : []; settings = s && typeof s === 'object' ? s : {};
     await addSeeds();
+    const t = await store.get('tree');
+    if (t && typeof t === 'object') tree = { orn: t.orn || [], wish: t.wish || [], thanks: t.thanks || [] };
     for (const { quizId, ...x } of (await store.get('attempts')) || []) {
       const q = quizzes.find(z => z.id === quizId);
       if (q && x.qi < q.questions.length) attempts.set(x.aid, { ...x, quiz: JSON.parse(JSON.stringify(q)) });
@@ -390,6 +393,40 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   // sanity limits: one obstacle takes about a second; presents never give more than a few points per second
   miniGame('santa', 'santa-flight', 'santaActive', sec => sec / 0.9 + 1);
   miniGame('gifts', 'gift-catcher', 'giftsActive', sec => sec * 7 + 30);
+
+  // ---------- Christmas tree: ornaments, wishes garland, thanks board ----------
+  const saveTree = () => persist('tree', tree);
+  const ORN = ['rp-gold', 'star', 'ball-blue', 'bow', 'snow', 'ball-green', 'ball-red', 'ball-stripe', 'gift', 'rp-purple'];
+  const hits = new Map(); // simple limit: 30 additions a minute from one address
+  const slow = req => { const k = String(req.get('x-forwarded-for') || req.ip).split(',')[0].trim(), n = (hits.get(k) || []).filter(t => Date.now() - t < 60000); n.push(Date.now()); hits.set(k, n); return n.length > 30; };
+  app.get('/api/tree', (req, res) => res.json({ active: !!settings.treeActive, orn: tree.orn, wish: tree.wish.slice(-200), thanks: tree.thanks.slice(-100) }));
+  app.post('/api/tree/active', guard, json, async (req, res) => {
+    const prev = settings.treeActive; settings.treeActive = !!(req.body && req.body.active);
+    try { await saveSettings(); res.json({ active: settings.treeActive }); } catch (e) { settings.treeActive = prev; fail(res, e); }
+  });
+  function treeAdd(kind, cap, make) {
+    app.post(`/api/tree/${kind}`, json, async (req, res) => {
+      if (!settings.treeActive) return res.status(403).json({ error: 'This page is closed right now' });
+      if (slow(req)) return res.status(429).json({ error: 'Too fast. Wait a little' });
+      const item = make(req.body || {});
+      if (!item) return res.status(400).json({ error: 'Fill in the text' });
+      if (tree[kind].length >= cap) return res.status(400).json({ error: 'No more room here' });
+      item.id = crypto.randomBytes(6).toString('hex'); item.at = Date.now();
+      tree[kind].push(item);
+      try { await saveTree(); res.json(item); } catch (e) { tree[kind].pop(); fail(res, e); }
+    });
+  }
+  const frac = v => Math.min(1, Math.max(0, Number(v) || 0));
+  treeAdd('orn', 500, b => ORN.includes(b.type) ? { type: b.type, x: frac(b.x), y: frac(b.y), name: str(b.name, 30) } : null);
+  treeAdd('wish', 300, b => str(b.text, 100) ? { text: str(b.text, 100), name: str(b.name, 30) } : null);
+  treeAdd('thanks', 300, b => str(b.text, 140) ? { to: str(b.to, 30), text: str(b.text, 140), name: str(b.name, 30) } : null);
+  // the host removes an inappropriate item: DELETE /api/tree/<orn|wish|thanks>/<id> with the admin code
+  app.delete('/api/tree/:kind/:id', guard, async (req, res) => {
+    const list = tree[req.params.kind]; if (!Array.isArray(list)) return res.status(404).json({ error: 'Not found' });
+    const i = list.findIndex(x => x.id === req.params.id); if (i < 0) return res.status(404).json({ error: 'Not found' });
+    const [gone] = list.splice(i, 1);
+    try { await saveTree(); res.json({ ok: true }); } catch (e) { list.splice(i, 0, gone); fail(res, e); }
+  });
 
   return init().then(warmMedia); // loading goes on in the background, the site opens at once
 };
