@@ -34,7 +34,6 @@
   const total = () => data.orn.length + data.wish.length + data.thanks.length;
   const plural = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
   const NARROW = matchMedia('(max-width: 900px)'), narrow = () => NARROW.matches;
-  let sceneScale = 1; // set by fit(); read every frame by the snow, so it must not come from getComputedStyle
   const toast = m => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = m; document.body.appendChild(e); setTimeout(() => e.remove(), 2600); };
   async function api(method, path, body) {
     const h = { 'Content-Type': 'application/json', 'x-owner': owner }; if (adminCode()) h['x-admin-code'] = adminCode();
@@ -282,44 +281,12 @@
     m.querySelector('#oMv').onclick = () => { close(); startMove(id); };
     m.querySelector('#oRm').onclick = () => { close(); confirmBox(T('Delete this? It cannot be undone.'), T('Remove ornament'), async () => { try { adopt(await api('DELETE', `/orn/${id}`)); repaint(); toast(T('Ornament removed')); } catch (e) { toast(e.message); } }); };
   }
-  // light snow over the background, behind the tree and the panels: far flakes are small and slow, near ones bigger and faster
-  function snowBg() {
-    const cv = $('snowBg'); if (!cv || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const W = 1672, H = 876, g = cv.getContext('2d');
-    const sprite = document.createElement('canvas'); sprite.width = sprite.height = 32;
-    { const c = sprite.getContext('2d'), r = c.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(240,246,255,.8)'); r.addColorStop(1, 'rgba(230,238,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 32, 32); }
-    const flakes = Array.from({ length: 130 }, () => { const z = .25 + Math.random() * .75; return { x: Math.random() * W, y: Math.random() * H, z, r: 1.8 + z * 4.8, v: 10 + z * 34, a: .3 + z * .55, ph: Math.random() * 6.3, sw: 6 + Math.random() * 16 }; });
-    let k = 0, last = performance.now();
-    // without hardware acceleration every snow frame repaints the whole page, so the page crawls:
-    // watch the real frame times and switch the snow off for good when frames come too slowly
-    let slow = 0, seen = 0, bad = 0, stopped = false; const born = performance.now();
-    const stop = () => { stopped = true; g.clearRect(0, 0, cv.width, cv.height); cv.style.display = 'none'; document.body.classList.add('lightSnow'); }; // the lighter snow of the other pages takes over
-    // soft dots: the scene's own resolution is plenty, so the canvas is never bigger than 1672 x 876
-    const size = () => { const nk = Math.min(1, sceneScale * (devicePixelRatio || 1)); if (nk !== k) { k = nk; cv.width = Math.round(W * k); cv.height = Math.round(H * k); } };
-    const tick = now => {
-      if (stopped) return;
-      const gap = now - last, dt = Math.min(.05, gap / 1000); last = now;
-      // skip the first seconds (pictures still decoding); then two bad 1.5-second windows in a row stop it
-      if (!document.hidden && gap < 1000 && now - born > 4000) { seen += gap; if (gap > 26) slow += gap; if (seen >= 1500) { bad = slow > seen * .5 ? bad + 1 : 0; seen = slow = 0; if (bad >= 2) return stop(); } }
-      if (!document.hidden && !narrow()) {
-        size(); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
-        for (const f of flakes) {
-          f.y += f.v * dt; f.ph += dt * (.4 + f.z * .5);
-          if (f.y > H + 10) { f.y = -10; f.x = Math.random() * W; }
-          const x = f.x + Math.sin(f.ph) * f.sw, d = f.r * 2;
-          g.globalAlpha = f.a; g.drawImage(sprite, x - f.r, f.y - f.r, d, d);
-        }
-      }
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }
   // the scene keeps its proportions: it fills the height, and on narrower screens it fills the width (the side edges of the picture may be cut a little)
   function fit() {
     const b = document.body;
-    if (narrow()) { sceneScale = 1; document.documentElement.style.setProperty('--s', 1); b.classList.remove('gapTop', 'gapSide'); return; }
+    if (narrow()) { document.documentElement.style.setProperty('--s', 1); b.classList.remove('gapTop', 'gapSide'); return; }
     const s = Math.min(innerWidth / 1576, innerHeight / 876);
-    sceneScale = s; document.documentElement.style.setProperty('--s', s);
+    document.documentElement.style.setProperty('--s', s);
     b.classList.toggle('gapTop', innerHeight - 876 * s > 3); b.classList.toggle('gapSide', innerWidth - 1672 * s > 3);
   }
 
@@ -397,7 +364,7 @@
   function layout() {
     const cell = i => { const [x0, x1] = PAL_X[i % 5], [y0, y1] = PAL_Y[(i / 5) | 0]; return `left:${x0 - 62}px;top:${y0 - 382}px;width:${x1 - x0}px;height:${y1 - y0}px`; };
     $('app').innerHTML = `<div class="stage" id="stage">
-    <img class="plate" src="img/bg.jpg" alt="" draggable="false"><canvas class="snowBg" id="snowBg" aria-hidden="true"></canvas>
+    <img class="plate" src="img/bg.jpg" alt="" draggable="false">
     <img class="corner c-tl" src="img/br-tl.webp" alt=""><img class="corner c-tr" src="img/br-tr.webp" alt=""><img class="corner c-bl" src="img/br-bl.webp" alt=""><img class="corner c-br" src="img/br-br.webp" alt="">
     <div class="tHead"><h1>Christmas Tree <span>RP</span></h1><p>${esc(T('Decorate our shared tree, add a wish to the garland and leave thanks to colleagues on the holiday board'))} 💛</p></div>
     <section class="gar" aria-label="${esc(T('Garland of wishes'))}">
@@ -419,7 +386,9 @@
       <button class="addThanks" id="addThanks" data-add="thanks"><b>+</b> ${esc(T('Add thanks'))}</button>
       <div class="tag">${esc(T('Small words. Big meaning.'))}</div></section>
     <button class="adminBtn" id="admBtn">${esc(T('Admin'))}</button></div>`;
-    wire(); fit(); repaint(); snowBg();
+    wire(); fit(); repaint();
+    // the light snow of the other pages: on the wide scene it falls over the background picture, behind the tree and the panels
+    const sn = document.querySelector('body > .snow'); if (sn && !narrow()) $('stage').querySelector('.plate').after(sn);
   }
 
   function wire() {

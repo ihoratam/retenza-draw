@@ -20,7 +20,6 @@
   .plate { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; pointer-events: none; }
   .gapTop .plate { -webkit-mask-image: linear-gradient(transparent, #000 56px); mask-image: linear-gradient(transparent, #000 56px); }
   .gapSide .plate { -webkit-mask-image: linear-gradient(90deg, transparent, #000 60px, #000 calc(100% - 60px), transparent); mask-image: linear-gradient(90deg, transparent, #000 60px, #000 calc(100% - 60px), transparent); }
-  .snowBg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; will-change: transform; background: transparent; border-radius: 0; max-width: none; max-height: none; cursor: default; box-shadow: none; border: 0; }
   .corner { position: absolute; pointer-events: none; user-select: none; }
   .c-tl { left: -46px; top: -34px; width: 400px; } .c-tr { right: -40px; top: -48px; width: 360px; }
   .c-bl { left: -50px; bottom: -46px; width: 430px; } .c-br { right: -46px; bottom: -36px; width: 420px; }
@@ -29,6 +28,9 @@
   #snd button { background: none; border: 0; font-size: 17px; padding: 0 2px; cursor: pointer; line-height: 1; }
   #snd input { width: 90px; accent-color: #f5c76a; }
   @media (max-width: 900px) { #snd { top: 8px; left: 8px; padding: 5px 8px; } #snd input { width: 60px; } }
+  .stage > .snow { position: absolute; inset: 0; z-index: auto; }
+  .stage > .snow i { animation-name: sceneSnow; }
+  @keyframes sceneSnow { to { transform: translateY(960px); } }
   .tHead { position: absolute; left: 0; right: 0; top: 6px; text-align: center; pointer-events: none; }
   .tHead h1 { margin: 0; font-size: 34px; font-weight: 800; color: #fff; line-height: 1.12; letter-spacing: -.6px; text-shadow: 0 3px 14px rgba(0,0,0,.45); }
   .tHead h1 span { background: linear-gradient(95deg, #c9b2ff, #8d6bff 70%, #7a5cf5); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -88,8 +90,6 @@
 
   /* ---------- the tree: five pictures standing on one point (bottom centre of the box); it grows with the ornaments ---------- */
   .treeBox { position: absolute; left: 529px; top: 80px; width: 612px; height: 700px; pointer-events: none; } /* room for the biggest tree */
-  @media (min-width: 901px) { body.treePage .snow { display: none; } }
-  @media (min-width: 901px) { body.treePage.lightSnow .snow { display: block; } } /* when the canvas snow is too heavy for this computer */ /* the shared falling glyphs: the wide scene has its own snow */
   .shake { position: absolute; inset: 0; transform-origin: 50% 100%; }
   .shake.shiver { animation: shiver .62s ease-in-out; }
   @keyframes shiver { 0%, 100% { transform: none; } 12% { transform: rotate(-.55deg) translateX(-1px); } 26% { transform: rotate(.5deg) translateX(1px); } 40% { transform: rotate(-.42deg); } 54% { transform: rotate(.34deg); } 68% { transform: rotate(-.22deg); } 84% { transform: rotate(.1deg); } }
@@ -168,7 +168,7 @@
   .addThanks:hover { background: rgba(255,255,255,.8); box-shadow: 0 4px 14px rgba(90,60,25,.25); transform: translateY(-1px); }
   .board .tag { position: absolute; left: 0; right: 0; top: 498px; text-align: center; font-size: 14px; color: #6e5a43; }
 
-  .adminBtn { position: absolute; left: 8px; bottom: 8px; z-index: 6; opacity: .45; font-size: 12px; padding: 5px 10px; border-radius: 8px; background: rgba(10,16,36,.7); color: #cbd5ef; border: 1px solid rgba(255,255,255,.15); }
+  .adminBtn { position: absolute; left: 58px; bottom: 10px; z-index: 6; opacity: .45; font-size: 12px; padding: 5px 10px; border-radius: 8px; background: rgba(10,16,36,.7); color: #cbd5ef; border: 1px solid rgba(255,255,255,.15); }
   .adminBtn:hover { opacity: 1; }
 
   /* ---------- modal ---------- */
