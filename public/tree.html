@@ -168,8 +168,9 @@
   .addThanks:hover { background: rgba(255,255,255,.8); box-shadow: 0 4px 14px rgba(90,60,25,.25); transform: translateY(-1px); }
   .board .tag { position: absolute; left: 0; right: 0; top: 498px; text-align: center; font-size: 14px; color: #6e5a43; }
 
-  .adminBtn { position: absolute; left: 58px; bottom: 10px; z-index: 6; opacity: .45; font-size: 12px; padding: 5px 10px; border-radius: 8px; background: rgba(10,16,36,.7); color: #cbd5ef; border: 1px solid rgba(255,255,255,.15); }
-  .adminBtn:hover { opacity: 1; }
+  .adminBtn { position: fixed; top: 12px; left: 176px; z-index: 50; font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 12px; background: rgba(10,16,36,.72); color: #e5e9f2; border: 1px solid rgba(255,255,255,.14); cursor: pointer; }
+  .adminBtn:hover { border-color: rgba(245,199,106,.7); }
+  @media (max-width: 900px) { .adminBtn { top: 8px; left: 124px; padding: 6px 10px; } }
 
   /* ---------- modal ---------- */
   .modal { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(4,8,22,.78); animation: fadeIn .2s; overflow-y: auto; }

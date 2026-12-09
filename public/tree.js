@@ -17,7 +17,7 @@
   const adminCode = () => { try { return sessionStorage.getItem('qadmin') || ''; } catch (e) { return ''; } };
 
   // ---------- pictures ----------
-  const IMG = { 'rp-gold': 'rp-gold', star: 'star', navy: 'navy', bow: 'bow', snow: 'snow', green: 'green', red: 'red', 'navy-stripe': 'navy-stripe', gift: 'gift', 'rp-purple': 'retenza', retenza: 'retenza', bauble: 'red' };
+  const IMG = { 'rp-gold': 'rp-gold', star: 'star', navy: 'navy', bow: 'bow', snow: 'retenza-light', green: 'green', red: 'red', 'navy-stripe': 'navy-stripe', gift: 'gift', 'rp-purple': 'purple', retenza: 'purple', bauble: 'red' };
   const SVG = {
     bell: '<svg viewBox="0 0 48 56"><circle cx="24" cy="6" r="3.5" fill="none" stroke="#c98f1a" stroke-width="2"/><path d="M24 8c-10 0-14 9-14 20 0 8-3 11-6 14h40c-3-3-6-6-6-14 0-11-4-20-14-20z" fill="url(#gGold2)" stroke="#9a6a10" stroke-width="1"/><ellipse cx="24" cy="42" rx="20" ry="4.5" fill="url(#gGold2)" stroke="#9a6a10"/><circle cx="24" cy="48" r="4.5" fill="url(#gGold2)" stroke="#9a6a10"/><path d="M16 18c-3 5-4 10-4 16" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M20 12 24 16 28 12 26 20 22 20Z" fill="#d82c3c"/></svg>',
     candy: '<svg viewBox="0 0 48 56"><path d="M34 52V20a11 11 0 0 0-22 0v5" fill="none" stroke="#7f1d1d" stroke-width="11" stroke-linecap="round"/><path d="M34 52V20a11 11 0 0 0-22 0v5" fill="none" stroke="#e11d2e" stroke-width="8.5" stroke-linecap="round"/><path d="M34 50V20a11 11 0 0 0-22 0v5" fill="none" stroke="#fff" stroke-width="8.5" stroke-dasharray="5 7"/><path d="M31 48V20a8 8 0 0 0-14-5" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -124,7 +124,9 @@
   }
   function paintGarlands() {
     const all = garlands();
-    if (gPage == null || gPage >= all.length) gPage = all.length - 1; // opens on the newest garland
+    // opens on the first garland; right after someone adds a wish, on the garland that holds it (never on the empty one kept for the next wish)
+    if (gPage === 'new') { const i = all.findIndex(p => p.some(w => w.id === lastNew)); gPage = i >= 0 ? i : 0; }
+    if (gPage == null || gPage >= all.length) gPage = 0;
     const list = $('gList');
     if (narrow()) list.innerHTML = `<div class="mList">${all[gPage].map(c => wishCard(c, c.id === lastNew ? 'drop' : '')).join('')}${gPage === all.length - 1 ? `<button type="button" class="addCard" data-add="wish"><b>+</b>${esc(T('Add a wish'))}</button>` : ''}</div>`;
     else list.innerHTML = garlandHtml(all[gPage], gPage === all.length - 1);
@@ -326,7 +328,7 @@
       try {
         const before = new Set(data[kind].map(x => x.id));
         adopt(edit ? await api('PUT', `/${kind}/${edit.id}`, body) : await api('POST', '/' + kind, body));
-        if (!edit) { const nw = data[kind].find(x => !before.has(x.id)); lastNew = nw ? nw.id : null; if (thanks) bPage = 0; else gPage = null; }
+        if (!edit) { const nw = data[kind].find(x => !before.has(x.id)); lastNew = nw ? nw.id : null; if (thanks) bPage = 0; else gPage = 'new'; }
         repaint(); close(); toast(T(edit ? 'Saved' : thanks ? 'Thanks added' : 'Wish added'));
       } catch (er) { err.textContent = er.message; $$('#fSend').disabled = false; $$('#fSend').textContent = label; }
       busy = false;
@@ -388,6 +390,7 @@
     <button class="adminBtn" id="admBtn">${esc(T('Admin'))}</button></div>`;
     wire(); fit(); repaint();
     // the light snow of the other pages: on the wide scene it falls over the background picture, behind the tree and the panels
+    document.body.appendChild($('admBtn')); // next to the sound control, top left, where it can be seen
     const sn = document.querySelector('body > .snow'); if (sn && !narrow()) $('stage').querySelector('.plate').after(sn);
   }
 
