@@ -368,8 +368,7 @@
       <div class="empty" id="bEmpty">${EMPTY}<p>${esc(T('Your warm words for colleagues will appear here.'))}</p></div>
       <div class="bGrid" id="tNotes"></div>
       <div class="bNav" id="bNav"><button class="mini" id="bPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="bPg"></span><button class="mini" id="bNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini allBtn" id="bAll" title="${esc(T('All thanks'))}">${GRID}${esc(T('All'))}</button></div>
-      <button class="addThanks" id="addThanks" data-add="thanks"><b>+</b> ${esc(T('Add thanks'))}</button>
-      <div class="tag">${esc(T('Small words. Big meaning.'))}</div></section></div>`;
+      <button class="addThanks" id="addThanks" data-add="thanks"><b>+</b> ${esc(T('Add thanks'))}</button></section></div>`;
     wire(); fit(); repaint();
     // the light snow of the other pages: on the wide scene it falls over the background picture, behind the tree and the panels
     const sn = document.querySelector('body > .snow'); if (sn && !narrow()) $('stage').querySelector('.plate').after(sn);
