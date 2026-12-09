@@ -20,18 +20,20 @@
   .plate { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; pointer-events: none; }
   .gapTop .plate { -webkit-mask-image: linear-gradient(transparent, #000 56px); mask-image: linear-gradient(transparent, #000 56px); }
   .gapSide .plate { -webkit-mask-image: linear-gradient(90deg, transparent, #000 60px, #000 calc(100% - 60px), transparent); mask-image: linear-gradient(90deg, transparent, #000 60px, #000 calc(100% - 60px), transparent); }
-  .snowBg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; background: transparent; border-radius: 0; max-width: none; max-height: none; cursor: default; box-shadow: none; border: 0; }
-  .corner { position: absolute; pointer-events: none; user-select: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
+  .snowBg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; will-change: transform; background: transparent; border-radius: 0; max-width: none; max-height: none; cursor: default; box-shadow: none; border: 0; }
+  .corner { position: absolute; pointer-events: none; user-select: none; }
   .c-tl { left: -46px; top: -34px; width: 400px; } .c-tr { right: -40px; top: -48px; width: 360px; }
   .c-bl { left: -50px; bottom: -46px; width: 430px; } .c-br { right: -46px; bottom: -36px; width: 420px; }
 
   .tHead { position: absolute; left: 0; right: 0; top: 6px; text-align: center; pointer-events: none; }
-  .tHead h1 { margin: 0; font-size: 52px; font-weight: 800; color: #fff; line-height: 1.12; letter-spacing: -.6px; text-shadow: 0 3px 14px rgba(0,0,0,.45); }
+  .tHead h1 { margin: 0; font-size: 34px; font-weight: 800; color: #fff; line-height: 1.12; letter-spacing: -.6px; text-shadow: 0 3px 14px rgba(0,0,0,.45); }
   .tHead h1 span { background: linear-gradient(95deg, #c9b2ff, #8d6bff 70%, #7a5cf5); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .tHead p { margin: 4px auto 0; color: #e3e8f7; font-size: 17.5px; line-height: 1.35; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  .tHead p { margin: 2px auto 0; color: rgba(227,232,247,.78); font-size: 14px; line-height: 1.35; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
 
-  .mini { min-width: 30px; height: 30px; padding: 0 9px; border-radius: 9px; background: rgba(13,20,44,.72); border: 1px solid rgba(255,255,255,.2); color: #f0e2bd; font-size: 12px; font-weight: 800; backdrop-filter: blur(4px); }
+  .mini { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 0; white-space: nowrap; min-width: 30px; height: 30px; padding: 0 9px; border-radius: 9px; background: rgba(13,20,44,.72); border: 1px solid rgba(255,255,255,.2); color: #f0e2bd; font-size: 12px; font-weight: 800; }
   .mini:hover:not(:disabled) { background: rgba(40,52,92,.9); } .mini:disabled { opacity: .35; cursor: default; }
+  .allBtn { display: inline-flex; align-items: center; gap: 6px; padding: 0 11px; font-size: 13px; }
+  .allBtn svg { width: 13px; height: 13px; fill: currentColor; }
   .pgLbl { font-size: 12px; font-weight: 800; color: #e9dcb8; min-width: 30px; text-align: center; }
 
   /* ---------- garland of wishes ---------- */
@@ -40,7 +42,7 @@
   .gHead .lab { margin: 0 auto 0 22px; display: flex; align-items: center; gap: 12px; font-size: 27px; font-weight: 800; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.55); }
   .gHead .lab .sp { position: static; width: 28px; height: 28px; color: #f5c76a; filter: drop-shadow(0 0 6px rgba(255,200,90,.8)); }
   .gList { position: absolute; left: 0; top: 38px; width: 532px; height: 188px; }
-  .cord { position: absolute; left: 0; width: 532px; pointer-events: none; background: url(img/lights.webp) no-repeat; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+  .cord { position: absolute; left: 0; width: 532px; pointer-events: none; background: url(img/lights.webp) no-repeat; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
   .wcard, .addCard { position: absolute; transform-origin: 50% 0; }
   .wcard { padding: 12px 14px; border-radius: 11px; color: var(--ink); font-weight: 800; line-height: 1.18; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
     background-image: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 55%, rgba(120,80,20,.08)); box-shadow: 0 10px 18px rgba(0,0,0,.5), 0 2px 3px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.55); transition: transform .2s; }
@@ -55,7 +57,7 @@
   @keyframes hangIn { 0% { transform: translateY(-16px) rotate(-10deg); opacity: 0; } 60% { opacity: 1; } }
   .pin { position: absolute; width: 16px; height: 49px; margin-left: -8px; z-index: 2; pointer-events: none; transform-origin: 50% 0; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
   .pin.small { width: 12px; height: 37px; margin-left: -6px; }
-  .addCard { border-radius: 12px; border: 2px dashed rgba(236,200,125,.85); background: rgba(9,14,34,.55); color: #ead5a2; font-size: 15px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px; backdrop-filter: blur(2px); transition: background .2s; }
+  .addCard { border-radius: 12px; border: 2px dashed rgba(236,200,125,.85); background: rgba(9,14,34,.55); color: #ead5a2; font-size: 15px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px; transition: background .2s; }
   .addCard b { font-size: 40px; font-weight: 300; line-height: .8; color: #f2d38c; }
   .addCard.small { font-size: 12px; } .addCard.small b { font-size: 28px; }
   .addCard:hover { background: rgba(40,46,80,.7); }
@@ -64,7 +66,7 @@
   .mList .wcard, .mList .addCard { position: relative; height: 96px; }
 
   /* ---------- ornaments panel (cells sit exactly over the ornaments in the picture) ---------- */
-  .palPanel { position: absolute; left: 62px; top: 382px; width: 483px; height: 318px; border-radius: 24px; background: linear-gradient(180deg, rgba(22,32,66,.82), rgba(12,19,44,.86)); border: 1px solid rgba(190,205,255,.22); box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.1); backdrop-filter: blur(6px); }
+  .palPanel { position: absolute; left: 62px; top: 382px; width: 483px; height: 318px; border-radius: 24px; background: linear-gradient(180deg, rgba(22,32,66,.82), rgba(12,19,44,.86)); border: 1px solid rgba(190,205,255,.22); box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.1); }
   .palIco { position: absolute; left: 22px; top: 18px; width: 50px; height: 50px; filter: drop-shadow(0 3px 5px rgba(0,0,0,.5)); }
   .palPanel h3 { position: absolute; left: 86px; top: 20px; margin: 0; font-size: 25px; color: #fff; font-weight: 800; letter-spacing: -.2px; }
   .palPanel .subt { position: absolute; left: 86px; right: 20px; top: 56px; margin: 0; color: #c3cbe2; font-size: 15px; line-height: 1.4; }
@@ -81,7 +83,9 @@
   .ghost img, .ghost svg { width: 100%; height: 100%; }
 
   /* ---------- the tree: its own layer, so it can grow from the trunk and shake ---------- */
-  .treeBox { position: absolute; left: 529px; top: 120px; width: 612px; height: 680px; }
+  .treeBox { position: absolute; left: 529px; top: 120px; width: 612px; height: 680px; pointer-events: none; }
+  .treeBox .o, .treeBox .slot { pointer-events: auto; }
+  @media (min-width: 901px) { body.treePage .snow { display: none; } } /* the shared falling glyphs: the wide scene has its own snow */
   .tree { position: absolute; inset: 0; transform-origin: 50% 97%; transition: transform 1.6s cubic-bezier(.25,1.15,.4,1); }
   .shake { position: absolute; inset: 0; transform-origin: 50% 97%; }
   .shake.go { animation: shake .8s ease-in-out; }
@@ -92,11 +96,11 @@
   .gifts .drift { left: -13.7%; top: 87.4%; width: 127.5%; filter: none; } /* shares of the tree box, so they scale with it */
   .gifts .g1 { left: 1.6%; top: 80.6%; width: 25.5%; } .gifts .g2 { left: 19.6%; top: 88.2%; width: 22.5%; }
   .gifts .g3 { left: 73.2%; top: 80%; width: 25.5%; } .gifts .g4 { left: 59.2%; top: 87.4%; width: 20.9%; }
-  .starGlow { position: absolute; left: 49.9%; top: 9.1%; width: 40%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle, rgba(255,226,150,.62) 0, rgba(255,205,110,.42) 14%, rgba(255,186,80,.2) 30%, rgba(255,170,60,.08) 48%, rgba(255,160,50,.02) 62%, transparent 72%); animation: glow 3.8s ease-in-out infinite; }
+  .starGlow { position: absolute; left: 49.9%; top: 9.1%; width: 40%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255,226,150,.62) 0, rgba(255,205,110,.42) 14%, rgba(255,186,80,.2) 30%, rgba(255,170,60,.08) 48%, rgba(255,160,50,.02) 62%, transparent 72%); animation: glow 3.8s ease-in-out infinite; }
   .starGlow::after { content: ''; position: absolute; inset: 27%; border-radius: 50%; background: radial-gradient(circle, rgba(255,250,220,.5) 0, rgba(255,225,150,.25) 40%, transparent 72%); animation: glow2 2.6s ease-in-out infinite; }
   @keyframes glow { 50% { opacity: .72; transform: translate(-50%, -50%) scale(.94); } }
   @keyframes glow2 { 50% { opacity: .45; transform: scale(1.12); } }
-  .lights i { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle, rgba(255,246,210,.95) 0, rgba(255,205,110,.55) 30%, transparent 70%); opacity: 0; animation: twinkle 3.2s ease-in-out infinite; }
+  .lights i { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255,246,210,.95) 0, rgba(255,205,110,.55) 30%, transparent 70%); opacity: 0; animation: twinkle 3.2s ease-in-out infinite; }
   @keyframes twinkle { 0%, 100% { opacity: 0; } 50% { opacity: .85; } }
   .o { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); transform-origin: 50% 6%; padding: 0; background: none; border: 0; cursor: default; }
   .o.can { cursor: pointer; } .o.can:hover { filter: brightness(1.12); }
@@ -198,7 +202,7 @@
     .board .bTitle h3 { font-size: 28px; } .board .bTitle p { margin-left: 0; font-size: 14px; }
     .addThanks { display: flex; }
     .tHead, .gar, .palPanel, .treeBox, .info, .board, .gHead, .gList { position: relative; left: auto; top: auto; width: auto; height: auto; }
-    .tHead h1 { font-size: 34px; } .tHead p { font-size: 14px; }
+    .tHead h1 { font-size: 28px; } .tHead p { font-size: 13px; }
     .treeWrap { order: 1; } .gar { order: 2; } .palPanel { order: 3; } .board { order: 4; }
     .treeBox { width: 100%; max-width: 460px; margin: 0 auto; aspect-ratio: 630 / 700; }
     .info { margin: 8px auto 0; max-width: 380px; padding: 10px 18px; border-radius: 16px; background: rgba(10,18,42,.92); border: 1px solid rgba(245,199,106,.5); }

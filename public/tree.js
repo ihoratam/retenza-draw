@@ -27,6 +27,7 @@
   };
   const ART = t => (SVG[t] || `<img src="img/o2-${IMG[t] || 'red'}.webp" alt="" draggable="false">`);
   const SPARK = c => `<svg class="sp ${c}" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0C11 7 13 9 20 10 13 11 11 13 10 20 9 13 7 11 0 10 7 9 9 7 10 0Z" fill="currentColor"/></svg>`;
+  const GRID = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.3"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1.3"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1.3"/><rect x="9" y="9" width="5.5" height="5.5" rx="1.3"/></svg>';
   const HEART = '<svg class="hrt" viewBox="0 0 32 30" aria-hidden="true"><path d="M16 27.5S3 19.6 3 10.6C3 6.4 6.2 3.2 10.1 3.2c2.5 0 4.6 1.3 5.9 3.3 1.3-2 3.4-3.3 5.9-3.3C25.8 3.2 29 6.4 29 10.6c0 9-13 16.9-13 16.9z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>';
   const EMPTY = '<svg viewBox="0 0 150 110" aria-hidden="true"><g fill="none" stroke="#b49a78" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><rect x="62" y="40" width="54" height="54" rx="6" transform="rotate(12 89 67)" fill="#f1e5cf"/><rect x="34" y="22" width="58" height="58" rx="6" transform="rotate(-10 63 51)" fill="#f6ecd9"/><path d="M63 62s-11-7-11-14c0-3.3 2.6-5.6 5.5-5.6 2.3 0 4.3 1.4 5.5 3.3 1.2-1.9 3.2-3.3 5.5-3.3 2.9 0 5.5 2.3 5.5 5.6 0 7-11 14-11 14z"/><path d="M108 18l5-10M119 27l9-5M100 14l-1-11"/></g></svg>';
   const SLOT = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" fill="rgba(8,13,28,.5)" stroke="#ffcf5c" stroke-width="4.2" stroke-dasharray="8.5 7.2" stroke-linecap="round"/><path d="M50 32v36M32 50h36" stroke="#ffd56e" stroke-width="5" stroke-linecap="round"/></svg>';
@@ -214,9 +215,10 @@
     const W = 1672, H = 876, g = cv.getContext('2d');
     const sprite = document.createElement('canvas'); sprite.width = sprite.height = 32;
     { const c = sprite.getContext('2d'), r = c.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(240,246,255,.8)'); r.addColorStop(1, 'rgba(230,238,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 32, 32); }
-    const flakes = Array.from({ length: 170 }, () => { const z = .25 + Math.random() * .75; return { x: Math.random() * W, y: Math.random() * H, z, r: 1.8 + z * 4.8, v: 10 + z * 34, a: .3 + z * .55, ph: Math.random() * 6.3, sw: 6 + Math.random() * 16 }; });
+    const flakes = Array.from({ length: 130 }, () => { const z = .25 + Math.random() * .75; return { x: Math.random() * W, y: Math.random() * H, z, r: 1.8 + z * 4.8, v: 10 + z * 34, a: .3 + z * .55, ph: Math.random() * 6.3, sw: 6 + Math.random() * 16 }; });
     let k = 0, last = performance.now();
-    const size = () => { const nk = Math.min(2, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1) * (devicePixelRatio || 1)); if (nk !== k) { k = nk; cv.width = Math.round(W * k); cv.height = Math.round(H * k); } };
+    // soft dots: the scene's own resolution is plenty, so the canvas is never bigger than 1672 x 876
+    const size = () => { const nk = Math.min(1, (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1) * (devicePixelRatio || 1)); if (nk !== k) { k = nk; cv.width = Math.round(W * k); cv.height = Math.round(H * k); } };
     const tick = now => {
       const dt = Math.min(.05, (now - last) / 1000); last = now;
       if (!document.hidden && !narrow()) {
@@ -303,7 +305,7 @@
     <img class="corner c-tl" src="img/br-tl.webp" alt=""><img class="corner c-tr" src="img/br-tr.webp" alt=""><img class="corner c-bl" src="img/br-bl.webp" alt=""><img class="corner c-br" src="img/br-br.webp" alt="">
     <div class="tHead"><h1>Christmas Tree <span>RP</span></h1><p>${esc(T('Decorate our shared tree, add a wish to the garland and leave thanks to colleagues on the holiday board'))} 💛</p></div>
     <section class="gar" aria-label="${esc(T('Garland of wishes'))}">
-      <div class="gHead"><h2 class="lab">${SPARK('hd')}${esc(T('Garland of wishes'))}</h2><div class="gNav" id="gNav" style="display:flex;gap:6px;align-items:center"><button class="mini" id="gPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="gPg"></span><button class="mini" id="gNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini" id="gAll" title="${esc(T('Expand'))}">⤢</button></div></div>
+      <div class="gHead"><h2 class="lab">${SPARK('hd')}${esc(T('Garland of wishes'))}</h2><div class="gNav" id="gNav" style="display:flex;gap:6px;align-items:center"><button class="mini" id="gPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="gPg"></span><button class="mini" id="gNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini allBtn" id="gAll" title="${esc(T('All wishes'))}">${GRID}${esc(T('All'))}</button></div></div>
       <div class="gList" id="gList"></div>
     </section>
     <section class="palPanel"><img class="palIco" src="img/o2-rp-gold.webp" alt=""><h3>${esc(T('Tree ornaments'))}</h3><p class="subt">${esc(T('Drag an ornament onto the tree, or pick one and tap a free spot'))}</p>
@@ -314,7 +316,7 @@
     <section class="board" aria-label="${esc(T('Board of thanks'))}"><img class="bFrame" src="img/board.webp" alt="" draggable="false"><div class="bTitle"><h3>${HEART}${esc(T('Board of thanks'))}</h3><p>${esc(T('Leave warm words for colleagues'))} 💛</p></div>
       <div class="empty" id="bEmpty">${EMPTY}<p>${esc(T('Your warm words for colleagues will appear here.'))}</p></div>
       <div class="bGrid" id="tNotes"></div>
-      <div class="bNav" id="bNav"><button class="mini" id="bPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="bPg"></span><button class="mini" id="bNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini" id="bAll" title="${esc(T('Expand'))}">⤢</button></div>
+      <div class="bNav" id="bNav"><button class="mini" id="bPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="bPg"></span><button class="mini" id="bNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini allBtn" id="bAll" title="${esc(T('All thanks'))}">${GRID}${esc(T('All'))}</button></div>
       <button class="addThanks" id="addThanks" data-add="thanks"><b>+</b> ${esc(T('Add thanks'))}</button>
       <div class="tag">${esc(T('Small words. Big meaning.'))}</div></section>
     <button class="adminBtn" id="admBtn" hidden>${esc(T('Admin'))}</button></div>`;
