@@ -293,7 +293,7 @@
     // without hardware acceleration every snow frame repaints the whole page, so the page crawls:
     // watch the real frame times and switch the snow off for good when frames come too slowly
     let slow = 0, seen = 0, bad = 0, stopped = false; const born = performance.now();
-    const stop = () => { stopped = true; g.clearRect(0, 0, cv.width, cv.height); cv.style.display = 'none'; };
+    const stop = () => { stopped = true; g.clearRect(0, 0, cv.width, cv.height); cv.style.display = 'none'; document.body.classList.add('lightSnow'); }; // the lighter snow of the other pages takes over
     // soft dots: the scene's own resolution is plenty, so the canvas is never bigger than 1672 x 876
     const size = () => { const nk = Math.min(1, sceneScale * (devicePixelRatio || 1)); if (nk !== k) { k = nk; cv.width = Math.round(W * k); cv.height = Math.round(H * k); } };
     const tick = now => {

@@ -88,7 +88,8 @@
 
   /* ---------- the tree: five pictures standing on one point (bottom centre of the box); it grows with the ornaments ---------- */
   .treeBox { position: absolute; left: 529px; top: 80px; width: 612px; height: 700px; pointer-events: none; } /* room for the biggest tree */
-  @media (min-width: 901px) { body.treePage .snow { display: none; } } /* the shared falling glyphs: the wide scene has its own snow */
+  @media (min-width: 901px) { body.treePage .snow { display: none; } }
+  @media (min-width: 901px) { body.treePage.lightSnow .snow { display: block; } } /* when the canvas snow is too heavy for this computer */ /* the shared falling glyphs: the wide scene has its own snow */
   .shake { position: absolute; inset: 0; transform-origin: 50% 100%; }
   .shake.shiver { animation: shiver .62s ease-in-out; }
   @keyframes shiver { 0%, 100% { transform: none; } 12% { transform: rotate(-.55deg) translateX(-1px); } 26% { transform: rotate(.5deg) translateX(1px); } 40% { transform: rotate(-.42deg); } 54% { transform: rotate(.34deg); } 68% { transform: rotate(-.22deg); } 84% { transform: rotate(.1deg); } }
