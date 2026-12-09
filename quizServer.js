@@ -408,7 +408,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   const MAGNETS = ['star', 'tree', 'bow', 'snow', 'candy', 'bell', 'bauble', 'ginger'];
   const BAKED = [[.458, .293], [.607, .34], [.371, .421], [.503, .479], [.708, .476], [.383, .586], [.649, .61], [.503, .704], [.319, .714], [.743, .724], [.627, .836]]; // ornaments drawn on the picture
   const START_SLOTS = [[.6, .465], [.43, .66]];
-  const onBranches = (x, y) => y >= 0.27 && y <= 0.8 && Math.abs(x - 0.52) <= 0.05 + (y - 0.12) / 0.76 * 0.36 - 0.045;
+  const onBranches = (x, y) => y >= 0.34 && y <= 0.8 && Math.abs(x - 0.52) <= 0.05 + (y - 0.12) / 0.76 * 0.36 - 0.045;
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   let tree = { orn: [], slots: [], wish: [], thanks: [] };
   const saveTree = () => persist('tree', tree);
@@ -421,7 +421,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const used = [...tree.orn.map(o => [o.x, o.y]), ...tree.slots.map(s => [s.x, s.y])];
     let best = null, bestD = -1;
     for (let k = 0; k < 400; k++) {
-      const p = [0.1 + Math.random() * 0.8, 0.27 + Math.random() * 0.53];
+      const p = [0.1 + Math.random() * 0.8, 0.34 + Math.random() * 0.46];
       if (!onBranches(p[0], p[1])) continue;
       const d = Math.min(...BAKED.map(b => dist(p, b) * 1.15), ...used.map(u => dist(p, u)), 1);
       if (d > bestD) { bestD = d; best = p; }
