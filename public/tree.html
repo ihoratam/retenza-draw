@@ -25,6 +25,10 @@
   .c-tl { left: -46px; top: -34px; width: 400px; } .c-tr { right: -40px; top: -48px; width: 360px; }
   .c-bl { left: -50px; bottom: -46px; width: 430px; } .c-br { right: -46px; bottom: -36px; width: 420px; }
 
+  #snd { position: fixed; top: 12px; left: 14px; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(10,16,36,.72); border: 1px solid rgba(255,255,255,.14); }
+  #snd button { background: none; border: 0; font-size: 17px; padding: 0 2px; cursor: pointer; line-height: 1; }
+  #snd input { width: 90px; accent-color: #f5c76a; }
+  @media (max-width: 900px) { #snd { top: 8px; left: 8px; padding: 5px 8px; } #snd input { width: 60px; } }
   .tHead { position: absolute; left: 0; right: 0; top: 6px; text-align: center; pointer-events: none; }
   .tHead h1 { margin: 0; font-size: 34px; font-weight: 800; color: #fff; line-height: 1.12; letter-spacing: -.6px; text-shadow: 0 3px 14px rgba(0,0,0,.45); }
   .tHead h1 span { background: linear-gradient(95deg, #c9b2ff, #8d6bff 70%, #7a5cf5); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -248,5 +252,23 @@
 <script src="treeconfig.js"></script>
 <script src="treegeo.js"></script>
 <script src="tree.js"></script>
+<div id="snd"><button type="button" id="mute" title="Музика">&#128266;</button><input id="vol" type="range" min="0" max="100" step="1" title="Гучність музики"></div>
+<script>
+// background music: quiet by default; browsers let it start only after the first click or key
+(function () {
+  var song = new Audio('tree-music.m4a'); song.loop = true; song.preload = 'none';
+  var vol = parseFloat(localStorage.getItem('treeVol')); if (!(vol >= 0 && vol <= 1)) vol = 0.15;
+  var muted = localStorage.getItem('treeMuted') === '1';
+  var $ = function (id) { return document.getElementById(id); };
+  function play() { song.volume = vol; if (muted || !vol) return song.pause(); if (song.paused) { var p = song.play(); if (p) p.catch(function () {}); } }
+  function ui() { $('mute').textContent = muted || !vol ? '\u{1F507}' : '\u{1F50A}'; $('vol').value = Math.round(vol * 100); }
+  $('mute').onclick = function () { muted = !muted; localStorage.setItem('treeMuted', muted ? '1' : '0'); $('mute').blur(); ui(); play(); };
+  $('vol').oninput = function (e) { vol = e.target.value / 100; muted = false; localStorage.setItem('treeVol', vol); localStorage.setItem('treeMuted', '0'); ui(); play(); };
+  $('vol').onchange = function () { $('vol').blur(); };
+  document.addEventListener('pointerdown', function (e) { if (!e.target.closest('#snd')) play(); });
+  document.addEventListener('keydown', play);
+  ui(); play();
+})();
+</script>
 </body>
 </html>
