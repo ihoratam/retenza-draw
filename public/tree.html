@@ -46,9 +46,10 @@
   .tree > svg.shape { width: 100%; height: 100%; display: block; overflow: visible; }
   .treeBox.armed { cursor: crosshair; }
   .treeBox.over .tree { filter: drop-shadow(0 0 18px rgba(251,191,36,.45)); }
-  .o { position: absolute; width: 12%; aspect-ratio: 1; transform: translate(-50%, -50%); animation: pop .5s cubic-bezier(.3,1.6,.5,1); }
+  .o { position: absolute; width: 14%; aspect-ratio: 1; transform: translate(-50%, -50%); animation: pop .5s cubic-bezier(.3,1.6,.5,1); }
   .o svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
   @keyframes pop { from { transform: translate(-50%, -50%) scale(0); } }
+  .sparkle circle { animation: tw 1.8s ease-in-out infinite; }
   .lights circle { animation: tw 2.4s ease-in-out infinite; }
   @keyframes tw { 50% { opacity: .35; } }
   .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 60; padding: 10px 16px; border-radius: 12px; background: #1f2547; border: 1px solid rgba(255,255,255,.18); color: #fff; font-size: 14px; max-width: 90vw; }
@@ -91,7 +92,9 @@
   <radialGradient id="gBlue" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#93c5fd"/><stop offset=".55" stop-color="#2f5fd0"/><stop offset="1" stop-color="#172554"/></radialGradient>
   <radialGradient id="gGreen" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#86efac"/><stop offset=".55" stop-color="#1fa14f"/><stop offset="1" stop-color="#14532d"/></radialGradient>
   <radialGradient id="gRed" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fca5a5"/><stop offset=".55" stop-color="#d82c3c"/><stop offset="1" stop-color="#7f1d1d"/></radialGradient>
-  <linearGradient id="gTree" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8a4f"/><stop offset="1" stop-color="#0f4a2b"/></linearGradient>
+  <linearGradient id="gTree" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fa563"/><stop offset="1" stop-color="#145c34"/></linearGradient>
+  <linearGradient id="gShade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".05"/><stop offset=".5" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>
+  <radialGradient id="gGlow"><stop offset="0" stop-color="#fde68a" stop-opacity=".35"/><stop offset="1" stop-color="#fde68a" stop-opacity="0"/></radialGradient>
   <linearGradient id="gStar" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4b0"/><stop offset="1" stop-color="#e0a21a"/></linearGradient>
   <clipPath id="cBall"><circle cx="20" cy="29" r="17"/></clipPath>
 </defs></svg>
