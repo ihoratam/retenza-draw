@@ -10,7 +10,7 @@
 
   // is the point (fractions of the tree picture) on the branches?
   const onTree = (fx, fy) => { if (fy < 0.17 || fy > 0.88) return false; return Math.abs(fx - 0.52) <= 0.05 + (fy - 0.12) / 0.76 * 0.36 - 0.03; };
-  const scaleFor = n => (0.86 + 0.14 * Math.min(1, n / 80)).toFixed(3);
+  const scaleFor = n => (0.6 + 0.4 * Math.min(1, n / 40)).toFixed(3);
 
   function layout() {
     const w = data.orn.length;
@@ -40,7 +40,7 @@
 
   function paint() {
     // ornaments
-    $('tree').style.transform = `scale(${scaleFor(data.orn.length)})`;
+    $('tree').style.transform = `scale(${scaleFor(data.orn.length + data.wish.length + data.thanks.length)})`;
     const have = new Set([...document.querySelectorAll('#ornLayer .o')].map(e => e.dataset.id));
     data.orn.forEach(o => { if (!have.has(o.id)) { const d = document.createElement('div'); d.className = 'o'; d.dataset.id = o.id; d.style.left = o.x * 100 + '%'; d.style.top = o.y * 100 + '%'; d.title = o.name || ''; d.innerHTML = ART(o.type); $('ornLayer').appendChild(d); } });
     $('cnt').textContent = T('{n} ornaments · every contribution matters', { n: data.orn.length });
