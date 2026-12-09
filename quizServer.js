@@ -396,7 +396,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
 
   // ---------- Christmas tree: ornaments, wishes garland, thanks board ----------
   const saveTree = () => persist('tree', tree);
-  const ORN = ['rp-gold', 'star', 'ball-blue', 'bow', 'snow', 'ball-green', 'ball-red', 'ball-stripe', 'gift', 'rp-purple'];
+  const ORN = ['rp-purple', 'star', 'stripe', 'bow', 'snow', 'rp-gold', 'ball', 'gift'];
   const hits = new Map(); // simple limit: 30 additions a minute from one address
   const slow = req => { const k = String(req.get('x-forwarded-for') || req.ip).split(',')[0].trim(), n = (hits.get(k) || []).filter(t => Date.now() - t < 60000); n.push(Date.now()); hits.set(k, n); return n.length > 30; };
   app.get('/api/tree', (req, res) => res.json({ active: !!settings.treeActive, orn: tree.orn, wish: tree.wish.slice(-200), thanks: tree.thanks.slice(-100) }));
