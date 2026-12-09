@@ -75,6 +75,7 @@
   .treeBox { position: relative; }
   .tree { position: absolute; inset: 0; transform-origin: 50% 100%; transition: transform 1.4s cubic-bezier(.25,1.2,.4,1); }
   .baseSnow { position: absolute; left: 4%; right: 4%; bottom: 0; height: 6%; opacity: .75; background: radial-gradient(ellipse 50% 60% at 50% 70%, #f6f8ff 0, #dfe6fb 55%, rgba(200,212,245,0) 100%); pointer-events: none; z-index: 2; border-radius: 50%; }
+  .starGlow { position: absolute; left: 41.5%; top: 8%; width: 22%; aspect-ratio: 1; background: radial-gradient(circle, rgba(255,214,120,.55) 0, rgba(255,200,100,.18) 45%, transparent 70%); pointer-events: none; animation: tw 3s ease-in-out infinite; }
   .shake { position: absolute; inset: 0; transform-origin: 50% 100%; }
   .shake.go { animation: shake .7s ease-in-out; }
   @keyframes shake { 0%,100% { transform: none; } 15% { transform: rotate(-1.4deg) translateX(-3px); } 35% { transform: rotate(1.2deg) translateX(3px); } 55% { transform: rotate(-.8deg); } 75% { transform: rotate(.5deg); } }
@@ -187,8 +188,6 @@
   <path d="M0 88Q200 50 420 82T820 70T1180 86T1600 64V150H0Z" fill="url(#gSnow)"/>
   <path d="M0 120Q260 94 520 114T1000 104T1600 116V150H0Z" fill="#f3f6ff" opacity=".92"/>
 </svg>
-<img class="corner cTL" src="img/branch-tl.png" alt="" aria-hidden="true">
-<img class="corner cTR" src="img/branch-tl.png" alt="" aria-hidden="true">
 <a class="brand" id="home" href="/" title="All games"><img src="logo.png" alt=""><span>Retenza <span class="gradient-text">Games</span></span></a>
 <div class="langTop" data-picker></div>
 <div id="app"><p class="muted" style="text-align:center;padding:80px">Loading…</p></div>
