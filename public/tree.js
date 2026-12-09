@@ -26,7 +26,6 @@
   };
   const ART = t => (SVG[t] || `<img src="img/o2-${IMG[t] || 'red'}.webp" alt="" draggable="false">`);
   const SPARK = c => `<svg class="sp ${c}" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0C11 7 13 9 20 10 13 11 11 13 10 20 9 13 7 11 0 10 7 9 9 7 10 0Z" fill="currentColor"/></svg>`;
-  const GRID = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.3"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1.3"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1.3"/><rect x="9" y="9" width="5.5" height="5.5" rx="1.3"/></svg>';
   const HEART = '<svg class="hrt" viewBox="0 0 32 30" aria-hidden="true"><path d="M16 27.5S3 19.6 3 10.6C3 6.4 6.2 3.2 10.1 3.2c2.5 0 4.6 1.3 5.9 3.3 1.3-2 3.4-3.3 5.9-3.3C25.8 3.2 29 6.4 29 10.6c0 9-13 16.9-13 16.9z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>';
   const EMPTY = '<svg viewBox="0 0 150 110" aria-hidden="true"><g fill="none" stroke="#b49a78" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><rect x="62" y="40" width="54" height="54" rx="6" transform="rotate(12 89 67)" fill="#f1e5cf"/><rect x="34" y="22" width="58" height="58" rx="6" transform="rotate(-10 63 51)" fill="#f6ecd9"/><path d="M63 62s-11-7-11-14c0-3.3 2.6-5.6 5.5-5.6 2.3 0 4.3 1.4 5.5 3.3 1.2-1.9 3.2-3.3 5.5-3.3 2.9 0 5.5 2.3 5.5 5.6 0 7-11 14-11 14z"/><path d="M108 18l5-10M119 27l9-5M100 14l-1-11"/></g></svg>';
 
@@ -351,10 +350,6 @@
       busy = false;
     };
   }
-  function bigView(kind) {
-    if (kind === 'wish') { const { m } = modal(`<h3>${esc(T('All wishes'))}</h3><div class="bigGrid">${[STARTER, ...data.wish].map(w => wishCard(w)).join('')}</div>`, true); fitText(m); }
-    else { const { m } = modal(`<h3>${esc(T('All thanks'))}</h3><div class="bigGrid">${data.thanks.slice().reverse().map((t, i) => thanksCard(t, 'rot' + (i % 4))).join('')}</div>`, true); fitText(m); }
-  }
   // ---------- page ----------
   function layout() {
     const cell = i => { const [x0, x1] = PAL_X[i % 5], [y0, y1] = PAL_Y[(i / 5) | 0]; return `left:${x0 - 62}px;top:${y0 - 382}px;width:${x1 - x0}px;height:${y1 - y0}px`; };
@@ -363,7 +358,7 @@
     <img class="corner c-tl" src="img/br-tl.webp" alt=""><img class="corner c-tr" src="img/br-tr.webp" alt=""><img class="corner c-bl" src="img/br-bl.webp" alt=""><img class="corner c-br" src="img/br-br.webp" alt="">
     <div class="tHead"><h1>Christmas Tree <span>RP</span></h1><p>${esc(T('Decorate our shared tree, add a wish to the garland and leave thanks to colleagues on the holiday board'))} 💛</p></div>
     <section class="gar" aria-label="${esc(T('Garland of wishes'))}">
-      <div class="gHead"><h2 class="lab">${SPARK('hd')}${esc(T('Garland of wishes'))}</h2><div class="gNav" id="gNav" style="display:flex;gap:6px;align-items:center"><button class="mini" id="gPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="gPg"></span><button class="mini" id="gNext" aria-label="${esc(T('Next'))}">▶</button><button class="mini allBtn" id="gAll" title="${esc(T('All wishes'))}">${GRID}${esc(T('All'))}</button></div></div>
+      <div class="gHead"><h2 class="lab">${SPARK('hd')}${esc(T('Garland of wishes'))}</h2><div class="gNav" id="gNav" style="display:flex;gap:6px;align-items:center"><button class="mini" id="gPrev" aria-label="${esc(T('Previous'))}">◀</button><span class="pgLbl" id="gPg"></span><button class="mini" id="gNext" aria-label="${esc(T('Next'))}">▶</button></div></div>
       <div class="gList" id="gList"></div>
     </section>
     <section class="palPanel"><img class="palIco" src="img/o2-rp-gold.webp" alt=""><h3>${esc(T('Tree ornaments'))}</h3><p class="subt">${esc(T('Drag an ornament onto the tree, or pick one and tap the tree'))}</p>
@@ -422,7 +417,6 @@
     $('ornLayer').addEventListener('click', e => { const o = e.target.closest('.o.can'); if (o && !moving && !picked) ornMenu(o.dataset.id); });
     $('gPrev').onclick = () => { gPage--; paintGarlands(); }; $('gNext').onclick = () => { gPage++; paintGarlands(); };
     $('bPrev').onclick = () => { bPage--; paintBoard(); }; $('bNext').onclick = () => { bPage++; paintBoard(); };
-    $('gAll').onclick = () => bigView('wish');
     $('app').addEventListener('click', e => {
       const a = e.target.closest('[data-add]'); if (a) return form(a.dataset.add);
       const c = e.target.closest('.wcard,.tCard'); if (c && c.dataset.id) openCard(c.dataset.k, c.dataset.id);
