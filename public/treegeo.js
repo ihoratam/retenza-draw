@@ -27,7 +27,8 @@
   const A = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const DIST = MAP.stages.map(s => Uint8Array.from(s.d, c => A.indexOf(c)));
 
-  const stageOf = n => { let s = 0; CFG.STAGES.forEach((t, i) => { if (n >= t.from) s = i; }); return s; };
+  // the picture for n ornaments; `floor` is the size the tree already reached because it filled up before its count (it never shrinks below that)
+  const stageOf = (n, floor = 0) => { let s = 0; CFG.STAGES.forEach((t, i) => { if (n >= t.from) s = i; }); return Math.min(CFG.STAGES.length - 1, Math.max(s, floor || 0)); };
   const dims = s => { const H = CFG.STAGES[s].h * CFG.BOX.h; return { W: H * MAP.stages[s].ar, H }; };
   const sizeOf = (s, type, v, n) => CFG.S0 * CFG.STAGES[s].size * (CFG.TYPE[type] || 1) * (CFG.TOP + (CFG.BOTTOM - CFG.TOP) * v) * (n > CFG.CROWD ? Math.max(0.72, Math.sqrt(CFG.CROWD / n)) : 1);
   function behindGifts(s, u, v, size) {
@@ -66,15 +67,16 @@
     return { u: (l + r) / 2 + Math.sin(k * 2.399963) * (r - l) / 2 * 0.78, v };
   }
   // place a new ornament: near (u, v) when given, otherwise on the spiral; looser spacing only when the tree is full
-  function place(list, type, u, v, n) {
-    const s = stageOf(n), aim = u == null ? spiral(s, list.length) : { u, v };
-    for (const gap of [CFG.GAP, 0.8, 0.7, 0.6]) { const p = snap(s, list, aim.u, aim.v, type, n, null, gap); if (p) return p; }
+  // strict: only the normal spacing (used to decide that the tree should grow rather than squeeze ornaments together)
+  function place(list, type, u, v, n, floor, strict) {
+    const s = stageOf(n, floor), aim = u == null ? spiral(s, list.length) : { u, v };
+    for (const gap of strict ? [CFG.GAP] : [CFG.GAP, 0.8, 0.7, 0.6]) { const p = snap(s, list, aim.u, aim.v, type, n, null, gap); if (p) return p; }
     return null;
   }
   // after the tree changed (grew, shrank, an ornament left): keep every ornament where it is if it still fits,
   // otherwise move it to the nearest free spot. Older ornaments keep their places first.
-  function settle(list, n) {
-    const s = stageOf(n), done = []; let moved = 0;
+  function settle(list, n, floor) {
+    const s = stageOf(n, floor), done = []; let moved = 0;
     for (const o of list) {
       const size = sizeOf(s, o.type, o.v, n);
       if (!(onTree(s, o.u, o.v, size) && clear(s, done, o.u, o.v, size, n, o.id, CFG.KEEP))) {

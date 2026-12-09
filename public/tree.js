@@ -42,7 +42,7 @@
     if (!r.ok) { const e = new Error(T(j.error || 'Something went wrong')); e.state = j; throw e; }
     return j;
   }
-  const adopt = d => { data = { active: true, admin: !!d.admin, orn: d.orn, wish: d.wish, thanks: d.thanks }; };
+  const adopt = d => { data = { active: true, admin: !!d.admin, stage: d.stage, orn: d.orn, wish: d.wish, thanks: d.thanks }; };
   // the biggest font that fits the card without cutting words
   function fitText(root) {
     root.querySelectorAll('[data-fit]').forEach(card => {
@@ -156,6 +156,8 @@
   const G = window.TreeGeo, GC = G.CFG, GIFT_SCALE = GC.GIFTS.scale;
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   let stageNow = null, growing = false;
+  // the server says which picture the tree has (it can grow early when it filled up); the count alone is the fallback
+  const stageFor = () => (data.stage != null ? data.stage : G.stageOf(data.orn.length));
   // where a stage's picture stands in the tree box (percent): bottom centre, its own height and proportions
   const rectOf = s => { const { W, H } = G.dims(s); return { left: (GC.BOX.w - W) / 2 / GC.BOX.w * 100, top: (GC.BOX.h - H) / GC.BOX.h * 100, width: W / GC.BOX.w * 100, height: H / GC.BOX.h * 100 }; };
   const setRect = (el, r) => { el.style.left = r.left + '%'; el.style.top = r.top + '%'; el.style.width = r.width + '%'; el.style.height = r.height + '%'; };
@@ -179,7 +181,7 @@
     have.forEach(e => e.remove());
   }
   function paintTree(animateIds) {
-    const n = data.orn.length, s = G.stageOf(n);
+    const n = data.orn.length, s = stageFor();
     if (stageNow == null || (calm() && s !== stageNow)) { setStage(s); paintOrnaments(s, animateIds); }
     else if (s !== stageNow) grow(stageNow, s, animateIds);
     else if (!growing) paintOrnaments(s, animateIds);
@@ -211,7 +213,7 @@
       a.classList.remove('on'); a.style.transform = `scale(${hb / ha})`;
       setRect($('tree'), rectOf(to)); $('gifts').style.transform = `scale(${GIFT_SCALE[to]})`; dress(to);
       paintOrnaments(to, up ? animateIds : null);
-      setTimeout(() => { a.classList.add('still'); a.style.transform = ''; void a.offsetWidth; a.classList.remove('still'); growing = false; paintOrnaments(G.stageOf(data.orn.length)); }, 1450);
+      setTimeout(() => { a.classList.add('still'); a.style.transform = ''; void a.offsetWidth; a.classList.remove('still'); growing = false; paintOrnaments(stageFor()); }, 1450);
       if (up) setTimeout(() => sparkle(to), 1250);
     }, up ? 420 : 0);
   }
@@ -255,6 +257,13 @@
   }
   // where an ornament would land under the pointer: shown as a soft preview on the branches
   const treeUV = (x, y) => { const r = $('tree').getBoundingClientRect(); return { u: (x - r.left) / r.width, v: (y - r.top) / r.height, inside: x >= r.left - 8 && x <= r.right + 8 && y >= r.top && y <= r.bottom + 8 }; };
+  // the picture is full (people's own choices can fill it before its count): a drop on the tree still counts,
+  // the server grows the tree to the next picture and hangs the ornament near this point
+  function growDrop(x, y, type) {
+    if (moving || !type) return null; const p = treeUV(x, y); if (!p.inside) return null;
+    if (stageNow >= G.CFG.STAGES.length - 1 || G.place(data.orn, type, null, null, data.orn.length + 1, stageNow, true)) return null;
+    return { u: Math.min(1, Math.max(0, p.u)), v: Math.min(1, Math.max(0, p.v)) };
+  }
   function aimAt(x, y, type) {
     const a = $('aim'), p = treeUV(x, y), n = data.orn.length + (moving ? 0 : 1), s = stageNow;
     const q = p.inside && type ? G.snap(s, data.orn, Math.min(1, Math.max(0, p.u)), Math.min(1, Math.max(0, p.v)), type, n, moving) : null;
@@ -369,7 +378,7 @@
       <div class="empty" id="bEmpty">${EMPTY}<p>${esc(T('Your warm words for colleagues will appear here.'))}</p></div>
       <div class="bGrid" id="tNotes"></div>
       <button class="bSide bPrevS" id="bPrev" aria-label="${esc(T('Previous'))}">‹</button><button class="bSide bNextS" id="bNext" aria-label="${esc(T('Next'))}">›</button>
-      <div class="bNav" id="bNav"><span class="pgLbl" id="bPg"></span><button class="bAllLink" id="bAll">${esc(T('All thanks'))} →</button></div>
+      <div class="bNav" id="bNav"><span class="pgLbl" id="bPg"></span></div>
       <button class="addThanks" id="addThanks" data-add="thanks"><b>+</b> ${esc(T('Add thanks'))}</button></section></div>`;
     wire(); fit(); repaint();
     // the light snow of the other pages: on the wide scene it falls over the background picture, behind the tree and the panels
@@ -393,7 +402,7 @@
           document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
           cancelAnimationFrame(raf); raf = 0; document.body.classList.remove('dragging');
           if (ghost) ghost.remove(); ghost = null; if (!picked) box.classList.remove('armed');
-          if (moved) { const at = ev.type === 'pointerup' ? aimAt(ev.clientX, ev.clientY, t) : null; unaim(); if (at) place(t, at); } else select(t);
+          if (moved) { const at = ev.type === 'pointerup' ? aimAt(ev.clientX, ev.clientY, t) || growDrop(ev.clientX, ev.clientY, t) : null; unaim(); if (at) place(t, at); } else select(t);
         };
         document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
       });
@@ -406,14 +415,14 @@
     $('tree').addEventListener('click', e => {
       if (!picked && !moving) return;
       e.stopPropagation();
-      const at = aimAt(e.clientX, e.clientY, typeNow());
+      const at = aimAt(e.clientX, e.clientY, typeNow()) || growDrop(e.clientX, e.clientY, typeNow());
       if (!at) return toast(T('Pick a spot on the branches'));
       if (moving) doMove(at); else place(picked, at);
     }, true);
     $('ornLayer').addEventListener('click', e => { const o = e.target.closest('.o.can'); if (o && !moving && !picked) ornMenu(o.dataset.id); });
     $('gPrev').onclick = () => { gPage--; paintGarlands(); }; $('gNext').onclick = () => { gPage++; paintGarlands(); };
     $('bPrev').onclick = () => { bPage--; paintBoard(); }; $('bNext').onclick = () => { bPage++; paintBoard(); };
-    $('gAll').onclick = () => bigView('wish'); $('bAll').onclick = () => bigView('thanks');
+    $('gAll').onclick = () => bigView('wish');
     $('app').addEventListener('click', e => {
       const a = e.target.closest('[data-add]'); if (a) return form(a.dataset.add);
       const c = e.target.closest('.wcard,.tCard'); if (c && c.dataset.id) openCard(c.dataset.k, c.dataset.id);
@@ -434,7 +443,7 @@
       }
       if (!d.active) return location.reload();
       if (busy || moving || document.querySelector('.modal')) return;
-      const sig = x => JSON.stringify([x.orn.map(o => o.id + o.u + o.v), x.wish.map(w => w.id + w.text + w.color + w.name), x.thanks.map(t => t.id + t.text + t.to + t.color + t.magnet + t.name)]);
+      const sig = x => JSON.stringify([x.stage, x.orn.map(o => o.id + o.u + o.v), x.wish.map(w => w.id + w.text + w.color + w.name), x.thanks.map(t => t.id + t.text + t.to + t.color + t.magnet + t.name)]);
       if (sig(d) !== sig(data)) { adopt(d); repaint(); }
     } catch (e) { console.error(e); if (first) $('app').innerHTML = `<p class="muted" style="text-align:center;padding:80px">${esc(T('Something went wrong'))}</p>`; }
   }

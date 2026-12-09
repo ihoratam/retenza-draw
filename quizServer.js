@@ -91,12 +91,12 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     quizzes = Array.isArray(q) ? q : []; results = Array.isArray(r) ? r : []; settings = s && typeof s === 'object' ? s : {};
     await addSeeds();
     const t = await store.get('tree');
-    if (t && typeof t === 'object') tree = { orn: t.orn || [], wish: t.wish || [], thanks: t.thanks || [] };
+    if (t && typeof t === 'object') tree = { orn: t.orn || [], wish: t.wish || [], thanks: t.thanks || [], floor: t.floor || 0 };
     // the earlier draft added made-up example cards (marked by a tiny "at" value): the activity starts clean
     tree.wish = tree.wish.filter(x => x.at > 1e9); tree.thanks = tree.thanks.filter(x => x.at > 1e9);
     // ornaments from the single-picture tree had (x, y) in its 612 x 680 box, where the picture took the middle 82.3 % of the width
     for (const o of tree.orn) if (o.u == null) { o.u = Math.min(1, Math.max(0, ((o.x ?? 0.5) - 0.0886) / 0.8229)); o.v = o.y ?? 0.5; delete o.x; delete o.y; delete o.slotId; }
-    TreeGeo.settle(tree.orn, tree.orn.length); // anything off the branches of the current picture or too close to another one moves a little
+    TreeGeo.settle(tree.orn, tree.orn.length, tree.floor); // anything off the branches of the current picture or too close to another one moves a little
     await persist('tree', tree);
     for (const { quizId, ...x } of (await store.get('attempts')) || []) {
       const q = quizzes.find(z => z.id === quizId);
@@ -410,7 +410,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   const MAGNETS = ['star', 'tree', 'bow', 'snow', 'candy', 'bell', 'bauble', 'ginger'];
   // The tree grows through five pictures with the number of ornaments; public/treegeo.js knows their branches and
   // decides where an ornament may hang (the page uses the same file to show where it will land).
-  let tree = { orn: [], wish: [], thanks: [] };
+  let tree = { orn: [], wish: [], thanks: [], floor: 0 }; // floor: the picture the tree reached early because it was full
   const saveTree = () => persist('tree', tree);
   const newId = () => crypto.randomBytes(6).toString('hex');
   const ownerOf = req => str(req.get('x-owner'), 40);
@@ -419,7 +419,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   const num = v => (typeof v === 'number' && isFinite(v) && v >= 0 && v <= 1 ? v : null);
   const hits = new Map(); // simple limit: 40 changes a minute from one address
   const slow = req => { const k = String(req.get('x-forwarded-for') || req.ip).split(',')[0].trim(), n = (hits.get(k) || []).filter(t => Date.now() - t < 60000); n.push(Date.now()); hits.set(k, n); return n.length > 40; };
-  const treeState = req => ({ active: !!settings.treeActive, admin: isAdmin(req), orn: tree.orn.map(o => pub(req, o)), wish: tree.wish.map(w => pub(req, w)), thanks: tree.thanks.map(t => pub(req, t)) });
+  const treeState = req => ({ active: !!settings.treeActive, admin: isAdmin(req), stage: TreeGeo.stageOf(tree.orn.length, tree.floor), orn: tree.orn.map(o => pub(req, o)), wish: tree.wish.map(w => pub(req, w)), thanks: tree.thanks.map(t => pub(req, t)) });
   const closed = (req, res) => { if (!settings.treeActive) { res.status(403).json({ error: 'This page is closed right now' }); return true; } if (slow(req)) { res.status(429).json({ error: 'Too fast. Wait a little' }); return true; } return false; };
   const find = (req, res, kind) => {
     const list = tree[kind], i = list ? list.findIndex(x => x.id === req.params.id) : -1;
@@ -445,11 +445,19 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     if (!ORN.includes(b.type)) return res.status(400).json({ error: 'Something went wrong' });
     if (tree.orn.length >= 600) return res.status(400).json({ error: 'No more room here' });
     const n = tree.orn.length + 1, u = num(b.u), v = num(b.v);
-    const next = JSON.parse(JSON.stringify(tree.orn));
-    TreeGeo.settle(next, n); // the tree may just have grown: older ornaments keep their places first
-    const p = TreeGeo.place(next, b.type, u == null || v == null ? null : u, v, n);
+    // the tree may just have grown: older ornaments keep their places first. When people's own choices left no free spot
+    // on this picture before its count, the tree grows to the next picture right away instead of refusing the ornament.
+    let next = null, p = null, floor = tree.floor || 0;
+    for (;;) {
+      next = JSON.parse(JSON.stringify(tree.orn));
+      TreeGeo.settle(next, n, floor);
+      const s = TreeGeo.stageOf(n, floor), last = s >= TreeGeo.CFG.STAGES.length - 1;
+      p = TreeGeo.place(next, b.type, u == null || v == null ? null : u, v, n, floor, !last); // ornaments are never squeezed while the tree can still grow
+      if (p || s >= TreeGeo.CFG.STAGES.length - 1) break;
+      floor = s + 1;
+    }
     if (!p) return res.status(409).json({ error: 'No more room here', ...treeState(req) });
-    await change(req, res, () => { tree.orn = next; tree.orn.push({ id: newId(), type: b.type, u: p.u, v: p.v, owner: ownerOf(req), at: Date.now() }); });
+    await change(req, res, () => { tree.floor = floor; tree.orn = next; tree.orn.push({ id: newId(), type: b.type, u: p.u, v: p.v, owner: ownerOf(req), at: Date.now() }); });
   });
   // move one ornament: nothing grows
   app.post('/api/tree/orn/:id/move', json, async (req, res) => {
@@ -457,7 +465,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const i = find(req, res, 'orn'); if (i == null) return;
     const u = num(req.body && req.body.u), v = num(req.body && req.body.v);
     if (u == null || v == null) return res.status(400).json({ error: 'Something went wrong' });
-    const o = tree.orn[i], n = tree.orn.length, s = TreeGeo.stageOf(n);
+    const o = tree.orn[i], n = tree.orn.length, s = TreeGeo.stageOf(n, tree.floor);
     const p = TreeGeo.snap(s, tree.orn, u, v, o.type, n, o.id);
     if (!p) return res.status(409).json({ error: 'This spot was just taken', ...treeState(req) });
     await change(req, res, () => { o.u = p.u; o.v = p.v; });
@@ -466,7 +474,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   app.delete('/api/tree/orn/:id', async (req, res) => {
     if (closed(req, res)) return;
     const i = find(req, res, 'orn'); if (i == null) return;
-    await change(req, res, () => { tree.orn.splice(i, 1); TreeGeo.settle(tree.orn, tree.orn.length); });
+    await change(req, res, () => { tree.orn.splice(i, 1); TreeGeo.settle(tree.orn, tree.orn.length, tree.floor); });
   });
   const color = v => (CARD_COLORS.includes(v) ? v : 'cream');
   const MAKE = {
@@ -495,8 +503,8 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     });
   }
   // host only: start the tree again (wishes and thanks stay) or the whole activity
-  app.post('/api/tree/reset-tree', guard, async (req, res) => change(req, res, () => { tree.orn = []; }));
-  app.post('/api/tree/reset-all', guard, async (req, res) => change(req, res, () => { tree = { orn: [], wish: [], thanks: [] }; }));
+  app.post('/api/tree/reset-tree', guard, async (req, res) => change(req, res, () => { tree.orn = []; tree.floor = 0; }));
+  app.post('/api/tree/reset-all', guard, async (req, res) => change(req, res, () => { tree = { orn: [], wish: [], thanks: [], floor: 0 }; }));
 
   return init().then(warmMedia); // loading goes on in the background, the site opens at once
 };
