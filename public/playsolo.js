@@ -4,6 +4,7 @@ const KEY = 'qaid:' + quizId;
 let pid = localStorage.getItem('qpid');
 if (!pid) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('qpid', pid); }
 let aid = null, timerId = null, cur = null, picked = null, busy = false;
+const prefetched = new Set();
 const screen = () => $('screen');
 const setScreen = h => { screen().innerHTML = h; };
 
@@ -56,6 +57,8 @@ async function loadQuestion() {
   if (q.done) return showEnd(q);
   cur = q; picked = null; busy = false;
   renderQuestion(q);
+  // load the next question's clip in the background, after this one has had a head start, so it plays at once
+  if (q.next && !prefetched.has(q.next)) { const u = q.next; prefetched.add(u); setTimeout(() => fetch(u).then(r => r.blob()).catch(() => prefetched.delete(u)), 3000); }
 }
 
 function renderQuestion(q) {
@@ -96,7 +99,7 @@ function renderQuestion(q) {
       if (clockOn || cur !== q) return;
       fetch('/api/play/attempt/' + aid + '/started', { method: 'POST' }).then(r => r.json()).then(d => runClock(d.timeLeft != null ? d.timeLeft : q.time)).catch(() => runClock(q.time));
     };
-    safety = setTimeout(go, 10000); // if the sound never starts, the clock starts anyway
+    safety = setTimeout(go, 40000); // if the sound never starts (very slow connection), the clock starts anyway; a broken clip starts it at once
     startMedia(q.media, go);
   } else { startMedia(q.media); runClock(q.timeLeft); }
 }

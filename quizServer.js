@@ -293,8 +293,10 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     if (q.type === 'choice') return Number.isInteger(value) && value === q.correct;
     return typeof value === 'string' && q.answers.some(a => norm(a) === norm(value));
   }
-  // with a clip, the answer clock starts when the sound really starts (the browser tells us); if it never does, after 12 s anyway
-  const clockOf = (a, q) => { if (q.media && !a.t0 && a.shownAt && Date.now() - a.shownAt > 12000) a.t0 = a.shownAt + 12000; };
+  // with a clip, the answer clock starts when the sound really starts (the browser tells us); if it never does, after 40 s anyway
+  // (a slow connection may need a while to load a video; the browser starts the clock at once if the clip fails)
+  const CLIP_WAIT = 40000;
+  const clockOf = (a, q) => { if (q.media && !a.t0 && a.shownAt && Date.now() - a.shownAt > CLIP_WAIT) a.t0 = a.shownAt + CLIP_WAIT; };
   app.get('/api/play/attempt/:aid/question', (req, res) => {
     const a = attempts.get(req.params.aid);
     if (!a) return res.status(404).json({ error: 'Session expired' });
@@ -304,7 +306,9 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     clockOf(a, q);
     const tr = translator(req.query.lang);
     res.json({ index: a.qi + 1, total: a.quiz.questions.length, type: q.type, text: tr(q.text), image: q.image, options: q.options && q.options.map(tr), time: q.time, media: q.media || null, kind: q.kind || '',
-      timeLeft: a.t0 ? Math.max(0, Math.ceil(q.time - (Date.now() - a.t0) / 1000)) : q.time, clockStarted: !!a.t0 });
+      timeLeft: a.t0 ? Math.max(0, Math.ceil(q.time - (Date.now() - a.t0) / 1000)) : q.time, clockStarted: !!a.t0,
+      // the next question's uploaded clip, so the browser can load it while this question is on screen (the file name says nothing)
+      next: (() => { const n = a.quiz.questions[a.qi + 1], u = n && n.media && n.media.url; return u && u.startsWith('/media/') ? u : null; })() });
   });
   app.post('/api/play/attempt/:aid/started', (req, res) => {
     const a = attempts.get(req.params.aid);

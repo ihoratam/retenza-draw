@@ -68,13 +68,14 @@ function startMedia(m, onStarted) {
           let d; try { d = JSON.parse(ev.data); } catch { return; }
           const st = d.event === 'onStateChange' ? d.info : (d.event === 'infoDelivery' && d.info ? d.info.playerState : undefined);
           if (st === 1) { if (!ytPlayAt) ytPlayAt = Date.now(); fireStart(); }
+          // the video cannot be played here (removed, private, embedding not allowed): do not keep the player waiting
+          if (d.event === 'onError') { clearInterval(tick); if (!box.querySelector('.clipErr')) box.insertAdjacentHTML('afterbegin', '<div class="listen clipErr">' + tr('The clip could not be loaded.') + '</div>'); fireStart(); }
         };
         window.addEventListener('message', onMsg);
       }
       ytPlayAt = 0;
       const hs = setInterval(() => { const f = $('ytf'); if (!f || started) return clearInterval(hs); try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch {} }, 400);
       setTimeout(() => clearInterval(hs), 8000);
-      setTimeout(fireStart, 6000); // if the player never reports, do not hold the clock any longer
       // when the excerpt is over, hide the player so nobody can see what comes next or the suggested videos
       if (dur) box._t = setTimeout(() => { cb.classList.add('ended'); const f = $('ytf'); if (f) f.src = 'about:blank'; }, dur * 1000 + 1500);
       const t0 = Date.now() + 1200; // the player needs a moment to start
@@ -90,13 +91,15 @@ function startMedia(m, onStarted) {
     }
     const el = $('mel'); if (!el) return;
     if (!el.src) el.src = m.url;
-    el.onerror = () => { clearInterval(tick); if (!box.querySelector('.clipErr')) box.insertAdjacentHTML('afterbegin', '<div class="listen clipErr">' + tr('The clip could not be loaded.') + '</div>'); };
+    el.onerror = () => { clearInterval(tick); if (!box.querySelector('.clipErr')) box.insertAdjacentHTML('afterbegin', '<div class="listen clipErr">' + tr('The clip could not be loaded.') + '</div>'); fireStart(); };
+    el.preload = 'auto';
     const seek = () => { if (start) el.currentTime = start; };
     if (el.readyState >= 1) seek(); else el.addEventListener('loadedmetadata', seek, { once: true });
     el.onended = () => { clearInterval(tick); ui('done', 0, 0); };
-    el.addEventListener('playing', fireStart, { once: true });
+    // the clock starts when the sound really moves on, not when the browser merely says it plays (it may still be loading)
+    const moved = () => { if (el.currentTime > start + 0.15) { el.removeEventListener('timeupdate', moved); fireStart(); } };
+    el.addEventListener('timeupdate', moved);
     const run = () => {
-      fireStart();
       tick = setInterval(() => {
         const end = m.end || (isFinite(el.duration) ? el.duration : 0), total = end > start ? end - start : 0;
         if (m.end && el.currentTime >= m.end) { el.pause(); clearInterval(tick); ui('done', total, total); return; }
