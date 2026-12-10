@@ -84,7 +84,9 @@ async function showList() {
         <button id="tLink" class="btn-primary small">Copy link</button>
         <span class="muted" style="margin-left:auto">${(tree.orn || []).length} ornaments &middot; ${(tree.wish || []).length} wishes &middot; ${(tree.thanks || []).length} thanks</span>
         <button id="tClear" class="btn-ghost small">Clear the tree</button>
-        <button id="tReset" class="btn-ghost small danger">Reset everything</button></div></div>
+        <button id="tManage" class="btn-ghost small">Manage wishes &amp; thanks</button>
+        <button id="tReset" class="btn-ghost small danger">Reset everything</button></div>
+      <div id="tList" class="tList" hidden></div></div>
     <div class="panel card" style="margin-top:24px"><div class="sectT">Background music</div>
       <div class="bgmRow">${st.bgm ? `<audio controls preload="none" src="${st.bgm}"></audio><button id="bgmDel" class="btn-ghost small danger">Remove</button>` : '<span class="muted">No background music. Upload a track if you want one.</span>'}
         <label class="btn-primary small upl">${st.bgm ? 'Replace track' : 'Upload track'}<input id="bgmFile" type="file" accept="audio/*" hidden></label></div>
@@ -100,6 +102,19 @@ async function showList() {
   $('cLink').onclick = async () => { const l = location.origin + '/gifts.html'; await copyText(l); toast('Link copied: ' + l); };
   $('cRes').onclick = () => showResults('gift-catcher', 'Gift Catcher');
   $('tToggle').onchange = async e => { try { await api('POST', '/api/tree/active', { active: e.target.checked }); toast(e.target.checked ? 'The page is now open' : 'The page is now closed'); } catch (err) { toast(err.message, true); } showList(); };
+  // the host removes single wishes or thanks (the page itself lets each author change only their own)
+  const paintTreeList = () => {
+    const row = (kind, it) => `<div class="tItem"><div class="tTxt">${kind === 'thanks' ? `<b>To ${esc(it.to)}:</b> ` : ''}${esc(it.text)}${it.name ? ` <span class="muted">&mdash; ${esc(it.name)}</span>` : ''}</div>
+      <button class="btn-ghost small danger" data-del="${kind}" data-id="${esc(it.id)}">Delete</button></div>`;
+    const sect = (title, kind, list) => `<div class="tSect"><div class="sectT">${title} (${list.length})</div>${list.length ? list.slice().reverse().map(it => row(kind, it)).join('') : '<div class="muted">Nothing yet</div>'}</div>`;
+    $('tList').innerHTML = sect('Wishes', 'wish', tree.wish || []) + sect('Thanks', 'thanks', tree.thanks || []);
+    $('tList').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      const kind = b.dataset.del, it = (tree[kind] || []).find(x => x.id === b.dataset.id);
+      if (!it || !confirm(`Delete this ${kind === 'wish' ? 'wish' : 'thank-you'}?\n\n"${it.text}"`)) return;
+      try { await api('DELETE', `/api/tree/${kind}/${encodeURIComponent(it.id)}`); tree[kind] = tree[kind].filter(x => x.id !== it.id); paintTreeList(); toast('Deleted'); } catch (err) { toast(err.message, true); }
+    });
+  };
+  $('tManage').onclick = () => { const l = $('tList'); l.hidden = !l.hidden; if (!l.hidden) paintTreeList(); };
   $('tClear').onclick = async () => { if (!confirm('Remove all ornaments from the tree? Wishes and thanks stay.')) return; try { await api('POST', '/api/tree/reset-tree'); toast('The tree is clear'); } catch (err) { toast(err.message, true); } showList(); };
   $('tReset').onclick = async () => { if (!confirm('Erase everything on the Christmas Tree page: ornaments, wishes and thanks? This cannot be undone.')) return; try { await api('POST', '/api/tree/reset-all'); toast('The Christmas Tree page is reset'); } catch (err) { toast(err.message, true); } showList(); };
   $('tLink').onclick = async () => { const l = location.origin + '/tree.html'; await copyText(l); toast('Link copied: ' + l); };

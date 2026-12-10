@@ -420,7 +420,8 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   const hits = new Map(); // simple limit: 40 changes a minute from one address
   const slow = req => { const k = String(req.get('x-forwarded-for') || req.ip).split(',')[0].trim(), n = (hits.get(k) || []).filter(t => Date.now() - t < 60000); n.push(Date.now()); hits.set(k, n); return n.length > 40; };
   const treeState = req => ({ active: !!settings.treeActive, admin: isAdmin(req), stage: TreeGeo.stageOf(tree.orn.length, tree.floor), orn: tree.orn.map(o => pub(req, o)), wish: tree.wish.map(w => pub(req, w)), thanks: tree.thanks.map(t => pub(req, t)) });
-  const closed = (req, res) => { if (!settings.treeActive) { res.status(403).json({ error: 'This page is closed right now' }); return true; } if (slow(req)) { res.status(429).json({ error: 'Too fast. Wait a little' }); return true; } return false; };
+  const closed = (req, res) => { if (isAdmin(req)) return false; // the host may tidy up even while the page is closed
+    if (!settings.treeActive) { res.status(403).json({ error: 'This page is closed right now' }); return true; } if (slow(req)) { res.status(429).json({ error: 'Too fast. Wait a little' }); return true; } return false; };
   const find = (req, res, kind) => {
     const list = tree[kind], i = list ? list.findIndex(x => x.id === req.params.id) : -1;
     if (i < 0) { res.status(404).json({ error: 'Not found' }); return null; }
