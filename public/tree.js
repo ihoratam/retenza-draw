@@ -369,7 +369,7 @@
       <canvas class="shed" id="shed" aria-hidden="true"></canvas>
       <div class="gifts" id="gifts" aria-hidden="true"><img class="drift" src="img/drift.webp" alt=""><img class="gf g1" src="img/gift-blue.webp" alt=""><img class="gf g2" src="img/gift-sky.webp" alt=""><img class="gf g3" src="img/gift-green.webp" alt=""><img class="gf g4" src="img/gift-cream.webp" alt=""></div></div>
       <div class="info"><b class="t1">${esc(T('The tree grows with our team'))} ✨</b><div class="cnt" id="cnt"></div></div></div>
-    <section class="board" aria-label="${esc(T('Board of thanks'))}"><span class="legShadow"></span><img class="bFrame" src="img/board.webp" alt="" draggable="false"><img class="legSnow" src="img/drift.webp" alt=""><span class="legTint"></span><div class="bTitle"><h3>${esc(T('Board of thanks'))}${HEART}</h3><p>${esc(T('Leave warm words for colleagues'))}</p></div>
+    <section class="board" aria-label="${esc(T('Board of thanks'))}"><span class="legShadow" style="left:-50px;top:626px"></span><span class="legShadow" style="left:346px;top:626px"></span><img class="bFrame" src="img/board.webp" alt="" draggable="false"><div class="bTitle"><h3>${esc(T('Board of thanks'))}${HEART}</h3><p>${esc(T('Leave warm words for colleagues'))}</p></div>
       <div class="empty" id="bEmpty">${EMPTY}<p>${esc(T('Your warm words for colleagues will appear here.'))}</p></div>
       <div class="bGrid" id="tNotes"></div>
       <button class="bSide bPrevS" id="bPrev" aria-label="${esc(T('Previous'))}">‹</button><button class="bSide bNextS" id="bNext" aria-label="${esc(T('Next'))}">›</button>

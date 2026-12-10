@@ -143,11 +143,9 @@
   /* ---------- board of thanks (the frame, title and button are on the picture) ---------- */
   /* the board stands a little farther back: smaller (scaled around the frame's top right corner, so it moves away from the tree), its legs end above the tree's base */
   .board { position: absolute; left: 1158px; top: 150px; width: 436px; height: 530px; color: #3b2a1c; transform-origin: -62.3px -88.8px; transform: translate(67px, 69px) scale(.74); }
-  /* the board stands in a snow bank (the same drift as under the tree): the leg tips sink into it, a soft shadow lies under it */
-  .legSnow { position: absolute; left: -110px; top: 596px; width: 656px; height: auto; pointer-events: none; user-select: none; }
-  /* the same drift shape tinted with the landscape's blue, so it does not look whiter than the snow around it */
-  .legTint { position: absolute; left: -110px; top: 596px; width: 656px; aspect-ratio: 1400 / 204; pointer-events: none; background: linear-gradient(180deg, rgba(150,165,235,.38), rgba(95,110,200,.5)); -webkit-mask: url(img/drift.webp) center / 100% 100% no-repeat; mask: url(img/drift.webp) center / 100% 100% no-repeat; }
-  .legShadow { position: absolute; left: -70px; top: 640px; width: 576px; height: 60px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(16,24,64,.45), rgba(16,24,64,.18) 60%, transparent); }
+  /* the leg tips sink softly into the snow of the landscape (they fade out), with a faint shadow where they stand */
+  .bFrame { -webkit-mask-image: linear-gradient(180deg, #000 93.2%, transparent 97.6%); mask-image: linear-gradient(180deg, #000 93.2%, transparent 97.6%); }
+  .legShadow { position: absolute; width: 130px; height: 30px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(22,30,80,.38), rgba(22,30,80,.14) 60%, transparent); }
   .bFrame { position: absolute; left: -62.3px; top: -88.8px; width: 563.6px; height: auto; pointer-events: none; user-select: none; filter: drop-shadow(0 16px 24px rgba(0,0,0,.5)); }
   .board .bTitle { position: absolute; left: 18px; top: 12px; right: 70px; }
   .board .bTitle h3 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 31px; font-weight: 900; color: #1f1a17; letter-spacing: -.4px; }
@@ -222,7 +220,7 @@
     body.treePage { overflow: auto; }
     #sceneBg { display: block; z-index: -1; }
     .stage { position: relative; left: auto; bottom: auto; width: 100%; height: auto; transform: none; padding: 26px 14px 60px; display: flex; flex-direction: column; gap: 22px; overflow-x: hidden; }
-    .plate, .corner, .bFrame, .snowBg, .legSnow, .legTint, .legShadow { display: none; }
+    .plate, .corner, .bFrame, .snowBg, .legShadow { display: none; }
     .board { transform: none; }
     .palPanel h3, .palPanel .subt, .palNote, .board .bTitle, .board .tag { position: static; }
     .palIco { left: 16px; top: 14px; width: 40px; height: 40px; } .palPanel h3 { margin-left: 50px; font-size: 22px; } .palPanel .subt { margin: 8px 0 0; font-size: 14px; } .palNote { margin-top: 10px; font-size: 14px; }
