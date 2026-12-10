@@ -24,10 +24,14 @@
   .c-tl { left: -46px; top: -34px; width: 400px; } .c-tr { right: -40px; top: -48px; width: 360px; }
   .c-bl { left: -50px; bottom: -46px; width: 430px; } .c-br { right: -46px; bottom: -36px; width: 420px; }
 
-  #snd { position: fixed; top: 12px; left: 14px; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(10,16,36,.72); border: 1px solid rgba(255,255,255,.14); }
+  /* top left: back to the list of all activities, then the music */
+  #topL { position: fixed; top: 12px; left: 14px; z-index: 50; display: flex; align-items: center; gap: 8px; }
+  #home { padding: 6px 12px 6px 8px; border-radius: 12px; background: rgba(10,16,36,.72); border: 1px solid rgba(255,255,255,.14); font-size: 15px; transition: background .2s; }
+  #home:hover { background: rgba(30,38,70,.85); } #home img { width: 24px; height: 24px; }
+  #snd { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(10,16,36,.72); border: 1px solid rgba(255,255,255,.14); }
   #snd button { background: none; border: 0; font-size: 17px; padding: 0 2px; cursor: pointer; line-height: 1; }
   #snd input { width: 90px; accent-color: #f5c76a; }
-  @media (max-width: 900px) { #snd { top: 8px; left: 8px; padding: 5px 8px; } #snd input { width: 60px; } body.treePage .tHead { padding-top: 34px; } }
+  @media (max-width: 900px) { #topL { top: 8px; left: 8px; gap: 6px; } #home { padding: 5px 8px; font-size: 13px; } #home img { width: 20px; height: 20px; } #snd { padding: 5px 8px; } #snd input { width: 60px; } body.treePage .tHead { padding-top: 34px; } }
   .stage > .snow { position: absolute; inset: 0; z-index: auto; }
   .stage > .snow i { animation-name: sceneSnow; }
   @keyframes sceneSnow { to { transform: translateY(960px); } }
@@ -269,7 +273,7 @@
 <script src="treeconfig.js"></script>
 <script src="treegeo.js"></script>
 <script src="tree.js"></script>
-<div id="snd"><button type="button" id="mute" title="Музика">&#128266;</button><input id="vol" type="range" min="0" max="100" step="1" title="Гучність музики"></div>
+<div id="topL"><a id="home" class="brand" href="/" title="Усі активності"><img src="logo.png" alt=""><span>Retenza <span class="gradient-text">Games</span></span></a><div id="snd"><button type="button" id="mute" title="Музика">&#128266;</button><input id="vol" type="range" min="0" max="100" step="1" title="Гучність музики"></div></div>
 <script>
 // background music: quiet by default; browsers let it start only after the first click or key
 (function () {
