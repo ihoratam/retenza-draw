@@ -111,9 +111,9 @@
       const xs = big ? (n === 1 ? [266] : [172, 397]) : (n === 1 ? [272] : n === 2 ? [188, 356] : [106, 272, 438]);
       const c = cord(y0, sag); let html = c.svg; // sag here is the share of the string shown
       list.forEach((it, i) => {
-        const x = xs[i], cy = c.y(x), top = cy + (size === 'small' ? 7 : 11), rot = [-2.4, 1.8, -1.2][i % 3], style = `left:${x - w / 2}px;top:${top.toFixed(1)}px;width:${w}px;height:${h}px;transform:rotate(${rot}deg)`;
+        const x = xs[i], cy = c.y(x), top = cy + (size === 'small' ? 13 : 18), rot = [-2.4, 1.8, -1.2][i % 3], style = `left:${x - w / 2}px;top:${top.toFixed(1)}px;width:${w}px;height:${h}px;transform:rotate(${rot}deg)`;
         html += it.add ? `<button type="button" class="addCard${big ? '' : ' small'}" data-add="wish" style="${style}"><b>+</b>${esc(T('Add a wish'))}</button>` : wishCard(it.c, (big ? '' : size) + (it.c.id === lastNew ? ' drop' : ''), style);
-        html += `<img class="pin${size === 'small' ? ' small' : ''}" src="img/pin.webp" alt="" draggable="false" style="left:${x}px;top:${(cy - (size === 'small' ? 11 : 15)).toFixed(1)}px;transform:rotate(${rot}deg)">`;
+        html += `<img class="pin${size === 'small' ? ' small' : ''}" src="img/pin.webp" alt="" draggable="false" style="left:${x}px;top:${(cy - (size === 'small' ? 9 : 13)).toFixed(1)}px;transform:rotate(${rot}deg)">`;
       });
       return `<div style="position:absolute;inset:0">${html}</div>`;
     };
