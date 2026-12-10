@@ -113,7 +113,7 @@
       list.forEach((it, i) => {
         const x = xs[i], cy = c.y(x), top = cy + (size === 'small' ? 6 : 4), rot = [-2.4, 1.8, -1.2][i % 3], style = `left:${x - w / 2}px;top:${top.toFixed(1)}px;width:${w}px;height:${h}px;transform:rotate(${rot}deg)`;
         html += it.add ? `<button type="button" class="addCard${big ? '' : ' small'}" data-add="wish" style="${style}"><b>+</b>${esc(T('Add a wish'))}</button>` : wishCard(it.c, (big ? '' : size) + (it.c.id === lastNew ? ' drop' : ''), style);
-        html += `<img class="pin${size === 'small' ? ' small' : ''}" src="img/pin.webp" alt="" draggable="false" style="left:${x}px;top:${(cy - (size === 'small' ? 13 : 19)).toFixed(1)}px;transform:rotate(${rot}deg)">`;
+        html += `<img class="pin${size === 'small' ? ' small' : ''}" src="img/pin.webp" alt="" draggable="false" style="left:${x}px;top:${(cy - (size === 'small' ? 19 : 28)).toFixed(1)}px;transform:rotate(${rot}deg)">`;
       });
       return `<div style="position:absolute;inset:0">${html}</div>`;
     };
