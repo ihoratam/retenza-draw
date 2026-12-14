@@ -8,7 +8,7 @@ const COLORS = [['#dc2626', '#fbbf24'], ['#16a34a', '#fef3c7'], ['#6366f1', '#f9
 let W = 760, H = 720, left = 0;
 
 let state = 'menu';            // menu | ready | play | over
-let x = FIELD / 2, face = 1, score = 0, lives = LIVES, items = [], pops = [], token = null, overAt = 0, last = 0, time = 0, next = 0, hurt = 0;
+let x = FIELD / 2, face = 1, score = 0, lives = LIVES, items = [], pops = [], token = null, overAt = 0, last = 0, time = 0, next = 0, hurt = 0, idle = 0, anchor = 0;
 let player = { name: localStorage.getItem('sname') || '' };
 const snow = [], held = { left: false, right: false };
 
@@ -74,7 +74,7 @@ async function newRun() {
   begun = true; playSong(); // the music starts with the game (right in the Start click, so the browser allows sound)
   try { token = (await api('/api/game/gifts/start', player)).token; }
   catch (e) { return panel(`<p class="waitMsg">${esc(T(e.message))}</p>`); }
-  x = FIELD / 2; score = 0; lives = LIVES; items = []; pops = []; time = 0; next = 0; hurt = 0; state = 'ready';
+  x = FIELD / 2; score = 0; lives = LIVES; items = []; pops = []; time = 0; next = 0; hurt = 0; idle = 0; anchor = x; state = 'ready';
   held.left = held.right = false;
   document.body.classList.add('playing');
   if (document.activeElement) document.activeElement.blur();
@@ -95,9 +95,12 @@ async function finish() {
 }
 
 function spawn() {
-  const bad = Math.random() < Math.min(.45, .2 + time / 300);
+  // standing still does not pay: after two seconds on one spot, coal and icicles fall right on Santa
+  const camping = idle > 2;
+  const bad = Math.random() < (camping ? .7 : Math.min(.45, .2 + time / 300));
   const kind = bad ? (Math.random() < .5 ? 'coal' : 'ice') : (Math.random() < .12 ? 'retenza' : 'gift');
-  items.push({ kind, x: 30 + Math.random() * (FIELD - 60), y: -40, v: (190 + time * 3.2) * (.85 + Math.random() * .3), c: Math.floor(Math.random() * COLORS.length) });
+  const at = bad && camping ? Math.max(30, Math.min(FIELD - 30, x + (Math.random() - .5) * 40)) : 30 + Math.random() * (FIELD - 60);
+  items.push({ kind, x: at, y: -40, v: (190 + time * 3.2) * (.85 + Math.random() * .3), c: Math.floor(Math.random() * COLORS.length) });
 }
 
 function update(dt) {
@@ -108,6 +111,8 @@ function update(dt) {
   time += dt; hurt = Math.max(0, hurt - dt);
   if (dir) face = dir;
   x = Math.max(34, Math.min(FIELD - 34, x + dir * SPEED * dt));
+  // "standing still" = not leaving a small spot (wiggling on one place or pushing against the wall counts too)
+  if (Math.abs(x - anchor) > 70) { anchor = x; idle = 0; } else idle += dt;
   next -= dt;
   if (next <= 0) { spawn(); next = Math.max(.34, .85 - time / 150); }
   items.forEach(it => {
