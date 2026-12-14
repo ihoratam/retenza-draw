@@ -25,6 +25,7 @@ function join() {
 }
 // after a connection drop / server restart, re-enter the room automatically
 socket.on('connect', () => { if (joinedAs) { $('messages').innerHTML = ''; socket.emit('join', { ...joinedAs, pid }); } });
+socket.on('closed', () => { joinedAs = null; Music.setPlaying(false); alert(T('The game is closed right now. Ask the host to open it, then reload this page.')); });
 socket.on('joined', ({ id }) => { me = id; $('login').hidden = true; $('game').hidden = false; });
 
 // ---------- tools ----------

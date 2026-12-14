@@ -41,7 +41,7 @@ const upload = async (url, file) => {
 // ===================== quiz list =====================
 async function showList() {
   quiz = null;
-  const [list, st, santa, gifts, tree] = await Promise.all([fetch('/api/quizzes').then(r => r.json()), fetch('/api/settings').then(r => r.json()).catch(() => ({})), fetch('/api/game/santa').then(r => r.json()).catch(() => ({})), fetch('/api/game/gifts').then(r => r.json()).catch(() => ({})), fetch('/api/tree').then(r => r.json()).catch(() => ({}))]);
+  const [list, st, santa, gifts, tree, draw] = await Promise.all([fetch('/api/quizzes').then(r => r.json()), fetch('/api/settings').then(r => r.json()).catch(() => ({})), fetch('/api/game/santa').then(r => r.json()).catch(() => ({})), fetch('/api/game/gifts').then(r => r.json()).catch(() => ({})), fetch('/api/tree').then(r => r.json()).catch(() => ({})), fetch('/api/game/draw').then(r => r.json()).catch(() => ({ active: true }))]);
   $('app').innerHTML = `
     ${storageMode === 'files' && !/^(localhost|127\.)/.test(location.hostname) ? '<div class="warnBox"><b>Temporary storage.</b> Quizzes, results and uploaded files are kept on the server&rsquo;s temporary disk and will be lost when the service restarts or is updated. Connect a database (the DATABASE_URL setting) to keep them for good. Until then, download results (CSV) and use Export.</div>' : ''}
     <div class="pageHead"><div><h1>Your quizzes</h1>
@@ -61,6 +61,12 @@ async function showList() {
         <button class="btn-ghost small danger" data-act="del" data-id="${q.id}">Delete</button></div></div>`).join('')
       : '<p class="muted">No quizzes yet. Create the first one.</p>'}
     <div class="qrow2 card" style="margin-top:24px">
+      <div class="qtitle">Draw &amp; Guess<span class="badge ${draw.active ? 'on' : 'off'}">${draw.active ? 'Active' : 'Hidden'}</span></div>
+      <div class="qmeta">Team game with a room code &middot; when hidden, it disappears from the list of activities and nobody new can join (the host with the admin code still can)</div>
+      <div class="qbar">
+        <label class="switch"><input type="checkbox" id="dToggle" ${draw.active ? 'checked' : ''}><span class="sl"></span></label>
+        <button id="dLink" class="btn-primary small">Copy link</button></div></div>
+    <div class="qrow2 card" style="margin-top:12px">
       <div class="qtitle">Santa Flight<span class="badge ${santa.active ? 'on' : 'off'}">${santa.active ? 'Active' : 'Inactive'}</span></div>
       <div class="qmeta">Mini game &middot; fly between the obstacles &middot; unlimited attempts, the best result counts</div>
       <div class="qbar">
@@ -95,6 +101,8 @@ async function showList() {
       ? '<p class="hint" style="margin-top:16px">Tip: use Export to keep a backup of a quiz. While the storage is temporary, quizzes created here can be reset when the service restarts; Import restores them.</p>'
       : '<p class="hint" style="margin-top:16px">Storage: database. Quizzes, images, clips, uploaded files and results are saved permanently.</p>'}`;
 
+  $('dToggle').onchange = async e => { try { await api('POST', '/api/game/draw/active', { active: e.target.checked }); toast(e.target.checked ? 'The game is now shown' : 'The game is now hidden'); } catch (err) { toast(err.message, true); } showList(); };
+  $('dLink').onclick = async () => { const l = location.origin + '/draw.html'; await copyText(l); toast('Link copied: ' + l); };
   $('gToggle').onchange = async e => { try { await api('POST', '/api/game/santa/active', { active: e.target.checked }); toast(e.target.checked ? 'The game is now open' : 'The game is now closed'); } catch (err) { toast(err.message, true); } showList(); };
   $('gLink').onclick = async () => { const l = location.origin + '/santa.html'; await copyText(l); toast('Link copied: ' + l); };
   $('gRes').onclick = () => showResults('santa-flight', 'Santa Flight');

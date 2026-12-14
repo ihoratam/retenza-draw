@@ -22,7 +22,7 @@
     <p>Pick an activity, enter your name and a room code, and play together with your team.</p>
   </div>
   <div class="tiles">
-    <a class="tile" href="draw.html">
+    <a class="tile" href="draw.html" id="drawTile" hidden>
       <div class="tIcon">&#9998;</div>
       <h2>Draw &amp; Guess</h2>
       <p>One person draws, the others guess. Whoever guesses draws next.</p>
@@ -32,6 +32,7 @@
   <div id="hubQuizzes" class="hubQuizzes" hidden><div class="label">Open quizzes</div><div id="hubList" class="tiles"></div></div>
 </div>
 <script>
+fetch('/api/game/draw').then(r => r.json()).then(g => { if (g.active) document.getElementById('drawTile').hidden = false; }).catch(() => { document.getElementById('drawTile').hidden = false; });
 fetch('/api/game/santa').then(r => r.json()).then(g => {
   if (g.active) document.querySelector('.tiles').insertAdjacentHTML('beforeend', '<a class="tile" href="santa.html"><div class="tIcon">&#127877;</div><h2>Santa Flight</h2><p>Fly between the icicles and the trees. Space or tap.</p><div class="tFoot"><span>Best result counts</span><b>Start &rarr;</b></div></a>');
 }).catch(() => {});

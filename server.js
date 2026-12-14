@@ -141,6 +141,12 @@ io.on('connection', socket => {
     name = String(name || '').trim().slice(0, 20);
     code = String(code || '').trim().toUpperCase().slice(0, 12);
     if (!name || !code) return;
+    // the host can hide the game from the Dashboard; then only the host (admin code) and players already in a room get in
+    const host = !!ADMIN_CODE && String(admin || '') === ADMIN_CODE;
+    if (!host && app.locals.drawOpen && !app.locals.drawOpen()) {
+      const ex = rooms.get(code), back = ex && pid && ([...ex.players.values()].some(p => p.pid === pid) || ex.away.has(pid));
+      if (!back) return socket.emit('closed');
+    }
     let r = rooms.get(code);
     if (!r) {
       r = { code, players: new Map(), phase: 'lobby', lang: 'ru', round: 0, history: [], timer: null, away: new Map() };

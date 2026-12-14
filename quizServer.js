@@ -401,6 +401,13 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     });
   }
   // sanity limits: one obstacle takes about a second; presents never give more than a few points per second
+  // Draw & Guess has no results here, only the switch that shows or hides it (shown unless the host hid it)
+  app.locals.drawOpen = () => settings.drawActive !== false;
+  app.get('/api/game/draw', (req, res) => res.json({ active: app.locals.drawOpen() }));
+  app.post('/api/game/draw/active', guard, json, async (req, res) => {
+    const prev = settings.drawActive; settings.drawActive = !!(req.body && req.body.active);
+    try { await saveSettings(); res.json({ active: settings.drawActive }); } catch (e) { settings.drawActive = prev; fail(res, e); }
+  });
   miniGame('santa', 'santa-flight', 'santaActive', sec => sec / 0.9 + 1);
   miniGame('gifts', 'gift-catcher', 'giftsActive', sec => sec * 7 + 30);
 
