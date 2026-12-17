@@ -7,7 +7,12 @@ const app = express();
 const server = http.createServer(app);
 // Faster dead-connection detection so closed tabs disappear from the list within ~9s
 const io = new Server(server, { maxHttpBufferSize: 1e6, pingInterval: 7000, pingTimeout: 9000 });
-app.use(express.static('public'));
+// music and pictures are kept by the browser, so a returning visitor does not download them again
+// (Render's free plan counts every byte sent; give a file a new name when its content changes)
+app.use(express.static('public', { setHeaders(res, file) {
+  if (/\.(m4a|mp3)$/i.test(file)) res.set('Cache-Control', 'public, max-age=604800');
+  else if (/\.(webp|jpe?g|png|svg|ico)$/i.test(file)) res.set('Cache-Control', 'public, max-age=86400');
+} }));
 
 // Game length = number of pictures (turns). The first drawer is the admin who starts; whoever guesses a picture draws the next one.
 const DEFAULT_PICTURES = 15;

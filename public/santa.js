@@ -220,7 +220,7 @@ $('box').addEventListener('pointerdown', e => { if (state === 'ready' || state =
 
 // ---------- background music: 10% by default; browsers may hold sound back until the first click or key ----------
 const START_AT = 33;
-const song = new Audio('music.mp3');
+const song = new Audio('music.m4a');
 let vol = parseFloat(localStorage.getItem('santaVol5')); if (!(vol >= 0 && vol <= 1)) vol = 0.1;
 let muted = localStorage.getItem('santaMuted') === '1';
 song.addEventListener('loadedmetadata', () => { song.currentTime = START_AT; }, { once: true });

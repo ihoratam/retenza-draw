@@ -222,7 +222,7 @@ $('box').addEventListener('pointerdown', e => { if (state === 'ready' || state =
 // ---------- background music: 10% by default; it starts when the player presses Start ----------
 let begun = false;
 const START_AT = 33;
-const song = new Audio('music.mp3');
+const song = new Audio('music.m4a');
 let vol = parseFloat(localStorage.getItem('giftsVol')); if (!(vol >= 0 && vol <= 1)) vol = 0.1;
 let muted = localStorage.getItem('giftsMuted') === '1';
 song.addEventListener('loadedmetadata', () => { song.currentTime = START_AT; }, { once: true });

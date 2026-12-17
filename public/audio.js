@@ -1,6 +1,6 @@
-// Background music from a local file (public/music.mp3), started automatically when a round starts.
+// Background music from a local file (public/music.m4a), started automatically when a round starts.
 const Music = (() => {
-  const FILE = 'music.mp3';
+  const FILE = 'music.m4a';
   const START_AT = 33;   // seconds: where the track starts when the game begins
   let volume = 0.1; // default 10%
   try { const v = parseFloat(localStorage.getItem('vol3')); if (v >= 0 && v <= 1) volume = v; } catch (e) {}
