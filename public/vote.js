@@ -54,7 +54,6 @@ const ava = (p, cls = 'ava') => p.photo ? `<img class="${cls}" src="${esc(p.phot
 const HUES = [[99, 102, 241], [236, 72, 153], [20, 184, 166], [245, 158, 11], [139, 92, 246], [14, 165, 233], [34, 197, 94], [239, 68, 68]];
 const hue = g => HUES[[...(g || '-')].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length].join(',');
 const deptMark = g => esc((g || '?').replace(/\b(Department|Team)\b/gi, '').replace(/&/g, ' ').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '·');
-const MEDAL = `<svg class="medal" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset=".55" stop-color="#f59e0b"/><stop offset="1" stop-color="#b45309"/></linearGradient><linearGradient id="rb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#c084fc"/></linearGradient></defs><path d="M20 4h10l6 18h-10zM44 4H34l-6 18h10z" fill="url(#rb)"/><circle cx="32" cy="40" r="19" fill="url(#mg)"/><circle cx="32" cy="40" r="13.5" fill="none" stroke="#fff7d6" stroke-opacity=".55" stroke-width="2"/><path d="M32 31.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="#fff7d6"/></svg>`;
 const ICON_SEARCH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
 const countWord = (n, kind) => lang === 'en' ? n + ' ' + (kind === 'p' ? (n === 1 ? 'colleague' : 'colleagues') : (n === 1 ? 'team' : 'teams'))
   : n + ' ' + (kind === 'p' ? (lang === 'ru' ? plural(n, 'коллега', 'коллеги', 'коллег') : plural(n, 'колега', 'колеги', 'колег')) : (lang === 'ru' ? plural(n, 'команда', 'команды', 'команд') : plural(n, 'команда', 'команди', 'команд')));
@@ -69,7 +68,7 @@ async function api(path, body) {
   if (!r.ok) throw new Error(d.error || T('Щось пішло не так'));
   return d;
 }
-const head = () => `<div class="head"><div class="glow"></div>${MEDAL}<span class="pill"><i></i>${esc(periodName().toUpperCase())}</span><h1 class="gradient-text">${title()}</h1>
+const head = () => `<div class="head"><div class="eyebrow"><i></i>${esc(periodName())}<i></i></div><h1>${title()}</h1>
   <p class="sub muted">${esc(T('sub', { when: T(cfg.mode === 'year' ? 'цього року' : 'цього місяця'), max: cfg.max, votes: T(plural(cfg.max, 'голос', 'голоси', 'голосів')) }))}</p></div>`;
 
 async function init() {
@@ -134,7 +133,7 @@ function draw() {
   const card = (p, i) => { const done = used.includes(p.id);
     return `<div class="cand${done ? ' done' : ''}" style="animation-delay:${Math.min(i, 12) * 25}ms"><div class="avWrap">${ava(p)}${done ? '<span class="tick">✓</span>' : ''}</div>
       <div class="nm">${esc(p.name)}</div><div class="dp">${esc(p.title || '')}</div>
-      ${done ? `<div class="ok">${T('✓ Зараховано')}</div>` : left > 0 ? `<button class="voteBtn" data-v="${p.id}"><span>♥</span>${T('Проголосувати')}</button>` : '<div class="ok off"></div>'}</div>`; };
+      ${done ? `<div class="ok">${T('✓ Зараховано')}</div>` : left > 0 ? `<button class="voteBtn" data-v="${p.id}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>${T('Проголосувати')}</button>` : '<div class="ok off"></div>'}</div>`; };
   const section = g => {
     const all = groups.get(g), list = all.filter(hit);
     if (!list.length) return '';

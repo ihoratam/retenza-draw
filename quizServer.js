@@ -97,7 +97,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     // ornaments from the single-picture tree had (x, y) in its 612 x 680 box, where the picture took the middle 82.3 % of the width
     for (const o of tree.orn) if (o.u == null) { o.u = Math.min(1, Math.max(0, ((o.x ?? 0.5) - 0.0886) / 0.8229)); o.v = o.y ?? 0.5; delete o.x; delete o.y; delete o.slotId; }
     const v = await store.get('vote');
-    if (v && typeof v === 'object') vote = { people: Array.isArray(v.people) ? v.people : [], votes: Array.isArray(v.votes) ? v.votes : [], seeded: v.seeded || 0 };
+    if (v && typeof v === 'object') vote = { people: Array.isArray(v.people) ? v.people : [], votes: Array.isArray(v.votes) ? v.votes : [], seeded: v.seeded || 0, history: v.history && typeof v.history === 'object' ? v.history : {} };
     // once: the test accounts and the integrator are not candidates (the host can show them again in the dashboard)
     if (!vote.seeded) { vote.seeded = 1; for (const p of vote.people) if (['ihor test ihor test', 'rp test', 'ivan osotov'].includes(p.name.toLowerCase())) p.hidden = true; await persist('vote', vote); }
     TreeGeo.settle(tree.orn, tree.orn.length, tree.floor); // anything off the branches of the current picture or too close to another one moves a little
@@ -746,9 +746,30 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     // equal votes: the one who reached that number first is higher
     const results = [...by].map(([cand, xs]) => ({ ...pubPerson(person(cand) || { id: cand, name: '(видалено)' }), gone: !person(cand), votes: xs.length, reached: Math.max(...xs.map(x => x.at)),
       voters: xs.sort((a, b) => a.at - b.at).map(x => ({ id: x.id, name: nm(x.voter), at: x.at })) })).sort((a, b) => b.votes - a.votes || a.reached - b.reached || a.name.localeCompare(b.name));
-    const periods = [...new Set(vote.votes.map(x => x.period).concat(c.period))].sort().reverse();
+    // months from the old voting (imported totals, no voters): the person is found on our list by name for the photo
+    const hist = (vote.history || {})[period];
+    if (!list.length && Array.isArray(hist)) for (const h of hist) {
+      const p = vote.people.find(x => normName(x.name) === normName(h.name));
+      results.push({ ...pubPerson(p || { id: 'h-' + h.name, name: h.name, dept: h.dept }), dept: h.dept || (p && p.dept) || '', gone: !p || !!p.hidden, votes: h.votes, reached: 0, voters: [], old: true });
+    }
+    results.sort((a, b) => b.votes - a.votes || a.reached - b.reached || a.name.localeCompare(b.name));
+    const periods = [...new Set(vote.votes.map(x => x.period).concat(c.period, Object.keys(vote.history || {})))].sort().reverse();
     const zp = settings.zohoPeople;
-    res.json({ ...c, auth: zohoOn() ? 'zoho' : 'name', zohoPeople: zp && zp.refresh ? { by: zp.by, at: zp.at, last: zSync } : null, zohoReady: zohoOn(), viewing: period, periods, voters: new Set(list.map(x => x.voter)).size, total: list.length, results, people: vote.people.map(adminPerson) });
+    res.json({ ...c, old: !list.length && Array.isArray(hist), auth: zohoOn() ? 'zoho' : 'name', zohoPeople: zp && zp.refresh ? { by: zp.by, at: zp.at, last: zSync } : null, zohoReady: zohoOn(), viewing: period, periods, voters: new Set(list.map(x => x.voter)).size, total: list.length, results, people: vote.people.map(adminPerson) });
+  });
+  // results of past months from the old voting, loaded once from a CSV in the dashboard: { rows: [{ period, name, dept, votes }] }
+  app.post('/api/vote/history', guard, json, async (req, res) => {
+    const rows = Array.isArray(req.body && req.body.rows) ? req.body.rows.slice(0, 20000) : [];
+    const add = {};
+    for (const r of rows) {
+      const period = str(r.period, 7), name = str(r.name, 80), votes = Math.round(Number(r.votes));
+      if (!/^\d{4}(-\d{2})?$/.test(period) || !name || !(votes > 0)) continue;
+      (add[period] = add[period] || []).push({ name, dept: str(r.dept, 80), votes: Math.min(votes, 100000) });
+    }
+    if (!Object.keys(add).length) return res.status(400).json({ error: 'No rows with month, name and votes' });
+    const backup = JSON.stringify(vote.history || {});
+    vote.history = { ...(vote.history || {}), ...add };
+    try { await saveVote(); res.json({ periods: Object.keys(add).sort(), rows: Object.values(add).reduce((a, x) => a + x.length, 0) }); } catch (e) { vote.history = JSON.parse(backup); fail(res, e); }
   });
   app.post('/api/vote/settings', guard, json, async (req, res) => {
     const b = req.body || {}, prev = { ...settings };

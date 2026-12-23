@@ -127,16 +127,28 @@ async function showVotePeople(back) {
 async function showVoteResults(period, back) {
   let v; try { v = await api('GET', '/api/vote/admin' + (period ? '?period=' + encodeURIComponent(period) : '')); } catch (e) { return toast(e.message, true); }
   const fmt = t => new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
-  $('app').innerHTML = `<div class="pageHead"><div><h1>Results</h1><p class="muted">${esc(vPeriodName(v.viewing))} &middot; ${v.voters} people voted &middot; ${v.total} votes</p></div>
+  $('app').innerHTML = `<div class="pageHead"><div><h1>Results</h1><p class="muted">${esc(vPeriodName(v.viewing))} &middot; ${v.old ? `from the old voting &middot; ${v.results.reduce((a, r) => a + r.votes, 0)} votes` : `${v.voters} people voted &middot; ${v.total} votes`}</p></div>
     <div class="headBtns"><select id="rPer" class="input" style="width:auto">${v.periods.map(p => `<option value="${p}"${p === v.viewing ? ' selected' : ''}>${esc(vPeriodName(p))}</option>`).join('')}</select>
-      <button id="rBack" class="btn-ghost">&larr; Back</button>${v.results.length ? '<button id="rCsv" class="btn-ghost">Download CSV</button><button id="rPng" class="btn-primary">Winners picture</button>' : ''}</div></div>
+      <button id="rBack" class="btn-ghost">&larr; Back</button><label class="btn-ghost" style="cursor:pointer" title="CSV with the columns: month (2026-07), name, team, votes">Import past results<input type="file" id="rImp" accept=".csv,text/csv" hidden></label>${v.results.length ? '<button id="rCsv" class="btn-ghost">Download CSV</button><button id="rPng" class="btn-primary">Winners picture</button>' : ''}</div></div>
     ${v.results.length ? `<div class="card" style="overflow:auto"><table class="rtab"><thead><tr><th>#</th><th></th><th>Name</th><th>Department</th><th>Votes</th><th>Who voted</th></tr></thead><tbody>
       ${v.results.map((r, i) => `<tr><td>${i + 1}</td><td style="width:44px">${vAva(r)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.dept)}</td><td><b>${r.votes}</b></td>
-        <td><details><summary class="muted" style="cursor:pointer">${r.voters.length} ${r.voters.length === 1 ? 'person' : 'people'}</summary>
-          ${r.voters.map(x => `<div style="display:flex;gap:8px;align-items:center;margin-top:4px">${esc(x.name)} <span class="muted" style="font-size:11px">${fmt(x.at)}</span><button class="btn-ghost small danger" style="padding:2px 8px" data-dv="${x.id}" data-who="${esc(x.name)}" data-for="${esc(r.name)}">&times;</button></div>`).join('')}</details></td></tr>`).join('')}</tbody></table></div>`
+        <td>${r.old ? '<span class="muted">—</span>' : `<details><summary class="muted" style="cursor:pointer">${r.voters.length} ${r.voters.length === 1 ? 'person' : 'people'}</summary>
+          ${r.voters.map(x => `<div style="display:flex;gap:8px;align-items:center;margin-top:4px">${esc(x.name)} <span class="muted" style="font-size:11px">${fmt(x.at)}</span><button class="btn-ghost small danger" style="padding:2px 8px" data-dv="${x.id}" data-who="${esc(x.name)}" data-for="${esc(r.name)}">&times;</button></div>`).join('')}</details>`}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="muted">No votes for this period yet.</p>'}`;
   $('rBack').onclick = back;
   $('rPer').onchange = e => showVoteResults(e.target.value, back);
+  // past months from the old voting: a CSV with month, name, team, votes (a header row is skipped)
+  $('rImp').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const text = (await f.text()).replace(/^\ufeff/, '');
+      const sep = (text.split('\n')[0].match(/;/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? ';' : text.includes('\t') ? '\t' : ',';
+      const cells = line => { const out = []; let cur = '', q = false; for (const ch of line) { if (ch === '"') q = !q; else if (ch === sep && !q) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map(x => x.trim()); };
+      const rows = text.split(/\r?\n/).filter(Boolean).map(cells).filter(c => /^\d{4}(-\d{2})?$/.test(c[0])).map(c => ({ period: c[0], name: c[1], dept: c[2], votes: +c[3] }));
+      const r = await api('POST', '/api/vote/history', { rows });
+      toast(`Imported ${r.rows} rows: ${r.periods.map(vPeriodName).join(', ')}`); showVoteResults(r.periods[r.periods.length - 1], back);
+    } catch (err) { toast(err.message, true); }
+  };
   $('app').querySelectorAll('[data-dv]').forEach(b => (b.onclick = async () => {
     if (!confirm(`Delete the vote of ${b.dataset.who} for ${b.dataset.for}? They can vote again.`)) return;
     try { await api('DELETE', '/api/vote/votes/' + b.dataset.dv); showVoteResults(v.viewing, back); } catch (e) { toast(e.message, true); }
@@ -144,7 +156,7 @@ async function showVoteResults(period, back) {
   if (!v.results.length) return;
   $('rCsv').onclick = () => {
     const q = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
-    const csv = ['Place,Name,Department,Votes,Voters'].concat(v.results.map((r, i) => [i + 1, r.name, r.dept, r.votes, r.voters.map(x => x.name).join('; ')].map(q).join(','))).join('\n');
+    const csv = ['Place,Name,Department,Votes,Voters'].concat(v.results.map((r, i) => [i + 1, r.name, r.dept, r.votes, (r.voters || []).map(x => x.name).join('; ')].map(q).join(','))).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'votes-' + v.viewing + '.csv'; a.click();
   };
   $('rPng').onclick = () => winnersPicture(v).catch(e => toast(e.message, true));
