@@ -13,33 +13,48 @@ async function api(method, url, body) {
   return d;
 }
 
+// three calm tones in turn (navy, purple, gold); the last slice never repeats the first one's tone
+const TONES = [{ a: '#1b2350', b: '#0d1230', t: '#f5f3ff' }, { a: '#3b1f78', b: '#1d0f42', t: '#f5f3ff' }, { a: '#f3c552', b: '#c98f17', t: '#2a1a00' }];
+const toneOf = (i, n) => TONES[i === n - 1 && n % 3 === 1 ? 1 : i % 3];
 function drawWheel(prizes) {
   if (!cv) return;
   const S = cv.width, R = S / 2, g = cv.getContext('2d'), n = prizes.length;
   g.clearRect(0, 0, S, S);
   g.save(); g.translate(R, R);
-  // the gold rim with lights
-  g.beginPath(); g.arc(0, 0, R - 2, 0, Math.PI * 2); g.fillStyle = '#c99a1e'; g.fill();
-  g.beginPath(); g.arc(0, 0, R - 18, 0, Math.PI * 2); g.fillStyle = '#0b0c14'; g.fill();
-  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; g.beginPath(); g.arc(Math.cos(a) * (R - 10), Math.sin(a) * (R - 10), 4.5, 0, Math.PI * 2); g.fillStyle = i % 2 ? '#fff7d6' : '#fde68a'; g.fill(); }
-  const r = R - 26;
-  if (!n) { g.fillStyle = '#94a3b8'; g.font = '600 30px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('Призів більше немає', 0, -r / 2); g.restore(); return; }
-  g.rotate(rot);
+  // metallic rim
+  const rim = g.createLinearGradient(-R, -R, R, R);
+  rim.addColorStop(0, '#fde68a'); rim.addColorStop(.35, '#c9932a'); rim.addColorStop(.6, '#f7d77a'); rim.addColorStop(1, '#9a6b14');
+  g.beginPath(); g.arc(0, 0, R - 4, 0, Math.PI * 2); g.fillStyle = rim; g.fill();
+  g.beginPath(); g.arc(0, 0, R - 30, 0, Math.PI * 2); g.fillStyle = '#07080f'; g.fill();
+  const r = R - 36;
+  if (!n) { g.fillStyle = '#94a3b8'; g.font = '600 34px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('Призів більше немає', 0, 10); g.restore(); return; }
+  g.save(); g.rotate(rot);
   const seg = Math.PI * 2 / n;
   prizes.forEach((p, i) => {
-    const a0 = -Math.PI / 2 + i * seg, a1 = a0 + seg;
+    const a0 = -Math.PI / 2 + i * seg, a1 = a0 + seg, tn = toneOf(i, n);
     g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, a0, a1); g.closePath();
-    const gr = g.createRadialGradient(0, 0, r * .15, 0, 0, r);
-    gr.addColorStop(0, colorOf(p.id)); gr.addColorStop(1, shade(colorOf(p.id), -0.35));
+    const gr = g.createRadialGradient(0, 0, r * .2, 0, 0, r); gr.addColorStop(0, tn.b); gr.addColorStop(1, tn.a);
     g.fillStyle = gr; g.fill();
-    g.strokeStyle = 'rgba(253,230,138,.55)'; g.lineWidth = 2; g.stroke();
-    // the name along the radius
-    g.save(); g.rotate(a0 + seg / 2); g.fillStyle = '#fff'; g.textAlign = 'right'; g.textBaseline = 'middle';
-    let fs = n > 8 ? 26 : 32; g.font = `800 ${fs}px Montserrat, "Helvetica Neue", Arial, sans-serif`;
-    const maxW = r * .62; while (g.measureText(p.name).width > maxW && fs > 14) { fs--; g.font = `800 ${fs}px Montserrat, "Helvetica Neue", Arial, sans-serif`; }
-    g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 6;
-    g.fillText(p.name, r - 22, 0); g.restore();
+    // labels on the left half are turned over so nothing reads upside down
+    const mid = a0 + seg / 2, flip = Math.cos(mid + rot) < 0;
+    g.save(); g.rotate(mid + (flip ? Math.PI : 0)); g.fillStyle = tn.t; g.textAlign = flip ? 'left' : 'right'; g.textBaseline = 'middle';
+    let fs = 34; const F = s => `800 ${s}px Montserrat, "Helvetica Neue", Arial, sans-serif`; g.font = F(fs);
+    const label = p.name.toUpperCase(), maxW = r * .6;
+    while (g.measureText(label).width > maxW && fs > 16) g.font = F(--fs);
+    g.letterSpacing = '1px';
+    g.fillText(label, flip ? -(r - 34) : r - 34, 0); g.restore();
   });
+  // thin gold dividers
+  g.strokeStyle = 'rgba(247,215,122,.75)'; g.lineWidth = 3;
+  for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i * seg; g.beginPath(); g.moveTo(Math.cos(a) * r * .2, Math.sin(a) * r * .2); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); g.stroke(); }
+  // pegs on the rim, one per divider
+  for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i * seg, x = Math.cos(a) * (R - 17), y = Math.sin(a) * (R - 17);
+    const pg = g.createRadialGradient(x - 3, y - 3, 1, x, y, 10); pg.addColorStop(0, '#fff'); pg.addColorStop(1, '#d4a73a');
+    g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fillStyle = pg; g.fill(); }
+  g.restore();
+  // inner shade for depth
+  const sh = g.createRadialGradient(0, 0, r * .75, 0, 0, r); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.35)');
+  g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fillStyle = sh; g.fill();
   g.restore();
 }
 function shade(hex, k) {
@@ -63,21 +78,19 @@ function render() {
   else if (!s.prizes.length) action = '<p class="note">Усі призи вже розіграно. Дякуємо всім! 🎉</p>';
   else action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><button class="spinBtn" id="spin">Крутити колесо</button>`;
   const open = new Set(s.prizes.map(p => p.id));
+  const cards = s.all.concat(s.prizes.filter(p => p.choice));
   $('app').innerHTML = `
     <div class="head"><div class="eyebrow"><i></i>Retenza · Новий рік<i></i></div><h1>Колесо фортуни</h1>
       <p class="sub">Крутіть колесо та забирайте свій приз. Кожен крутить один раз, а приз, який уже виграли, зникає з колеса.</p></div>
     ${err ? `<p class="err">${esc(err)}</p>` : ''}
-    <div class="stage">
-      <div class="wheelBox">
-        <div class="wheelWrap"><div class="pointer"></div><canvas id="wheel" width="1120" height="1120"></canvas><div class="hubC"><img src="logo.png" alt=""></div></div>
-        ${action}
-      </div>
-      <div class="side">
-        <div class="card panel"><h3>Призи</h3>${s.all.map(p => `<div class="prz${open.has(p.id) ? '' : ' gone'}"><i class="dot" style="background:${colorOf(p.id)}"></i><div><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></div>${p.left > 1 ? `<span class="cnt">×${p.left}</span>` : ''}</div>`).join('')}
-          ${s.prizes.some(p => p.choice) ? `<div class="prz"><i class="dot" style="background:${colorOf(s.prizes.find(p => p.choice).id)}"></i><div><b>Your Choice</b><small>Можливість самостійно обрати будь-який із доступних призів</small></div></div>` : ''}</div>
-        ${s.recent.length ? `<div class="card panel"><h3>Уже виграли</h3>${s.recent.map(x => `<div class="rec">${esc(x.name)}<span>${esc(x.prize)}</span></div>`).join('')}</div>` : ''}
-      </div>
-    </div>`;
+    <div class="wheelBox">
+      <div class="wheelWrap"><svg class="pointer" viewBox="0 0 60 78"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#f2c04b"/><stop offset="1" stop-color="#a8740f"/></linearGradient></defs><path d="M30 76 L6 26 A26 26 0 1 1 54 26 Z" fill="url(#pg)" stroke="#5c3d05" stroke-width="2"/><circle cx="30" cy="26" r="9" fill="#0b0c14"/></svg>
+        <canvas id="wheel" width="1200" height="1200"></canvas><div class="hubC"><img src="logo.png" alt=""></div></div>
+      <div class="action">${action}</div>
+    </div>
+    <div class="sectT"><i></i>Призи<i></i></div>
+    <div class="prizes">${cards.map(p => `<div class="prz${open.has(p.id) ? '' : ' gone'}"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small>${p.left > 1 ? `<span class="cnt">×${p.left}</span>` : ''}${open.has(p.id) ? '' : '<span class="tag">розіграно</span>'}</div>`).join('')}</div>
+    ${s.recent.length ? `<div class="sectT"><i></i>Уже виграли<i></i></div><div class="recent">${s.recent.map(x => `<span class="rec"><b>${esc(x.name)}</b> — ${esc(x.prize)}</span>`).join('')}</div>` : ''}`;
   cv = $('wheel'); drawWheel(s.prizes);
   if ($('spin')) $('spin').onclick = spin;
   if ($('pick')) $('pick').onclick = showChoice;
