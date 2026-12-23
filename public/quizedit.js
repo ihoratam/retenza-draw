@@ -41,7 +41,7 @@ const upload = async (url, file) => {
 // ===================== quiz list =====================
 async function showList() {
   quiz = null;
-  const [list, st, santa, gifts, tree, draw] = await Promise.all([fetch('/api/quizzes').then(r => r.json()), fetch('/api/settings').then(r => r.json()).catch(() => ({})), fetch('/api/game/santa').then(r => r.json()).catch(() => ({})), fetch('/api/game/gifts').then(r => r.json()).catch(() => ({})), fetch('/api/tree').then(r => r.json()).catch(() => ({})), fetch('/api/game/draw').then(r => r.json()).catch(() => ({ active: true }))]);
+  const [list, st, santa, gifts, tree, draw, vote] = await Promise.all([fetch('/api/quizzes').then(r => r.json()), fetch('/api/settings').then(r => r.json()).catch(() => ({})), fetch('/api/game/santa').then(r => r.json()).catch(() => ({})), fetch('/api/game/gifts').then(r => r.json()).catch(() => ({})), fetch('/api/tree').then(r => r.json()).catch(() => ({})), fetch('/api/game/draw').then(r => r.json()).catch(() => ({ active: true })), api('GET', '/api/vote/admin').catch(() => null)]);
   $('app').innerHTML = `
     ${storageMode === 'files' && !/^(localhost|127\.)/.test(location.hostname) ? '<div class="warnBox"><b>Temporary storage.</b> Quizzes, results and uploaded files are kept on the server&rsquo;s temporary disk and will be lost when the service restarts or is updated. Connect a database (the DATABASE_URL setting) to keep them for good. Until then, download results (CSV) and use Export.</div>' : ''}
     <div class="pageHead"><div><h1>Your quizzes</h1>
@@ -93,6 +93,7 @@ async function showList() {
         <button id="tManage" class="btn-ghost small">Manage wishes &amp; thanks</button>
         <button id="tReset" class="btn-ghost small danger">Reset everything</button></div>
       <div id="tList" class="tList" hidden></div></div>
+    ${vote ? voteCardHtml(vote) : ''}
     <div class="panel card" style="margin-top:24px"><div class="sectT">Background music</div>
       <div class="bgmRow">${st.bgm ? `<audio controls preload="none" src="${st.bgm}"></audio><button id="bgmDel" class="btn-ghost small danger">Remove</button>` : '<span class="muted">No background music. Upload a track if you want one.</span>'}
         <label class="btn-primary small upl">${st.bgm ? 'Replace track' : 'Upload track'}<input id="bgmFile" type="file" accept="audio/*" hidden></label></div>
@@ -101,6 +102,7 @@ async function showList() {
       ? '<p class="hint" style="margin-top:16px">Tip: use Export to keep a backup of a quiz. While the storage is temporary, quizzes created here can be reset when the service restarts; Import restores them.</p>'
       : '<p class="hint" style="margin-top:16px">Storage: database. Quizzes, images, clips, uploaded files and results are saved permanently.</p>'}`;
 
+  if (vote) wireVoteCard(vote, showList);
   $('dToggle').onchange = async e => { try { await api('POST', '/api/game/draw/active', { active: e.target.checked }); toast(e.target.checked ? 'The game is now shown' : 'The game is now hidden'); } catch (err) { toast(err.message, true); } showList(); };
   $('dLink').onclick = async () => { const l = location.origin + '/draw.html'; await copyText(l); toast('Link copied: ' + l); };
   $('gToggle').onchange = async e => { try { await api('POST', '/api/game/santa/active', { active: e.target.checked }); toast(e.target.checked ? 'The game is now open' : 'The game is now closed'); } catch (err) { toast(err.message, true); } showList(); };

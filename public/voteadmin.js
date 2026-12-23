@@ -1,0 +1,157 @@
+// Dashboard part of "Співробітник місяця / року": settings, the list of people (with photos), results and the winners picture.
+// Uses api(), toast(), esc(), $() and copyText() from quizedit.js.
+const V_MONTHS = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
+const vPeriodName = p => /^\d{4}$/.test(p) ? p + ' рік' : V_MONTHS[+p.slice(5, 7) - 1] + ' ' + p.slice(0, 4);
+const vColors = ['#6366f1', '#ec4899', '#14b8a6', '#f59e0b', '#8b5cf6', '#ef4444', '#0ea5e9', '#22c55e'];
+const vColor = id => vColors[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % vColors.length];
+const vInitials = n => n.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+const vAva = (p, s = 34) => p.photo ? `<img src="${esc(p.photo)}" alt="" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;vertical-align:middle">`
+  : `<span style="display:inline-flex;width:${s}px;height:${s}px;border-radius:50%;background:${vColor(p.id)};color:#fff;font-weight:800;font-size:${Math.round(s * .38)}px;align-items:center;justify-content:center;vertical-align:middle">${esc(vInitials(p.name))}</span>`;
+
+function voteCardHtml(v) {
+  return `<div class="qrow2 card" style="margin-top:12px">
+    <div class="qtitle">${v.mode === 'year' ? 'Employee of the Year' : 'Employee of the Month'}<span class="badge ${v.active ? 'on' : 'off'}">${v.active ? 'Active' : 'Inactive'}</span></div>
+    <div class="qmeta">Voting &middot; ${esc(vPeriodName(v.period))} &middot; ${v.max} votes per person &middot; ${v.people.length} people on the list &middot; ${v.voters} voted so far &middot; no Telegram, no outside service</div>
+    <div class="qbar">
+      <label class="switch"><input type="checkbox" id="vToggle" ${v.active ? 'checked' : ''}><span class="sl"></span></label>
+      <button id="vLink" class="btn-primary small">Copy link</button>
+      <select id="vMode" class="input small" style="width:auto;padding:6px 10px"><option value="month"${v.mode === 'month' ? ' selected' : ''}>Month</option><option value="year"${v.mode === 'year' ? ' selected' : ''}>Year</option></select>
+      <input id="vPeriod" class="input small" style="width:${v.mode === 'year' ? 80 : 110}px;padding:6px 10px" type="${v.mode === 'year' ? 'number' : 'month'}" value="${esc(v.period)}" title="Which month or year the votes count for">
+      <label class="muted" style="font-size:13px">Votes <input id="vMax" class="input small" type="number" min="1" max="10" value="${v.max}" style="width:60px;padding:6px 8px"></label>
+      <span class="grow"></span>
+      <button id="vPeople" class="btn-ghost small">People (${v.people.length})</button>
+      <button id="vRes" class="btn-ghost small">Results</button></div></div>`;
+}
+
+function wireVoteCard(v, back) {
+  const set = async (body, msg) => { try { await api('POST', '/api/vote/settings', body); if (msg) toast(msg); } catch (e) { toast(e.message, true); } back(); };
+  $('vToggle').onchange = e => set({ active: e.target.checked }, e.target.checked ? 'Voting is open' : 'Voting is closed');
+  $('vMode').onchange = e => set({ mode: e.target.value }, 'Saved');
+  $('vPeriod').onchange = e => set({ period: e.target.value }, 'Saved');
+  $('vMax').onchange = e => set({ max: e.target.value }, 'Saved');
+  $('vLink').onclick = async () => { const l = location.origin + '/vote.html'; await copyText(l); toast('Link copied: ' + l); };
+  $('vPeople').onclick = () => showVotePeople(back);
+  $('vRes').onclick = () => showVoteResults(null, back);
+}
+
+// ---------- people ----------
+// A list copied from Zoho People or a spreadsheet: one person per line, "Name Surname" then (tab, ; or ,) the department.
+function parsePeople(text) {
+  const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return [];
+  const sep = ['\t', ';', ','].find(s => lines[0].includes(s));
+  let rows = lines.map(l => (sep ? l.split(sep) : [l]).map(c => c.trim().replace(/^"|"$/g, '')));
+  // a header row from an export: find the name / surname / department columns by their titles
+  const h = rows[0].map(c => c.toLowerCase());
+  const col = re => h.findIndex(c => re.test(c));
+  const iFirst = col(/^(first ?name|ім.я|имя)$/), iLast = col(/^(last ?name|прізвище|фамилия)$/), iFull = col(/^(name|full ?name|employee|співробітник|сотрудник|піб|фио)$/), iDept = col(/(department|відділ|отдел|підрозділ|dept)/);
+  if (iFirst >= 0 || iFull >= 0 || iDept >= 0) {
+    rows = rows.slice(1);
+    return rows.map(r => ({ name: iFull >= 0 ? r[iFull] : [r[iFirst], r[iLast]].filter(Boolean).join(' '), dept: iDept >= 0 ? r[iDept] || '' : '' }));
+  }
+  return rows.map(r => ({ name: r[0], dept: r[1] || '' }));
+}
+// photos are made small in the browser (a 320 px square), so the page stays light
+function squarePhoto(file) {
+  return new Promise((ok, bad) => {
+    const img = new Image(); img.onerror = () => bad(new Error('This file is not a picture'));
+    img.onload = () => { const c = document.createElement('canvas'), S = 320, m = Math.min(img.width, img.height); c.width = c.height = S;
+      c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S); c.toBlob(b => (b ? ok(b) : bad(new Error('Could not read the picture'))), 'image/jpeg', .85); };
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+async function showVotePeople(back) {
+  let v; try { v = await api('GET', '/api/vote/admin'); } catch (e) { return toast(e.message, true); }
+  $('app').innerHTML = `<div class="pageHead"><div><h1>People</h1><p class="muted">${v.people.length} on the list. Colleagues pick themselves from it and vote for others on it.</p></div>
+    <div class="headBtns"><button id="pBack" class="btn-ghost">&larr; Back</button></div></div>
+    <div class="panel card"><div class="sectT">Add people</div>
+      <textarea id="pText" class="input" rows="6" style="width:100%;font-family:inherit" placeholder="One person per line: Name Surname, then a tab, ; or , and the department.&#10;You can paste columns straight from Zoho People or Google Sheets (with or without the header row)."></textarea>
+      <div class="qbar" style="border:0;padding-top:0"><button id="pAdd" class="btn-primary small">Add to the list</button><label class="btn-ghost small upl">Load a CSV file<input id="pFile" type="file" accept=".csv,.tsv,.txt,text/csv" hidden></label>
+      <span class="hint" style="margin:0">People already on the list are not doubled; their department is updated.</span></div></div>
+    <div class="card" style="overflow:auto">${v.people.length ? `<table class="rtab"><thead><tr><th></th><th>Name</th><th>Department</th><th>Photo</th><th></th></tr></thead><tbody>
+      ${v.people.map(p => `<tr><td style="width:44px">${vAva(p)}</td><td><input class="input small" data-name="${p.id}" value="${esc(p.name)}" style="width:100%;padding:6px 8px"></td>
+        <td><input class="input small" data-dept="${p.id}" value="${esc(p.dept)}" style="width:100%;padding:6px 8px"></td>
+        <td style="white-space:nowrap"><label class="btn-ghost small upl">${p.photo ? 'Replace' : 'Upload'}<input type="file" accept="image/*" data-photo="${p.id}" hidden></label>${p.photo ? ` <button class="btn-ghost small" data-nophoto="${p.id}">Remove</button>` : ''}</td>
+        <td><button class="btn-ghost small danger" data-del="${p.id}" data-who="${esc(p.name)}">Delete</button></td></tr>`).join('')}</tbody></table>`
+      : '<p class="muted" style="padding:16px">The list is empty. Paste it above.</p>'}</div>`;
+  $('pBack').onclick = back;
+  const again = () => showVotePeople(back);
+  const add = async text => {
+    const people = parsePeople(text);
+    if (!people.length) return toast('Nothing to add', true);
+    try { const r = await api('POST', '/api/vote/people', { people }); toast(`Added ${r.added}, updated ${people.length - r.added}`); again(); } catch (e) { toast(e.message, true); }
+  };
+  $('pAdd').onclick = () => add($('pText').value);
+  $('pFile').onchange = async e => { const f = e.target.files[0]; if (f) add(await f.text()); };
+  const put = async (id, body) => { try { await api('PUT', '/api/vote/people/' + id, body); toast('Saved'); } catch (e) { toast(e.message, true); again(); } };
+  $('app').querySelectorAll('[data-name]').forEach(i => (i.onchange = () => put(i.dataset.name, { name: i.value })));
+  $('app').querySelectorAll('[data-dept]').forEach(i => (i.onchange = () => put(i.dataset.dept, { dept: i.value })));
+  $('app').querySelectorAll('[data-nophoto]').forEach(b => (b.onclick = async () => { await put(b.dataset.nophoto, { photo: '' }); again(); }));
+  $('app').querySelectorAll('[data-photo]').forEach(i => (i.onchange = async () => {
+    const f = i.files[0]; if (!f) return;
+    try {
+      const blob = await squarePhoto(f);
+      const r = await fetch('/api/media', { method: 'POST', headers: { 'x-admin-code': code, 'Content-Type': 'image/jpeg' }, body: blob });
+      const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Upload failed');
+      await api('PUT', '/api/vote/people/' + i.dataset.photo, { photo: d.url }); toast('Photo saved'); again();
+    } catch (e) { toast(e.message, true); }
+  }));
+  $('app').querySelectorAll('[data-del]').forEach(b => (b.onclick = async () => {
+    if (!confirm('Remove ' + b.dataset.who + ' from the list? Votes already given stay in the results.')) return;
+    try { await api('DELETE', '/api/vote/people/' + b.dataset.del); again(); } catch (e) { toast(e.message, true); }
+  }));
+}
+
+// ---------- results ----------
+async function showVoteResults(period, back) {
+  let v; try { v = await api('GET', '/api/vote/admin' + (period ? '?period=' + encodeURIComponent(period) : '')); } catch (e) { return toast(e.message, true); }
+  const fmt = t => new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+  $('app').innerHTML = `<div class="pageHead"><div><h1>Results</h1><p class="muted">${esc(vPeriodName(v.viewing))} &middot; ${v.voters} people voted &middot; ${v.total} votes</p></div>
+    <div class="headBtns"><select id="rPer" class="input" style="width:auto">${v.periods.map(p => `<option value="${p}"${p === v.viewing ? ' selected' : ''}>${esc(vPeriodName(p))}</option>`).join('')}</select>
+      <button id="rBack" class="btn-ghost">&larr; Back</button>${v.results.length ? '<button id="rCsv" class="btn-ghost">Download CSV</button><button id="rPng" class="btn-primary">Winners picture</button>' : ''}</div></div>
+    ${v.results.length ? `<div class="card" style="overflow:auto"><table class="rtab"><thead><tr><th>#</th><th></th><th>Name</th><th>Department</th><th>Votes</th><th>Who voted</th></tr></thead><tbody>
+      ${v.results.map((r, i) => `<tr><td>${i + 1}</td><td style="width:44px">${vAva(r)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.dept)}</td><td><b>${r.votes}</b></td>
+        <td><details><summary class="muted" style="cursor:pointer">${r.voters.length} ${r.voters.length === 1 ? 'person' : 'people'}</summary>
+          ${r.voters.map(x => `<div style="display:flex;gap:8px;align-items:center;margin-top:4px">${esc(x.name)} <span class="muted" style="font-size:11px">${fmt(x.at)}</span><button class="btn-ghost small danger" style="padding:2px 8px" data-dv="${x.id}" data-who="${esc(x.name)}" data-for="${esc(r.name)}">&times;</button></div>`).join('')}</details></td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="muted">No votes for this period yet.</p>'}`;
+  $('rBack').onclick = back;
+  $('rPer').onchange = e => showVoteResults(e.target.value, back);
+  $('app').querySelectorAll('[data-dv]').forEach(b => (b.onclick = async () => {
+    if (!confirm(`Delete the vote of ${b.dataset.who} for ${b.dataset.for}? They can vote again.`)) return;
+    try { await api('DELETE', '/api/vote/votes/' + b.dataset.dv); showVoteResults(v.viewing, back); } catch (e) { toast(e.message, true); }
+  }));
+  if (!v.results.length) return;
+  $('rCsv').onclick = () => {
+    const q = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
+    const csv = ['Place,Name,Department,Votes,Voters'].concat(v.results.map((r, i) => [i + 1, r.name, r.dept, r.votes, r.voters.map(x => x.name).join('; ')].map(q).join(','))).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'votes-' + v.viewing + '.csv'; a.click();
+  };
+  $('rPng').onclick = () => winnersPicture(v).catch(e => toast(e.message, true));
+}
+
+// ---------- the winners picture: the top three (everyone tied for a place is shown), 1080 x 1080 ----------
+async function winnersPicture(v) {
+  const top = v.results.filter(r => r.votes >= (v.results[Math.min(2, v.results.length - 1)] || { votes: 0 }).votes).slice(0, 6);
+  const S = 1080, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, S, S); bg.addColorStop(0, '#141833'); bg.addColorStop(1, '#2a1650'); g.fillStyle = bg; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .5 + .1})`; g.beginPath(); g.arc(Math.random() * S, Math.random() * S, Math.random() * 2.4 + .6, 0, 7); g.fill(); }
+  const logo = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; });
+  if (logo) g.drawImage(logo, S / 2 - 40, 70, 80, 80);
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '900 72px system-ui, sans-serif';
+  g.fillText(/^\d{4}$/.test(v.viewing) ? 'Співробітники року' : 'Співробітники місяця', S / 2, 230);
+  g.fillStyle = '#a5b4fc'; g.font = '700 40px system-ui, sans-serif'; g.fillText(vPeriodName(v.viewing), S / 2, 290);
+  const n = top.length, R = n <= 3 ? 120 : 92, gap = (S - 120) / n;
+  for (let i = 0; i < n; i++) {
+    const p = top[i], x = 60 + gap * (i + .5), y = 560;
+    g.save(); g.beginPath(); g.arc(x, y, R, 0, 7); g.closePath(); g.fillStyle = vColor(p.id); g.fill(); g.clip();
+    const img = p.photo ? await new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = p.photo; }) : null;
+    if (img) g.drawImage(img, x - R, y - R, R * 2, R * 2); else { g.fillStyle = '#fff'; g.font = `900 ${R * .8}px system-ui, sans-serif`; g.textBaseline = 'middle'; g.fillText(vInitials(p.name), x, y + 4); g.textBaseline = 'alphabetic'; }
+    g.restore(); g.lineWidth = 8; g.strokeStyle = '#fbbf24'; g.beginPath(); g.arc(x, y, R + 4, 0, 7); g.stroke();
+    g.fillStyle = '#fff'; g.font = `800 ${n <= 3 ? 38 : 30}px system-ui, sans-serif`;
+    const words = p.name.split(/\s+/); g.fillText(words[0], x, y + R + 62); g.fillText(words.slice(1).join(' '), x, y + R + 62 + (n <= 3 ? 44 : 36));
+    g.fillStyle = '#c7d2fe'; g.font = `500 ${n <= 3 ? 26 : 22}px system-ui, sans-serif`; if (p.dept) g.fillText(p.dept.slice(0, 26), x, y + R + 150);
+  }
+  g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '600 28px system-ui, sans-serif'; g.fillText('Дякуємо всім за голоси! 💛', S / 2, S - 70);
+  const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'winners-' + v.viewing + '.png'; a.click();
+}

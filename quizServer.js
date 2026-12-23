@@ -96,6 +96,8 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     tree.wish = tree.wish.filter(x => x.at > 1e9); tree.thanks = tree.thanks.filter(x => x.at > 1e9);
     // ornaments from the single-picture tree had (x, y) in its 612 x 680 box, where the picture took the middle 82.3 % of the width
     for (const o of tree.orn) if (o.u == null) { o.u = Math.min(1, Math.max(0, ((o.x ?? 0.5) - 0.0886) / 0.8229)); o.v = o.y ?? 0.5; delete o.x; delete o.y; delete o.slotId; }
+    const v = await store.get('vote');
+    if (v && typeof v === 'object') vote = { people: Array.isArray(v.people) ? v.people : [], votes: Array.isArray(v.votes) ? v.votes : [] };
     TreeGeo.settle(tree.orn, tree.orn.length, tree.floor); // anything off the branches of the current picture or too close to another one moves a little
     await persist('tree', tree);
     for (const { quizId, ...x } of (await store.get('attempts')) || []) {
@@ -114,7 +116,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   const raw = express.raw({ type: () => true, limit: '40mb' });
 
   // ---------- uploaded clips and background music ----------
-  const EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/opus': 'opus', 'audio/flac': 'flac', 'audio/x-flac': 'flac', 'audio/webm': 'weba', 'audio/x-aac': 'aac', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+  const EXT = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/opus': 'opus', 'audio/flac': 'flac', 'audio/x-flac': 'flac', 'audio/webm': 'weba', 'audio/x-aac': 'aac', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
   const mimeOf = req => String(req.get('content-type') || '').split(';')[0].toLowerCase();
   // Clips are kept in memory, so a player does not wait for the database. The host's clips are loaded in advance.
   const MEDIA_LIMIT = 200 * 1024 * 1024; // the free server has 512 MB
@@ -517,6 +519,103 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   // host only: start the tree again (wishes and thanks stay) or the whole activity
   app.post('/api/tree/reset-tree', guard, async (req, res) => change(req, res, () => { tree.orn = []; tree.floor = 0; }));
   app.post('/api/tree/reset-all', guard, async (req, res) => change(req, res, () => { tree = { orn: [], wish: [], thanks: [], floor: 0 }; }));
+
+  // ---------- "Співробітник місяця / року": our own list of people, no outside service ----------
+  // people: [{ id, name, dept, photo }], votes: [{ id, period, voter, cand, pid, at }]
+  // A period is 'YYYY-MM' (month) or 'YYYY' (year); the host sets it in the dashboard, so nothing depends on the server clock.
+  let vote = { people: [], votes: [] };
+  const saveVote = () => persist('vote', vote);
+  const kyivMonth = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Kyiv' }).slice(0, 7);
+  const voteCfg = () => {
+    const mode = settings.voteMode === 'year' ? 'year' : 'month';
+    let period = String(settings.votePeriod || '');
+    if (!(mode === 'year' ? /^\d{4}$/ : /^\d{4}-\d{2}$/).test(period)) period = mode === 'year' ? kyivMonth().slice(0, 4) : kyivMonth();
+    const max = Math.min(10, Math.max(1, parseInt(settings.voteMax) || 5));
+    return { active: !!settings.voteActive, mode, period, max };
+  };
+  const person = id => vote.people.find(p => p.id === id);
+  const normName = s => String(s || '').toLowerCase().replace(/['’`ʼ]/g, '').replace(/\s+/g, ' ').trim();
+  const pubPerson = p => ({ id: p.id, name: p.name, dept: p.dept || '', photo: p.photo || '' });
+  app.get('/api/vote', (req, res) => {
+    const c = voteCfg();
+    res.json({ ...c, people: c.active ? vote.people.map(pubPerson) : [] });
+  });
+  // what this browser already gave in the current period (a name used on another device shows as taken)
+  app.get('/api/vote/mine', (req, res) => {
+    const c = voteCfg(), voter = str(req.query.voter, 40), pid = ownerOf(req);
+    const mine = vote.votes.filter(x => x.period === c.period && x.voter === voter);
+    const other = mine.some(x => x.pid !== pid);
+    res.json({ used: other ? [] : mine.map(x => x.cand), count: mine.length, taken: other });
+  });
+  app.post('/api/vote', json, async (req, res) => {
+    const c = voteCfg();
+    if (!c.active) return res.status(403).json({ error: 'Голосування зараз закрите' });
+    if (slow(req)) return res.status(429).json({ error: 'Too fast. Wait a little' });
+    const voter = str(req.body && req.body.voter, 40), cand = str(req.body && req.body.cand, 40), pid = ownerOf(req);
+    if (!pid) return res.status(400).json({ error: 'Оновіть сторінку і спробуйте ще раз' });
+    if (!person(voter)) return res.status(400).json({ error: 'Оберіть себе зі списку' });
+    if (!person(cand)) return res.status(400).json({ error: 'Цього колеги немає у списку' });
+    if (voter === cand) return res.status(400).json({ error: 'За себе голосувати не можна' });
+    const mine = vote.votes.filter(x => x.period === c.period && x.voter === voter);
+    if (mine.some(x => x.pid !== pid)) return res.status(409).json({ error: 'Цим ім’ям уже голосували з іншого пристрою. Якщо це не ви, напишіть організатору.' });
+    if (mine.some(x => x.cand === cand)) return res.status(409).json({ error: 'Ви вже голосували за цього колегу' });
+    if (mine.length >= c.max) return res.status(409).json({ error: 'Ви використали всі голоси' });
+    vote.votes.push({ id: newId(), period: c.period, voter, cand, pid, at: Date.now() });
+    try { await saveVote(); } catch (e) { vote.votes.pop(); return fail(res, e); }
+    res.json({ used: mine.map(x => x.cand).concat(cand) });
+  });
+  // the host: settings, the list of people, results of any period, removing a vote
+  app.get('/api/vote/admin', guard, (req, res) => {
+    const c = voteCfg(), period = str(req.query.period, 7) || c.period;
+    const list = vote.votes.filter(x => x.period === period);
+    const by = new Map();
+    for (const x of list) { if (!by.has(x.cand)) by.set(x.cand, []); by.get(x.cand).push(x); }
+    const nm = id => (person(id) || { name: '(видалено)' }).name;
+    const results = [...by].map(([cand, xs]) => ({ ...pubPerson(person(cand) || { id: cand, name: '(видалено)' }), votes: xs.length,
+      voters: xs.sort((a, b) => a.at - b.at).map(x => ({ id: x.id, name: nm(x.voter), at: x.at })) })).sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name));
+    const periods = [...new Set(vote.votes.map(x => x.period).concat(c.period))].sort().reverse();
+    res.json({ ...c, viewing: period, periods, voters: new Set(list.map(x => x.voter)).size, total: list.length, results, people: vote.people.map(pubPerson) });
+  });
+  app.post('/api/vote/settings', guard, json, async (req, res) => {
+    const b = req.body || {}, prev = { ...settings };
+    if ('active' in b) settings.voteActive = !!b.active;
+    if ('mode' in b) { settings.voteMode = b.mode === 'year' ? 'year' : 'month'; if (!('period' in b)) settings.votePeriod = ''; }
+    if ('period' in b) settings.votePeriod = str(b.period, 7);
+    if ('max' in b) settings.voteMax = Math.min(10, Math.max(1, parseInt(b.max) || 5));
+    try { await saveSettings(); res.json(voteCfg()); } catch (e) { Object.assign(settings, prev); fail(res, e); }
+  });
+  // a list pasted or loaded from a file: people already on the list keep their photo and their votes
+  app.post('/api/vote/people', guard, json, async (req, res) => {
+    const rows = Array.isArray(req.body && req.body.people) ? req.body.people : [];
+    const backup = JSON.stringify(vote.people);
+    let added = 0;
+    for (const r of rows.slice(0, 2000)) {
+      const name = str(r && r.name, 80), dept = str(r && r.dept, 80);
+      if (!/\S\s+\S/.test(name)) continue;
+      const old = vote.people.find(p => normName(p.name) === normName(name));
+      if (old) { if (dept) old.dept = dept; } else { vote.people.push({ id: newId(), name, dept, photo: '' }); added++; }
+    }
+    vote.people.sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+    try { await saveVote(); res.json({ added, people: vote.people.map(pubPerson) }); } catch (e) { vote.people = JSON.parse(backup); fail(res, e); }
+  });
+  app.put('/api/vote/people/:id', guard, json, async (req, res) => {
+    const p = person(req.params.id); if (!p) return res.status(404).json({ error: 'Not found' });
+    const backup = { ...p }, b = req.body || {};
+    if ('name' in b) { const n = str(b.name, 80); if (!/\S\s+\S/.test(n)) return res.status(400).json({ error: 'Enter name and surname' }); p.name = n; }
+    if ('dept' in b) p.dept = str(b.dept, 80);
+    if ('photo' in b) { const u = str(b.photo, 200); p.photo = /^\/media\/[\w.\-]+$/.test(u) ? u : ''; }
+    try { await saveVote(); res.json(pubPerson(p)); } catch (e) { Object.assign(p, backup); fail(res, e); }
+  });
+  app.delete('/api/vote/people/:id', guard, async (req, res) => {
+    const i = vote.people.findIndex(p => p.id === req.params.id); if (i < 0) return res.status(404).json({ error: 'Not found' });
+    const [gone] = vote.people.splice(i, 1);
+    try { await saveVote(); res.json({ ok: true }); } catch (e) { vote.people.splice(i, 0, gone); fail(res, e); }
+  });
+  app.delete('/api/vote/votes/:id', guard, async (req, res) => {
+    const i = vote.votes.findIndex(x => x.id === req.params.id); if (i < 0) return res.status(404).json({ error: 'Not found' });
+    const [gone] = vote.votes.splice(i, 1);
+    try { await saveVote(); res.json({ ok: true }); } catch (e) { vote.votes.splice(i, 0, gone); fail(res, e); }
+  });
 
   return init().then(warmMedia); // loading goes on in the background, the site opens at once
 };
