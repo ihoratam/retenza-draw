@@ -9,6 +9,7 @@ function wheelCardHtml(w) {
     <div class="qbar">
       <label class="switch"><input type="checkbox" id="wToggle" ${w.active ? 'checked' : ''}><span class="sl"></span></label>
       <button id="wLink" class="btn-primary small">Copy link</button>
+      <label class="muted" style="font-size:13px;display:inline-flex;gap:6px;align-items:center" title="With it, the wheel also has 'Next time' slices and a spin wins with (prizes left) / (people who have not spun), so it does not matter who spins first"><input type="checkbox" id="wFair" ${w.fair ? 'checked' : ''}> Equal chance for everyone</label>
       <span class="grow"></span>
       <button id="wOpen" class="btn-ghost small">Prizes &amp; winners</button></div></div>`;
 }
@@ -17,12 +18,13 @@ function wireWheelCard(w, back) {
   $('wToggle').onchange = async e => { try { await api('POST', '/api/wheel/settings', { active: e.target.checked }); toast(e.target.checked ? 'The wheel is open' : 'The wheel is closed'); } catch (er) { toast(er.message, true); } back(); };
   $('wLink').onclick = async () => { const l = location.origin + '/wheel.html'; await copyText(l); toast('Link copied: ' + l); };
   $('wOpen').onclick = () => showWheelAdmin(back);
+  $('wFair').onchange = async e => { try { await api('POST', '/api/wheel/settings', { fair: e.target.checked }); toast(e.target.checked ? 'Equal chance is on: the wheel has \'Next time\' slices' : 'Equal chance is off: every spin wins'); } catch (er) { toast(er.message, true); } back(); };
 }
 
 async function showWheelAdmin(back) {
   let w; try { w = await api('GET', '/api/wheel/admin'); } catch (e) { return toast(e.message, true); }
   const fmt = t => new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
-  $('app').innerHTML = `<div class="pageHead"><div><h1>Wheel of Fortune</h1><p class="muted">${w.spins.length} people spun</p></div>
+  $('app').innerHTML = `<div class="pageHead"><div><h1>Wheel of Fortune</h1><p class="muted">${w.spins.length} people spun &middot; ${w.spins.filter(x => !x.none).length} won${w.fair ? ` &middot; ${w.people - w.spun} of ${w.people} still to spin, ${w.free} prizes left` : ''}</p></div>
     <div class="qbar"><button id="wBack" class="btn-ghost small">&larr; Back</button><button id="wCsv" class="btn-ghost small">Download CSV</button><button id="wReset" class="btn-ghost small danger">Clear all spins</button></div></div>
     <div class="card" style="overflow:auto;margin-bottom:18px"><table class="rtab"><thead><tr><th>Prize</th><th>How many</th><th>Left</th></tr></thead><tbody>
       ${w.prizes.map(p => `<tr><td><b>${esc(p.name)}</b><div class="muted" style="font-size:12px">${esc(p.desc)}</div></td>

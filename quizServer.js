@@ -552,7 +552,12 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const free = wheel.prizes.filter(o => !o.choice).reduce((a, o) => a + Math.max(0, wLeft(o)), 0) - wheel.spins.filter(x => x.pending).length;
     return free <= 0 ? [] : wheel.prizes.filter(pr => wLeft(pr) > 0);
   };
-  const wPub = pr => ({ id: pr.id, name: pr.name, desc: pr.desc, left: wLeft(pr), choice: !!pr.choice });
+  const wPub = pr => ({ id: pr.id, name: pr.name, desc: pr.desc, left: wLeft(pr), choice: !!pr.choice,
+    winners: wheel.spins.filter(x => x.prizeId === pr.id && !x.pending).map(x => x.name) });
+  // equal chance for everyone: a spin wins with (prizes left) / (people who have not spun yet), so the order does not matter
+  const wPeople = () => vote.people.filter(p => !p.hidden).length;
+  const wSpun = () => new Set(wheel.spins.filter(x => !x.via).map(x => x.pid)).size;
+  const wFree = () => wheel.prizes.filter(o => !o.choice).reduce((a, o) => a + Math.max(0, wLeft(o)), 0) - wheel.spins.filter(x => x.pending).length;
   const kyivMonth = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Kyiv' }).slice(0, 7);
   const voteCfg = () => {
     const mode = settings.voteMode === 'year' ? 'year' : 'month';
@@ -737,8 +742,9 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   app.get('/api/wheel', (req, res) => {
     const me = zohoOn() ? sessionPerson(req) : null, mine = me && wheel.spins.find(x => x.pid === me.id);
     res.json({ active: !!settings.wheelActive, auth: zohoOn(), me: me ? pubPerson(me) : null, prizes: wOpen().map(wPub),
-      all: wheel.prizes.filter(pr => !pr.choice).map(wPub), mine: mine ? { prizeId: mine.prizeId, prize: mine.chosen || mine.prize, choice: !!mine.chosen || !!mine.pending, pending: !!mine.pending, at: mine.at } : null,
-      recent: wheel.spins.filter(x => !x.pending && !x.via).slice(-8).reverse().map(x => ({ name: x.name, prize: x.chosen || x.prize, at: x.at })) });
+      fair: !!settings.wheelFair, odds: { prizes: Math.max(0, wFree()), people: Math.max(0, wPeople() - wSpun()) },
+      all: wheel.prizes.filter(pr => !pr.choice).map(wPub), mine: mine ? { prizeId: mine.prizeId, prize: mine.chosen || mine.prize, none: mine.prizeId === 'none', choice: !!mine.chosen || !!mine.pending, pending: !!mine.pending, at: mine.at } : null,
+      recent: wheel.spins.filter(x => !x.pending && !x.via && x.prizeId !== 'none').slice(-8).reverse().map(x => ({ name: x.name, prize: x.chosen || x.prize, at: x.at })) });
   });
   app.post('/api/wheel/spin', async (req, res) => {
     if (!settings.wheelActive) return res.status(403).json({ error: 'Колесо зараз закрите' });
@@ -746,12 +752,15 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     if (!me) return res.status(401).json({ error: 'Увійдіть через Zoho' });
     if (wheel.spins.some(x => x.pid === me.id)) return res.status(409).json({ error: 'Ви вже крутили колесо' });
     const open = wOpen(); if (!open.length) return res.status(410).json({ error: 'Усі призи вже розіграно' });
-    // every prize on the wheel has the same chance (as the equal slices show)
-    const pr = open[crypto.randomInt(open.length)];
-    const sp = { id: newId(), pid: me.id, name: me.name, prizeId: pr.id, prize: pr.name, at: Date.now(), pending: !!pr.choice };
+    // a win comes with the chance (prizes left) / (people still to spin); then every prize on the wheel is equally likely
+    const free = Math.max(0, wFree()), still = Math.max(1, wPeople() - wSpun());
+    const win = !settings.wheelFair || crypto.randomInt(1000000) < Math.min(1, free / still) * 1000000;
+    const pr = win ? open[crypto.randomInt(open.length)] : null;
+    const sp = pr ? { id: newId(), pid: me.id, name: me.name, prizeId: pr.id, prize: pr.name, at: Date.now(), pending: !!pr.choice }
+      : { id: newId(), pid: me.id, name: me.name, prizeId: 'none', prize: '', at: Date.now() };
     wheel.spins.push(sp);
     try { await saveWheel(); } catch (e) { wheel.spins = wheel.spins.filter(x => x !== sp); return fail(res, e); }
-    res.json({ prizeId: pr.id, prize: pr.name, pending: sp.pending, prizes: open.map(wPub) });
+    res.json({ prizeId: sp.prizeId, prize: sp.prize, pending: !!sp.pending, none: !pr, prizes: open.map(wPub) });
   });
   // "Your Choice": the winner picks one of the prizes still left; it then counts as given
   app.post('/api/wheel/choose', json, async (req, res) => {
@@ -766,13 +775,15 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     res.json({ prize: pr.name });
   });
   app.get('/api/wheel/admin', guard, (req, res) => {
-    res.json({ active: !!settings.wheelActive, auth: zohoOn(), prizes: wheel.prizes.map(pr => ({ ...wPub(pr), qty: pr.qty })),
+    res.json({ active: !!settings.wheelActive, fair: !!settings.wheelFair, auth: zohoOn(), prizes: wheel.prizes.map(pr => ({ ...wPub(pr), qty: pr.qty })),
       spins: wheel.spins.filter(x => !x.via).map(x => { const c = wheel.spins.find(y => y.via === x.id);
-        return { id: x.id, name: x.name, prize: x.pending ? x.prize + ' (ще обирає)' : c ? `${x.prize} → ${c.prize}` : x.prize, at: x.at }; }).reverse() });
+        return { id: x.id, name: x.name, none: x.prizeId === 'none', prize: x.prizeId === 'none' ? '— no prize' : x.pending ? x.prize + ' (ще обирає)' : c ? `${x.prize} → ${c.prize}` : x.prize, at: x.at }; }).reverse(),
+      people: wPeople(), spun: wSpun(), free: Math.max(0, wFree()) });
   });
   app.post('/api/wheel/settings', guard, json, async (req, res) => {
     const b = req.body || {};
     if ('active' in b) settings.wheelActive = !!b.active;
+    if ('fair' in b) settings.wheelFair = !!b.fair;
     if (Array.isArray(b.qty)) for (const q of b.qty) { const pr = wheel.prizes.find(x => x.id === q.id); if (pr) pr.qty = Math.max(0, Math.min(1000, Math.round(Number(q.qty)) || 0)); }
     try { await saveSettings(); await saveWheel(); res.json({ ok: true }); } catch (e) { fail(res, e); }
   });

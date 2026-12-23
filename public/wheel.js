@@ -33,6 +33,12 @@ const L = {
   confirm: ['Обрати «{p}»?', 'Choose “{p}”?', 'Выбрать «{p}»?'],
   empty: ['Призів більше немає', 'No prizes left', 'Призов больше нет'],
   loading: ['Завантаження…', 'Loading…', 'Загрузка…'],
+  noneSlice: ['Не цього разу', 'Next time', 'Не в этот раз'],
+  noneTitle: ['Не цього разу 🎄', 'Not this time 🎄', 'Не в этот раз 🎄'],
+  noneText: ['Цього разу приз не випав. Дякуємо, що взяли участь, і гарних свят!', 'No prize this time. Thank you for taking part, and happy holidays!', 'В этот раз приз не выпал. Спасибо за участие и хороших праздников!'],
+  noneMine: ['Цього разу приз не випав 🎄 Дякуємо за участь!', 'No prize this time 🎄 Thank you for taking part!', 'В этот раз приз не выпал 🎄 Спасибо за участие!'],
+  ok: ['Дякую!', 'Thanks!', 'Спасибо!'],
+  odds: ['Призів залишилось: <b>{p}</b> · ще не крутили: <b>{n}</b>. У кожного однаковий шанс.', 'Prizes left: <b>{p}</b> · still to spin: <b>{n}</b>. Everyone has the same chance.', 'Призов осталось: <b>{p}</b> · ещё не крутили: <b>{n}</b>. У каждого одинаковый шанс.'],
 };
 const LI = { uk: 0, en: 1, ru: 2 }[lang];
 const T = (k, v) => String(L[k][LI]).replace(/\{(\w+)\}/g, (_, x) => v[x]);
@@ -70,8 +76,10 @@ async function api(method, url, body) {
 }
 
 // three calm tones in turn (navy, purple, gold); the last slice never repeats the first one's tone
-const TONES = [{ a: '#1b2350', b: '#0d1230', t: '#f5f3ff' }, { a: '#3b1f78', b: '#1d0f42', t: '#f5f3ff' }, { a: '#f3c552', b: '#c98f17', t: '#2a1a00' }];
-const toneOf = (i, n) => TONES[i === n - 1 && n % 3 === 1 ? 1 : i % 3];
+const TONES = [{ a: '#3b1f78', b: '#1d0f42', t: '#f5f3ff' }, { a: '#f3c552', b: '#c98f17', t: '#2a1a00' }], NONE = { a: '#151a38', b: '#0a0d20', t: 'rgba(247,215,122,.7)' };
+// a prize and a "next time" slice take turns
+const NAVY = { a: '#1b2350', b: '#0d1230', t: '#f5f3ff' }; // the last of an odd number of slices, so two of a tone never touch
+const slicesOf = prizes => (st && st.fair ? prizes.flatMap(p => [p, { id: 'none', none: true }]) : prizes);
 function drawWheel(prizes) {
   if (!cv) return;
   const S = cv.width, R = S / 2, g = cv.getContext('2d'), n = prizes.length;
@@ -87,15 +95,15 @@ function drawWheel(prizes) {
   g.save(); g.rotate(rot);
   const seg = Math.PI * 2 / n;
   prizes.forEach((p, i) => {
-    const a0 = -Math.PI / 2 + i * seg, a1 = a0 + seg, tn = toneOf(i, n);
+    const a0 = -Math.PI / 2 + i * seg, a1 = a0 + seg, tn = p.none ? NONE : st && st.fair ? TONES[(i >> 1) % 2] : n % 2 && n > 1 && i === n - 1 ? NAVY : TONES[i % 2];
     g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, a0, a1); g.closePath();
     const gr = g.createRadialGradient(0, 0, r * .2, 0, 0, r); gr.addColorStop(0, tn.b); gr.addColorStop(1, tn.a);
     g.fillStyle = gr; g.fill();
     // labels on the left half are turned over so nothing reads upside down
     const mid = a0 + seg / 2, flip = Math.cos(mid + rot) < 0;
     g.save(); g.rotate(mid + (flip ? Math.PI : 0)); g.fillStyle = tn.t; g.textAlign = flip ? 'left' : 'right'; g.textBaseline = 'middle';
-    let fs = 34; const F = s => `800 ${s}px Montserrat, "Helvetica Neue", Arial, sans-serif`; g.font = F(fs);
-    const label = p.name.toUpperCase(), maxW = r * .6;
+    let fs = p.none ? 22 : 30; const F = s => `${p.none ? 700 : 800} ${s}px Montserrat, "Helvetica Neue", Arial, sans-serif`; g.font = F(fs);
+    const label = p.none ? '❄  ' + T('noneSlice').toUpperCase() : p.name.toUpperCase(), maxW = r * .6;
     while (g.measureText(label).width > maxW && fs > 16) g.font = F(--fs);
     g.letterSpacing = '1px';
     g.fillText(label, flip ? -(r - 34) : r - 34, 0); g.restore();
@@ -130,12 +138,14 @@ function render() {
   else if (!s.auth) action = `<p class="note">${T('noZoho')}</p>`;
   else if (!s.me) action = `<a class="spinBtn" href="/api/vote/zoho/login?next=wheel" style="text-align:center;text-decoration:none">${T('signIn')}</a><p class="note">${T('signNote')}</p>`;
   else if (s.mine && s.mine.pending) action = `<button class="spinBtn" id="pick">${T('pickBtn')}</button><p class="note">${T('pickNote')}</p>`;
+  else if (s.mine && s.mine.none) action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><p class="note">${T('noneMine')}</p>`;
   else if (s.mine) action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><p class="note">${T('yours')}: <b>${esc(s.mine.prize)}</b>. ${T('contact')}</p>`;
   else if (!s.prizes.length) action = `<p class="note">${T('allGone')}</p>`;
   else action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><button class="spinBtn" id="spin">${T('spin')}</button>`;
+  if (s.fair && s.active && s.prizes.length && s.odds && s.odds.people) action += `<p class="odds">${T('odds', { p: s.odds.prizes, n: s.odds.people })}</p>`;
   const open = new Set(s.prizes.map(p => p.id));
   // the prizes stand at both sides of the wheel (below it on a narrow screen)
-  const cards = s.all.concat(s.prizes.filter(p => p.choice)).map(p => `<div class="prz${open.has(p.id) ? '' : ' gone'}"><b>${esc(p.name)}</b><small>${esc(desc(p))}</small>${p.left > 1 ? `<span class="cnt">×${p.left}</span>` : ''}${open.has(p.id) ? '' : `<span class="tag">${T('gone')}</span>`}</div>`);
+  const cards = s.all.concat(s.prizes.filter(p => p.choice)).map(p => `<div class="prz${open.has(p.id) ? '' : ' gone'}"><b>${esc(p.name)}</b><small>${esc(desc(p))}</small>${p.left > 1 ? `<span class="cnt">×${p.left}</span>` : ''}${open.has(p.id) ? '' : `<span class="tag">${T('gone')}</span>`}${p.winners && p.winners.length ? `<em class="who">🏆 ${esc(p.winners.join(', '))}</em>` : ''}</div>`);
   const half = Math.ceil(cards.length / 2);
   $('app').innerHTML = `${langBar()}
     <div class="head"><div class="eyebrow"><i></i>${T('eyebrow')}<i></i></div><h1>${T('title')}</h1>
@@ -144,14 +154,14 @@ function render() {
     <div class="stage">
       <div class="col left">${cards.slice(0, half).join('')}</div>
       <div class="wheelBox">
-        <div class="wheelWrap"><svg class="pointer" viewBox="0 0 60 78"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#f2c04b"/><stop offset="1" stop-color="#a8740f"/></linearGradient></defs><path d="M30 76 L6 26 A26 26 0 1 1 54 26 Z" fill="url(#pg)" stroke="#5c3d05" stroke-width="2"/><circle cx="30" cy="26" r="9" fill="#0b0c14"/></svg>
+        <div class="wheelWrap"><svg class="pointer" viewBox="0 0 60 64"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b07a12"/><stop offset=".5" stop-color="#ffe9a3"/><stop offset="1" stop-color="#b07a12"/></linearGradient></defs><path d="M6 6 Q6 2 10 2 H50 Q54 2 54 6 L32.5 60 Q30 64 27.5 60 Z" fill="url(#pg)" stroke="#6b4a08" stroke-width="1.5" stroke-linejoin="round"/></svg>
           <canvas id="wheel" width="1200" height="1200"></canvas><div class="hubC"><img src="logo.png" alt=""></div></div>
         <div class="action">${action}</div>
       </div>
       <div class="col right">${cards.slice(half).join('')}</div>
     </div>
     ${s.recent.length ? `<div class="sectT"><i></i>${T('won')}<i></i></div><div class="recent">${s.recent.map(x => `<span class="rec"><b>${esc(x.name)}</b> — ${esc(x.prize)}</span>`).join('')}</div>` : ''}`;
-  cv = $('wheel'); drawWheel(s.prizes);
+  cv = $('wheel'); drawWheel(slicesOf(s.prizes));
   if ($('spin')) $('spin').onclick = spin;
   if ($('pick')) $('pick').onclick = showChoice;
 }
@@ -168,8 +178,10 @@ async function spin() {
   try { r = await api('POST', '/api/wheel/spin'); } catch (e) { btn.disabled = false; btn.textContent = T('spin'); alert(e.message); return load(); }
   spinning = true;
   // the wheel shows exactly the prizes the server chose from, then turns to the won slice
-  const prizes = r.prizes, n = prizes.length, seg = Math.PI * 2 / n, i = prizes.findIndex(p => p.id === r.prizeId);
-  st.prizes = prizes;
+  st.prizes = r.prizes;
+  const prizes = slicesOf(r.prizes), n = prizes.length, seg = Math.PI * 2 / n;
+  const nones = prizes.map((p, k) => (p.none ? k : -1)).filter(k => k >= 0);
+  const i = r.none ? nones[Math.floor(Math.random() * nones.length)] : prizes.findIndex(p => p.id === r.prizeId);
   const jitter = (Math.random() - .5) * seg * .7;
   const want = -((i + .5) * seg + jitter);
   const norm = a => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
@@ -184,8 +196,9 @@ async function spin() {
     requestAnimationFrame(step);
   });
   rot = norm(rot);
-  confetti();
   const pr = prizes[i];
+  if (r.none) { spinning = false; return showNone(); }
+  confetti();
   if (r.pending) { spinning = false; await load(); showChoice(true); return; }
   showWin(pr.name, desc(pr));
   spinning = false;
@@ -194,6 +207,11 @@ async function spin() {
 function showWin(name, text) {
   $('win').innerHTML = `<div class="eyebrow"><i></i>${T('congrats')}<i></i></div><h2>${esc(name)}</h2><p>${esc(text || '')}</p>
     <p style="font-size:13px;color:#94a3b8">${T('handOver')}</p><button class="spinBtn" id="ok" style="min-width:160px">${T('great')}</button>`;
+  $('modal').hidden = false; $('ok').onclick = () => { $('modal').hidden = true; load(); };
+}
+
+function showNone() {
+  $('win').innerHTML = `<h2>${T('noneTitle')}</h2><p>${T('noneText')}</p><button class="spinBtn" id="ok" style="min-width:160px">${T('ok')}</button>`;
   $('modal').hidden = false; $('ok').onclick = () => { $('modal').hidden = true; load(); };
 }
 
