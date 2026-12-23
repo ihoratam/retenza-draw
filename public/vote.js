@@ -13,7 +13,10 @@ const title = () => cfg.mode === 'year' ? 'Співробітник року' : 
 const initials = n => n.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
 const color = id => COLORS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 const ava = p => p.photo ? `<img class="ava" src="${esc(p.photo)}" alt="" loading="lazy">` : `<div class="ava" style="background:${color(p.id)}">${esc(initials(p.name))}</div>`;
+const LAT = { а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia', ы: 'y', э: 'e', ё: 'e', ъ: '' };
 const norm = s => s.toLowerCase().replace(/['’`ʼ]/g, '');
+// one spelling for both alphabets, loose on the letters people spell differently (h/g, i/y, kh/h)
+const loose = s => [...norm(s)].map(c => LAT[c] ?? c).join('').replace(/kh/g, 'h').replace(/g/g, 'h').replace(/[iy]+/g, 'i').replace(/j/g, 'i').replace(/w/g, 'v');
 function toast(t, bad) { const d = document.createElement('div'); d.className = 'toast' + (bad ? ' bad' : ''); d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
 async function api(path, body) {
   const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-owner': owner }, body: JSON.stringify(body) } : { headers: { 'x-owner': owner } });
@@ -29,6 +32,7 @@ async function init() {
   document.title = title() + ' · Retenza';
   if (!cfg.active) return $('app').innerHTML = `<div class="card msg"><h2>Голосування зараз закрите</h2><p class="muted">Організатор відкриє його, коли настане час. Тоді оновіть цю сторінку.</p></div>`;
   people = cfg.people;
+  if (!people.length) return $('app').innerHTML = `<div class="card msg"><h2>Список ще не готовий</h2><p class="muted">Організатор ще не додав співробітників. Спробуйте трохи пізніше.</p></div>`;
   let saved = null; try { saved = localStorage.getItem('voteMe'); } catch (e) {}
   me = people.find(p => p.id === saved) || null;
   me ? loadMine() : askWho();
@@ -42,9 +46,10 @@ function askWho(err) {
   let hits = [], on = 0;
   const draw = () => {
     const q = norm(inp.value.trim());
-    hits = q.length < 2 ? [] : people.filter(p => norm(p.name).split(/\s+/).some(w => w.startsWith(q)) || norm(p.name).includes(q)).slice(0, 8);
-    on = 0; box.hidden = !hits.length;
-    box.innerHTML = hits.map((p, i) => `<button type="button" data-i="${i}" class="${i === on ? 'on' : ''}">${esc(p.name)}<small>${esc(p.dept)}</small></button>`).join('');
+    const lq = loose(q);
+    hits = q.length < 2 ? [] : people.filter(p => norm(p.name).includes(q) || loose(p.name).includes(lq)).slice(0, 8);
+    on = 0; box.hidden = q.length < 2;
+    box.innerHTML = (hits.length ? '' : '<div style="padding:10px 12px;color:#94a3b8;font-size:13px">Нікого не знайдено. Спробуйте прізвище.</div>') + hits.map((p, i) => `<button type="button" data-i="${i}" class="${i === on ? 'on' : ''}">${esc(p.name)}<small>${esc(p.dept)}</small></button>`).join('');
   };
   const choose = p => { me = p; try { localStorage.setItem('voteMe', p.id); } catch (e) {} loadMine(); };
   inp.oninput = draw;
@@ -66,7 +71,7 @@ function draw() {
   const left = cfg.max - used.length;
   const depts = [...new Set(people.map(p => p.dept).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'uk'));
   const q = norm(query.trim());
-  const list = people.filter(p => p.id !== me.id && (!dept || p.dept === dept) && (!q || norm(p.name).includes(q)));
+  const list = people.filter(p => p.id !== me.id && (!dept || p.dept === dept) && (!q || norm(p.name).includes(q) || loose(p.name).includes(loose(q))));
   $('app').innerHTML = head() + `<div class="vbar"><div class="me">Ви голосуєте як <b>${esc(me.name)}</b><button id="notMe" type="button">Це не я</button></div>
       <div class="left">${left > 0 ? `Залишилось ${left} з ${cfg.max}` : 'Усі голоси віддано 💛'}</div></div>
     ${left > 0 ? '' : `<div class="card msg" style="margin:0 auto 18px"><h2>Дякуємо!</h2><p class="muted" style="margin:0">Ви віддали всі голоси. Результати оголосить організатор.</p></div>`}

@@ -11,6 +11,7 @@ const vAva = (p, s = 34) => p.photo ? `<img src="${esc(p.photo)}" alt="" style="
 function voteCardHtml(v) {
   return `<div class="qrow2 card" style="margin-top:12px">
     <div class="qtitle">${v.mode === 'year' ? 'Employee of the Year' : 'Employee of the Month'}<span class="badge ${v.active ? 'on' : 'off'}">${v.active ? 'Active' : 'Inactive'}</span></div>
+    ${v.active && !v.people.length ? '<div class="warnBox" style="margin:10px 0">The voting is open, but the list of people is empty: colleagues cannot find themselves. Open <b>People</b> and paste the list.</div>' : ''}
     <div class="qmeta">Voting &middot; ${esc(vPeriodName(v.period))} &middot; ${v.max} votes per person &middot; ${v.people.length} people on the list &middot; ${v.voters} voted so far &middot; no Telegram, no outside service</div>
     <div class="qbar">
       <label class="switch"><input type="checkbox" id="vToggle" ${v.active ? 'checked' : ''}><span class="sl"></span></label>
