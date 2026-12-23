@@ -535,7 +535,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   };
   const person = id => vote.people.find(p => p.id === id);
   const normName = s => String(s || '').toLowerCase().replace(/['’`ʼ]/g, '').replace(/\s+/g, ' ').trim();
-  const pubPerson = p => ({ id: p.id, name: p.name, dept: p.dept || '', title: p.title || '', photo: p.photo || '' });
+  const pubPerson = p => ({ id: p.id, name: p.name, dept: p.dept || '', group: p.group || p.dept || '', title: p.title || '', photo: p.photo || '' });
   const adminPerson = p => ({ ...pubPerson(p), email: p.email || '', zoho: !!p.zid });
   const normEmail = e => String(e || '').trim().toLowerCase();
 
@@ -593,6 +593,20 @@ module.exports = function attach(app, io, ADMIN_CODE) {
       if (page.length < 200) break;
     }
     const pick = (o, ...k) => { for (const x of k) if (o[x] != null && String(o[x]).trim()) return String(o[x]).trim(); return ''; };
+    // the department tree: a team belongs to the department at the top of its branch (as in Zoho People > Department Tree)
+    const deps = new Map(), depById = new Map();
+    try {
+      for (let i = 1; i < 2000; i += 200) {
+        const d = await fetch(`${Z_PEOPLE}/people/api/forms/department/getRecords?sIndex=${i}&limit=200`, { headers: H, signal: AbortSignal.timeout(20000) }).then(r => r.json());
+        const r = d && d.response; if (!r || r.status !== 0) break;
+        const page = (r.result || []).map(o => { const id = Object.keys(o)[0]; return { zid: id, ...(o[id] && o[id][0]) }; });
+        for (const o of page) { const name = pick(o, 'Department', 'Department_Name'); if (!name) continue; const x = { name, parent: pick(o, 'Parent_Department', 'Parent_Department.Department'), parentId: pick(o, 'Parent_Department.ID', 'Parent_Department.id') }; deps.set(name, x); depById.set(o.zid, x); }
+        if (page.length < 200) break;
+      }
+    } catch (e) { /* without the tree every team is shown on its own */ }
+    const chain = name => { const out = []; let x = deps.get(name); while (x && out.length < 12 && !out.includes(x.name)) { out.unshift(x.name); x = deps.get(x.parent) || depById.get(x.parentId); } return out.length ? out : (name ? [name] : []); };
+    const roots = new Set([...deps.keys()].map(n => chain(n)[0]));
+    const topOf = name => { const c = chain(name); return roots.size === 1 && c.length > 1 ? c[1] : c[0] || ''; }; // one company node on top: use the level under it
     const active = rows.filter(o => !/(resign|terminat|exit|inactive|left|звільн)/i.test(pick(o, 'Employeestatus', 'Employee_status')));
     const backup = JSON.stringify(vote.people), seen = new Set();
     let added = 0, updated = 0, photos = 0;
@@ -602,24 +616,26 @@ module.exports = function attach(app, io, ADMIN_CODE) {
       const email = normEmail(pick(o, 'EmailID', 'Email', 'Email_ID'));
       let p = vote.people.find(x => x.zid === o.zid) || (email && vote.people.find(x => normEmail(x.email) === email)) || vote.people.find(x => !x.zid && normName(x.name) === normName(name));
       if (!p) { p = { id: newId(), photo: '' }; vote.people.push(p); added++; } else updated++;
-      Object.assign(p, { zid: o.zid, name, email, dept: pick(o, 'Department', 'Department.Department'), title: pick(o, 'Designation', 'Designation.Designation', 'Title') });
+      const dept = pick(o, 'Department', 'Department.Department') || ((depById.get(pick(o, 'Department.ID')) || {}).name || '');
+      Object.assign(p, { zid: o.zid, name, email, dept, group: topOf(dept), title: pick(o, 'Designation', 'Designation.Designation', 'Title') });
       seen.add(p.id);
       // the photo is copied to our storage once (and again when Zoho has a new one), so the page never asks Zoho
       const src = pick(o, 'Photo_downloadUrl', 'Photo');
-      if (src && /^https:\/\//.test(src) && (src !== p.photoSrc || !p.photoHash || !p.photo)) {
+      if (src && /^https:\/\//.test(src) && (src !== p.photoSrc || !p.photoHash)) {
         try {
           const r = await fetch(src, { headers: H, signal: AbortSignal.timeout(15000) });
-          const mime = String(r.headers.get('content-type') || '').split(';')[0];
-          if (r.ok && /^image\/(jpeg|png|webp|gif)$/.test(mime)) {
-            const buf = Buffer.from(await r.arrayBuffer());
-            if (buf.length > 200 && buf.length < 3e6) { const name2 = 'zp-' + p.id + '-' + Date.now().toString(36) + '.' + (EXT[mime] || 'jpg'); await store.putMedia(name2, mime, buf); p.photo = '/media/' + name2; p.photoSrc = src; p.photoHash = crypto.createHash('sha1').update(buf).digest('hex'); photos++; }
+          const buf = r.ok ? Buffer.from(await r.arrayBuffer()) : Buffer.alloc(0);
+          const mime = buf[0] === 0xff && buf[1] === 0xd8 ? 'image/jpeg' : buf[0] === 0x89 && buf[1] === 0x50 ? 'image/png' : buf.slice(0, 4).toString() === 'RIFF' ? 'image/webp' : buf.slice(0, 3).toString() === 'GIF' ? 'image/gif' : '';
+          if (mime) {
+            if (buf.length > 200 && buf.length < 8e6) { const name2 = 'zp-' + p.id + '-' + Date.now().toString(36) + '.' + (EXT[mime] || 'jpg'); await store.putMedia(name2, mime, buf); p.photo = '/media/' + name2; p.photoSrc = src; p.photoHash = crypto.createHash('sha1').update(buf).digest('hex'); photos++; }
           }
         } catch (e) { /* a photo that does not come keeps the initials */ }
       } else if (!src && p.zid && p.photoSrc) { p.photo = ''; p.photoSrc = ''; }
     }
     // Zoho gives everyone without a photo the same grey silhouette: a picture shared by several people is that, not a photo
     const same = new Map(); for (const p of vote.people) if (p.photoHash) same.set(p.photoHash, (same.get(p.photoHash) || 0) + 1);
-    for (const p of vote.people) if (p.photoHash && same.get(p.photoHash) >= 3 && p.photo) { p.photo = ''; photos--; }
+    for (const p of vote.people) if (p.photoHash && same.get(p.photoHash) >= 3) p.photo = '';
+    photos = vote.people.filter(p => p.photo).length;
     // people who left (or are no longer in Zoho) leave the list; their votes stay in the results
     const before = vote.people.length;
     vote.people = vote.people.filter(p => !p.zid || seen.has(p.id));
@@ -632,6 +648,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   }
   const syncSafe = () => syncPeople().catch(e => { zSync = { at: Date.now(), error: e.message }; console.error('[vote] sync:', e.message); return zSync; });
   setInterval(() => { if (settings.zohoPeople && settings.zohoPeople.refresh) syncSafe(); }, 24 * 3600 * 1000).unref();
+  setTimeout(() => { if (settings.zohoPeople && settings.zohoPeople.refresh) syncSafe(); }, 15000).unref();
   app.post('/api/vote/sync', guard, async (req, res) => { const r = await syncSafe(); res.status(r.error ? 502 : 200).json(r.error ? { error: r.error } : r); });
   app.post('/api/vote/zoho/disconnect', guard, async (req, res) => { delete settings.zohoPeople; try { await saveSettings(); res.json({ ok: true }); } catch (e) { fail(res, e); } });
 
