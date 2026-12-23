@@ -7,7 +7,7 @@ let lang = 'uk'; try { lang = localStorage.getItem('uiLang') || ''; } catch (e) 
 if (!['uk', 'en', 'ru'].includes(lang)) { const n = (navigator.language || '').slice(0, 2); lang = n === 'ru' ? 'ru' : n === 'en' ? 'en' : 'uk'; }
 document.documentElement.lang = lang;
 const L = {
-  en: { 'Співробітник місяця': 'Employee of the Month', 'Співробітник року': 'Employee of the Year', 'рік': '', 'Немає зв’язку': 'No connection', 'Оновіть сторінку.': 'Refresh the page.',
+  en: { 'Співробітники місяця': 'Employees of the Month', 'Співробітники року': 'Employees of the Year', 'рік': '', 'Немає зв’язку': 'No connection', 'Оновіть сторінку.': 'Refresh the page.',
     'Голосування зараз закрите': 'Voting is closed now', 'Організатор відкриє його, коли настане час. Тоді оновіть цю сторінку.': 'The organizer will open it when it is time. Then refresh this page.',
     'Список ще не готовий': 'The list is not ready yet', 'Організатор ще не додав співробітників. Спробуйте трохи пізніше.': 'The organizer has not added the people yet. Try a bit later.',
     'Хто голосує?': 'Who is voting?', 'Увійдіть своїм робочим акаунтом Zoho, і система сама знайде вас у списку.': 'Sign in with your work Zoho account and the system will find you on the list.',
@@ -19,7 +19,7 @@ const L = {
     'Без відділу': 'No department', 'Розгорнути всі': 'Open all', 'Згорнути всі': 'Close all', 'ваш голос': 'your vote', 'ваші голоси': 'your votes', 'ваших голосів': 'your votes',
     'sub': 'Choose the colleagues who impressed you most {when}. You have {max} {votes}, one per colleague.', 'цього року': 'this year', 'цього місяця': 'this month', 'голос': 'vote', 'голоси': 'votes', 'голосів': 'votes',
     'taken': 'Someone has already voted as «{name}» from another device. If it was not you, write to the organizer.', 'Усі активності': 'All activities', 'Завантаження…': 'Loading…' },
-  ru: { 'Співробітник місяця': 'Сотрудник месяца', 'Співробітник року': 'Сотрудник года', 'рік': 'год', 'Немає зв’язку': 'Нет связи', 'Оновіть сторінку.': 'Обновите страницу.',
+  ru: { 'Співробітники місяця': 'Сотрудники месяца', 'Співробітники року': 'Сотрудники года', 'рік': 'год', 'Немає зв’язку': 'Нет связи', 'Оновіть сторінку.': 'Обновите страницу.',
     'Голосування зараз закрите': 'Голосование сейчас закрыто', 'Організатор відкриє його, коли настане час. Тоді оновіть цю сторінку.': 'Организатор откроет его, когда придёт время. Тогда обновите эту страницу.',
     'Список ще не готовий': 'Список ещё не готов', 'Організатор ще не додав співробітників. Спробуйте трохи пізніше.': 'Организатор ещё не добавил сотрудников. Попробуйте чуть позже.',
     'Хто голосує?': 'Кто голосует?', 'Увійдіть своїм робочим акаунтом Zoho, і система сама знайде вас у списку.': 'Войдите рабочим аккаунтом Zoho, и система сама найдёт вас в списке.',
@@ -46,7 +46,7 @@ try { owner = localStorage.getItem('treeOwner') || ''; if (!owner) { owner = (cr
 
 let cfg = null, people = [], me = null, used = [], query = '', open = new Set(), openAll = false;
 const periodName = () => cfg.mode === 'year' ? (cfg.period + ' ' + T('рік')).trim() : MONTHS[+cfg.period.slice(5, 7) - 1] + ' ' + cfg.period.slice(0, 4);
-const title = () => T(cfg.mode === 'year' ? 'Співробітник року' : 'Співробітник місяця');
+const title = () => T(cfg.mode === 'year' ? 'Співробітники року' : 'Співробітники місяця');
 const initials = n => n.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
 const color = id => COLORS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 const ava = (p, cls = 'ava') => p.photo ? `<img class="${cls}" src="${esc(p.photo)}" alt="" loading="lazy">` : `<div class="${cls}" style="background:${color(p.id)}">${esc(initials(p.name))}</div>`;
