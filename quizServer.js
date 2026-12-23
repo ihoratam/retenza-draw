@@ -606,17 +606,20 @@ module.exports = function attach(app, io, ADMIN_CODE) {
       seen.add(p.id);
       // the photo is copied to our storage once (and again when Zoho has a new one), so the page never asks Zoho
       const src = pick(o, 'Photo_downloadUrl', 'Photo');
-      if (src && /^https:\/\//.test(src) && src !== p.photoSrc) {
+      if (src && /^https:\/\//.test(src) && (src !== p.photoSrc || !p.photoHash || !p.photo)) {
         try {
           const r = await fetch(src, { headers: H, signal: AbortSignal.timeout(15000) });
           const mime = String(r.headers.get('content-type') || '').split(';')[0];
           if (r.ok && /^image\/(jpeg|png|webp|gif)$/.test(mime)) {
             const buf = Buffer.from(await r.arrayBuffer());
-            if (buf.length > 200 && buf.length < 3e6) { const name2 = 'zp-' + p.id + '-' + Date.now().toString(36) + '.' + (EXT[mime] || 'jpg'); await store.putMedia(name2, mime, buf); p.photo = '/media/' + name2; p.photoSrc = src; photos++; }
+            if (buf.length > 200 && buf.length < 3e6) { const name2 = 'zp-' + p.id + '-' + Date.now().toString(36) + '.' + (EXT[mime] || 'jpg'); await store.putMedia(name2, mime, buf); p.photo = '/media/' + name2; p.photoSrc = src; p.photoHash = crypto.createHash('sha1').update(buf).digest('hex'); photos++; }
           }
         } catch (e) { /* a photo that does not come keeps the initials */ }
       } else if (!src && p.zid && p.photoSrc) { p.photo = ''; p.photoSrc = ''; }
     }
+    // Zoho gives everyone without a photo the same grey silhouette: a picture shared by several people is that, not a photo
+    const same = new Map(); for (const p of vote.people) if (p.photoHash) same.set(p.photoHash, (same.get(p.photoHash) || 0) + 1);
+    for (const p of vote.people) if (p.photoHash && same.get(p.photoHash) >= 3 && p.photo) { p.photo = ''; photos--; }
     // people who left (or are no longer in Zoho) leave the list; their votes stay in the results
     const before = vote.people.length;
     vote.people = vote.people.filter(p => !p.zid || seen.has(p.id));
