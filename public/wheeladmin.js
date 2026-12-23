@@ -30,10 +30,23 @@ async function showWheelAdmin(back) {
         <td style="width:110px"><input class="input small" type="number" min="0" max="1000" data-q="${p.id}" value="${p.qty}" style="width:80px;padding:6px 8px"></td>
         <td style="width:80px"><b style="color:${p.left > 0 ? '#34d399' : '#f87171'}">${Math.max(0, p.left)}</b></td></tr>`).join('')}</tbody></table>
       <div style="padding:12px 16px"><button id="wSave" class="btn-primary small">Save amounts</button> <span class="muted" style="font-size:12px">A prize whose amount is used up leaves the wheel. Set 0 to take a prize off.</span></div></div>
+    <div class="card" style="padding:16px 18px;margin-bottom:18px">
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><b>Participants</b>
+        <span class="muted" style="font-size:13px" id="wPc">${w.allowed.length ? `${w.allowed.length} picked: only they can spin` : 'Nobody picked: every colleague on the list can spin'}</span>
+        <span class="grow"></span><input id="wPs" class="input small" placeholder="Search" style="width:200px;padding:6px 10px"><button id="wPsave" class="btn-primary small">Save participants</button></div>
+      <div id="wPl" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 14px;max-height:300px;overflow:auto">
+        ${w.everyone.map(p => `<label data-n="${esc((p.name + ' ' + p.dept).toLowerCase())}" style="display:flex;gap:8px;align-items:center;font-size:13px;padding:4px 0;cursor:pointer"><input type="checkbox" value="${p.id}" ${w.allowed.includes(p.id) ? 'checked' : ''}><span>${esc(p.name)} <span class="muted" style="font-size:11px">${esc(p.dept)}</span></span></label>`).join('')}</div></div>
     <div class="card" style="overflow:auto">${w.spins.length ? `<table class="rtab"><thead><tr><th>Who</th><th>Prize</th><th>When</th><th></th></tr></thead><tbody>
       ${w.spins.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.prize)}</td><td class="muted">${fmt(x.at)}</td><td><button class="btn-ghost small danger" data-del="${x.id}" data-who="${esc(x.name)}">Take back</button></td></tr>`).join('')}</tbody></table>`
       : '<p class="muted" style="padding:16px">Nobody has spun yet.</p>'}</div>`;
   $('wBack').onclick = back;
+  const pl = [...document.querySelectorAll('#wPl input')];
+  const count = () => { const n = pl.filter(i => i.checked).length; $('wPc').textContent = n ? `${n} picked: only they can spin` : 'Nobody picked: every colleague on the list can spin'; };
+  pl.forEach(i => (i.onchange = count));
+  $('wPs').oninput = e => { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('#wPl label').forEach(l => (l.style.display = !q || l.dataset.n.includes(q) ? '' : 'none')); };
+  $('wPsave').onclick = async () => {
+    try { await api('POST', '/api/wheel/settings', { allowed: pl.filter(i => i.checked).map(i => i.value) }); toast('Participants saved'); showWheelAdmin(back); } catch (e) { toast(e.message, true); }
+  };
   $('wSave').onclick = async () => {
     const qty = [...document.querySelectorAll('[data-q]')].map(i => ({ id: i.dataset.q, qty: i.value }));
     try { await api('POST', '/api/wheel/settings', { qty }); toast('Saved'); showWheelAdmin(back); } catch (e) { toast(e.message, true); }

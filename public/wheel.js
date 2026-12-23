@@ -33,6 +33,7 @@ const L = {
   confirm: ['Обрати «{p}»?', 'Choose “{p}”?', 'Выбрать «{p}»?'],
   empty: ['Призів більше немає', 'No prizes left', 'Призов больше нет'],
   loading: ['Завантаження…', 'Loading…', 'Загрузка…'],
+  notIn: ['Колесо лише для учасників розіграшу. Якщо ви теж учасник, напишіть організатору.', 'The wheel is only for the participants of the draw. If you are one, write to the organiser.', 'Колесо только для участников розыгрыша. Если вы тоже участник, напишите организатору.'],
   noneSlice: ['Не цього разу', 'Next time', 'Не в этот раз'],
   noneTitle: ['Не цього разу 🎄', 'Not this time 🎄', 'Не в этот раз 🎄'],
   noneText: ['Цього разу приз не випав. Дякуємо, що взяли участь, і гарних свят!', 'No prize this time. Thank you for taking part, and happy holidays!', 'В этот раз приз не выпал. Спасибо за участие и хороших праздников!'],
@@ -57,8 +58,8 @@ const DESC = {
   'Your Choice': ['Pick any of the prizes still on the wheel yourself', 'Возможность самостоятельно выбрать любой из доступных призов колеса'],
 };
 const desc = p => (LI && DESC[p.name] ? DESC[p.name][LI - 1] : p.desc);
-const ERR = { 'Колесо зараз закрите': 1, 'Увійдіть через Zoho': 1, 'Ви вже крутили колесо': 1, 'Усі призи вже розіграно': 1, 'Цей приз уже забрали, оберіть інший': 1 };
-const ERR_T = { 'Колесо зараз закрите': ['The wheel is closed', 'Колесо сейчас закрыто'], 'Увійдіть через Zoho': ['Sign in with Zoho', 'Войдите через Zoho'], 'Ви вже крутили колесо': ['You have already spun the wheel', 'Вы уже крутили колесо'], 'Усі призи вже розіграно': ['All prizes have been won', 'Все призы уже разыграны'], 'Цей приз уже забрали, оберіть інший': ['Someone has just taken this prize, pick another one', 'Этот приз уже забрали, выберите другой'] };
+const ERR = { 'Колесо зараз закрите': 1, 'Увійдіть через Zoho': 1, 'Ви вже крутили колесо': 1, 'Усі призи вже розіграно': 1, 'Цей приз уже забрали, оберіть інший': 1, 'Колесо лише для учасників розіграшу': 1 };
+const ERR_T = { 'Колесо зараз закрите': ['The wheel is closed', 'Колесо сейчас закрыто'], 'Увійдіть через Zoho': ['Sign in with Zoho', 'Войдите через Zoho'], 'Ви вже крутили колесо': ['You have already spun the wheel', 'Вы уже крутили колесо'], 'Усі призи вже розіграно': ['All prizes have been won', 'Все призы уже разыграны'], 'Цей приз уже забрали, оберіть інший': ['Someone has just taken this prize, pick another one', 'Этот приз уже забрали, выберите другой'], 'Колесо лише для учасників розіграшу': ['The wheel is only for the participants', 'Колесо только для участников'] };
 const trErr = m => (LI && ERR[m] ? ERR_T[m][LI - 1] : m);
 const langBar = () => `<div class="langs">${[['uk', 'УКР'], ['en', 'EN'], ['ru', 'РУС']].map(([k, t]) => `<button type="button" data-lang="${k}" class="${k === lang ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 document.addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (!b || b.dataset.lang === lang) return; try { localStorage.setItem('uiLang', b.dataset.lang); } catch (x) {} location.reload(); });
@@ -140,6 +141,7 @@ function render() {
   else if (s.mine && s.mine.pending) action = `<button class="spinBtn" id="pick">${T('pickBtn')}</button><p class="note">${T('pickNote')}</p>`;
   else if (s.mine && s.mine.none) action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><p class="note">${T('noneMine')}</p>`;
   else if (s.mine) action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><p class="note">${T('yours')}: <b>${esc(s.mine.prize)}</b>. ${T('contact')}</p>`;
+  else if (!s.allowed) action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><p class="note">${T('notIn')}</p>`;
   else if (!s.prizes.length) action = `<p class="note">${T('allGone')}</p>`;
   else action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><button class="spinBtn" id="spin">${T('spin')}</button>`;
   if (s.fair && s.active && s.prizes.length && s.odds && s.odds.people) action += `<p class="odds">${T('odds', { p: s.odds.prizes, n: s.odds.people })}</p>`;
