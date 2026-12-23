@@ -5,11 +5,11 @@ function wheelCardHtml(w) {
   return `<div class="qrow2 card" style="margin-top:12px">
     <div class="qtitle">Wheel of Fortune<span class="badge ${w.active ? 'on' : 'off'}">${w.active ? 'Active' : 'Inactive'}</span></div>
     ${w.active && !w.auth ? '<div class="warnBox" style="margin:10px 0">Zoho sign-in is not set up: nobody can spin.</div>' : ''}
-    <div class="qmeta">Everyone signs in with Zoho and spins once &middot; ${w.spins.length} spun &middot; ${left} prizes left</div>
+    ${w.free < w.people - w.spun ? `<div class="warnBox" style="margin:10px 0"><b>Not enough prizes.</b> ${w.people - w.spun} people have not spun yet, but only ${w.free} prizes are left: ${w.people - w.spun - w.free} people would get nothing. Open <b>Prizes &amp; winners</b> and raise the amounts.</div>` : ''}
+    <div class="qmeta">Everyone signs in with Zoho, spins once and gets a prize &middot; ${w.spun} of ${w.people} spun &middot; ${left} prizes left</div>
     <div class="qbar">
       <label class="switch"><input type="checkbox" id="wToggle" ${w.active ? 'checked' : ''}><span class="sl"></span></label>
       <button id="wLink" class="btn-primary small">Copy link</button>
-      <label class="muted" style="font-size:13px;display:inline-flex;gap:6px;align-items:center" title="With it, the wheel also has 'Next time' slices and a spin wins with (prizes left) / (people who have not spun), so it does not matter who spins first"><input type="checkbox" id="wFair" ${w.fair ? 'checked' : ''}> Equal chance for everyone</label>
       <span class="grow"></span>
       <button id="wOpen" class="btn-ghost small">Prizes &amp; winners</button></div></div>`;
 }
@@ -18,13 +18,12 @@ function wireWheelCard(w, back) {
   $('wToggle').onchange = async e => { try { await api('POST', '/api/wheel/settings', { active: e.target.checked }); toast(e.target.checked ? 'The wheel is open' : 'The wheel is closed'); } catch (er) { toast(er.message, true); } back(); };
   $('wLink').onclick = async () => { const l = location.origin + '/wheel.html'; await copyText(l); toast('Link copied: ' + l); };
   $('wOpen').onclick = () => showWheelAdmin(back);
-  $('wFair').onchange = async e => { try { await api('POST', '/api/wheel/settings', { fair: e.target.checked }); toast(e.target.checked ? 'Equal chance is on: the wheel has \'Next time\' slices' : 'Equal chance is off: every spin wins'); } catch (er) { toast(er.message, true); } back(); };
 }
 
 async function showWheelAdmin(back) {
   let w; try { w = await api('GET', '/api/wheel/admin'); } catch (e) { return toast(e.message, true); }
   const fmt = t => new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
-  $('app').innerHTML = `<div class="pageHead"><div><h1>Wheel of Fortune</h1><p class="muted">${w.spins.length} people spun &middot; ${w.spins.filter(x => !x.none).length} won${w.fair ? ` &middot; ${w.people - w.spun} of ${w.people} still to spin, ${w.free} prizes left` : ''}</p></div>
+  $('app').innerHTML = `<div class="pageHead"><div><h1>Wheel of Fortune</h1><p class="muted">${w.spun} of ${w.people} people spun &middot; ${w.free} prizes left for ${w.people - w.spun} people${w.free < w.people - w.spun ? ' &middot; <b style="color:#f87171">not enough prizes</b>' : ''}</p></div>
     <div class="qbar"><button id="wBack" class="btn-ghost small">&larr; Back</button><button id="wCsv" class="btn-ghost small">Download CSV</button><button id="wReset" class="btn-ghost small danger">Clear all spins</button></div></div>
     <div class="card" style="overflow:auto;margin-bottom:18px"><table class="rtab"><thead><tr><th>Prize</th><th>How many</th><th>Left</th></tr></thead><tbody>
       ${w.prizes.map(p => `<tr><td><b>${esc(p.name)}</b><div class="muted" style="font-size:12px">${esc(p.desc)}</div></td>
