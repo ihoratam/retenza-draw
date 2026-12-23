@@ -732,7 +732,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     if (!zohoOn() && mine.some(x => x.pid !== pid)) return res.status(409).json({ error: 'Цим ім’ям уже голосували з іншого пристрою. Якщо це не ви, напишіть організатору.' });
     if (mine.some(x => x.cand === cand)) return res.status(409).json({ error: 'Ви вже голосували за цього колегу' });
     if (mine.length >= c.max) return res.status(409).json({ error: 'Ви використали всі голоси' });
-    vote.votes.push({ id: newId(), period: c.period, voter, cand, pid, at: Date.now() });
+    vote.votes.push({ id: newId(), period: c.period, voter, cand, candName: person(cand).name, candDept: person(cand).dept || '', pid, at: Date.now() });
     try { await saveVote(); } catch (e) { vote.votes.pop(); return fail(res, e); }
     res.json({ used: mine.map(x => x.cand).concat(cand) });
   });
@@ -744,7 +744,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     for (const x of list) { if (!by.has(x.cand)) by.set(x.cand, []); by.get(x.cand).push(x); }
     const nm = id => (person(id) || { name: '(видалено)' }).name;
     // equal votes: the one who reached that number first is higher
-    const results = [...by].map(([cand, xs]) => ({ ...pubPerson(person(cand) || { id: cand, name: '(видалено)' }), gone: !person(cand), votes: xs.length, reached: Math.max(...xs.map(x => x.at)),
+    const results = [...by].map(([cand, xs]) => ({ ...pubPerson(person(cand) || { id: cand, name: (xs.find(x => x.candName) || {}).candName || '(не в списку)', dept: (xs.find(x => x.candDept) || {}).candDept || '' }), gone: !person(cand), votes: xs.length, reached: Math.max(...xs.map(x => x.at)),
       voters: xs.sort((a, b) => a.at - b.at).map(x => ({ id: x.id, name: nm(x.voter), at: x.at })) })).sort((a, b) => b.votes - a.votes || a.reached - b.reached || a.name.localeCompare(b.name));
     // months from the old voting (imported totals, no voters): the person is found on our list by name for the photo
     const hist = (vote.history || {})[period];
@@ -752,7 +752,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
       const p = vote.people.find(x => normName(x.name) === normName(h.name));
       results.push({ ...pubPerson(p || { id: 'h-' + h.name, name: h.name, dept: h.dept }), dept: h.dept || (p && p.dept) || '', gone: !p || !!p.hidden, votes: h.votes, reached: 0, voters: [], old: true });
     }
-    results.sort((a, b) => b.votes - a.votes || a.reached - b.reached || a.name.localeCompare(b.name));
+    results.sort((a, b) => a.gone - b.gone || b.votes - a.votes || a.reached - b.reached || a.name.localeCompare(b.name)); // people no longer on the list go last
     const periods = [...new Set(vote.votes.map(x => x.period).concat(c.period, Object.keys(vote.history || {})))].sort().reverse();
     const zp = settings.zohoPeople;
     res.json({ ...c, old: !list.length && Array.isArray(hist), auth: zohoOn() ? 'zoho' : 'name', zohoPeople: zp && zp.refresh ? { by: zp.by, at: zp.at, last: zSync } : null, zohoReady: zohoOn(), viewing: period, periods, voters: new Set(list.map(x => x.voter)).size, total: list.length, results, people: vote.people.map(adminPerson) });
