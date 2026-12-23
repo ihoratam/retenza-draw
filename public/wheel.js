@@ -57,6 +57,7 @@ const DESC = {
   'Retenza Backpack': ['A backpack with the company logo', 'Фирменный рюкзак с логотипом компании'],
   'Your Choice': ['Pick any of the prizes still on the wheel yourself', 'Возможность самостоятельно выбрать любой из доступных призов колеса'],
 };
+const ICON = { 'Early Finish': '🌇', 'Slow Start': '😴', 'Mentor of Your Choice': '🤝', 'Coffee & Dessert': '☕', 'Pizza Day': '🍕', 'Christmas Drink': '🥃', 'Cinema for Two': '🎬', 'Shopping Voucher': '🛍️', 'Netflix Pass': '📺', 'Retenza Backpack': '🎒', 'Your Choice': '✨' };
 const desc = p => (LI && DESC[p.name] ? DESC[p.name][LI - 1] : p.desc);
 const ERR = { 'Колесо зараз закрите': 1, 'Увійдіть через Zoho': 1, 'Ви вже крутили колесо': 1, 'Усі призи вже розіграно': 1, 'Цей приз уже забрали, оберіть інший': 1, 'Колесо лише для учасників розіграшу': 1 };
 const ERR_T = { 'Колесо зараз закрите': ['The wheel is closed', 'Колесо сейчас закрыто'], 'Увійдіть через Zoho': ['Sign in with Zoho', 'Войдите через Zoho'], 'Ви вже крутили колесо': ['You have already spun the wheel', 'Вы уже крутили колесо'], 'Усі призи вже розіграно': ['All prizes have been won', 'Все призы уже разыграны'], 'Цей приз уже забрали, оберіть інший': ['Someone has just taken this prize, pick another one', 'Этот приз уже забрали, выберите другой'], 'Колесо лише для учасників розіграшу': ['The wheel is only for the participants', 'Колесо только для участников'] };
@@ -139,17 +140,18 @@ function render() {
   else if (!s.auth) action = `<p class="note">${T('noZoho')}</p>`;
   else if (!s.me) action = `<a class="spinBtn" href="/api/vote/zoho/login?next=wheel" style="text-align:center;text-decoration:none">${T('signIn')}</a><p class="note">${T('signNote')}</p>`;
   else if (s.mine && s.mine.pending) action = `<button class="spinBtn" id="pick">${T('pickBtn')}</button><p class="note">${T('pickNote')}</p>`;
-  else if (s.mine && s.mine.none) action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><p class="note">${T('noneMine')}</p>`;
-  else if (s.mine) action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><p class="note">${T('yours')}: <b>${esc(s.mine.prize)}</b>. ${T('contact')}</p>`;
-  else if (!s.allowed) action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><p class="note">${T('notIn')}</p>`;
+  else if (s.mine && s.mine.none) action = `<p class="note">${T('noneMine')}</p>`;
+  else if (s.mine) action = `<p class="note">${T('yours')}: <b>${esc(s.mine.prize)}</b>. ${T('contact')}</p>`;
+  else if (!s.allowed) action = `<p class="note">${T('notIn')}</p>`;
   else if (!s.prizes.length) action = `<p class="note">${T('allGone')}</p>`;
-  else action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><button class="spinBtn" id="spin">${T('spin')}</button>`;
+  else action = `<button class="spinBtn" id="spin">${T('spin')}</button>`;
   if (s.fair && s.active && s.prizes.length && s.odds && s.odds.people) action += `<p class="odds">${T('odds', { p: s.odds.prizes, n: s.odds.people })}</p>`;
   const open = new Set(s.prizes.map(p => p.id));
   // the prizes stand at both sides of the wheel (below it on a narrow screen)
-  const cards = s.all.concat(s.prizes.filter(p => p.choice)).map(p => `<div class="prz${open.has(p.id) ? '' : ' gone'}"><b>${esc(p.name)}</b><small>${esc(desc(p))}</small>${p.left > 1 ? `<span class="cnt">×${p.left}</span>` : ''}${open.has(p.id) ? '' : `<span class="tag">${T('gone')}</span>`}${p.winners && p.winners.length ? `<em class="who">🏆 ${esc(p.winners.join(', '))}</em>` : ''}</div>`);
+  const cards = s.all.concat(s.prizes.filter(p => p.choice)).map(p => { const on = open.has(p.id), w = p.winners && p.winners.length;
+    return `<div class="prz${on ? '' : ' gone'}"><span class="ic">${ICON[p.name] || '🎁'}</span><div class="tx"><b>${esc(p.name)}${p.left > 1 ? ` <span class="cnt">×${p.left}</span>` : ''}</b><small>${esc(desc(p))}</small>${w ? `<em class="who">🏆 ${esc(p.winners.join(', '))}</em>` : ''}</div></div>`; });
   const half = Math.ceil(cards.length / 2);
-  $('app').innerHTML = `${langBar()}
+  $('app').innerHTML = `<div class="topR">${s.me ? `<span class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></span>` : ''}${langBar()}</div>
     <div class="head"><div class="eyebrow"><i></i>${T('eyebrow')}<i></i></div><h1>${T('title')}</h1>
       <p class="sub">${T('sub')}</p></div>
     ${err ? `<p class="err">${esc(err)}</p>` : ''}
