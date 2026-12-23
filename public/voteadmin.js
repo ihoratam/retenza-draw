@@ -45,12 +45,13 @@ function parsePeople(text) {
   // a header row from an export: find the name / surname / department columns by their titles
   const h = rows[0].map(c => c.toLowerCase());
   const col = re => h.findIndex(c => re.test(c));
-  const iFirst = col(/^(first ?name|ім.я|имя)$/), iLast = col(/^(last ?name|прізвище|фамилия)$/), iFull = col(/^(name|full ?name|employee|співробітник|сотрудник|піб|фио)$/), iDept = col(/(department|відділ|отдел|підрозділ|dept)/);
-  if (iFirst >= 0 || iFull >= 0 || iDept >= 0) {
+  const iFirst = col(/^(first ?name|ім.я|имя)$/), iLast = col(/^(last ?name|прізвище|фамилия)$/), iFull = col(/^(name|full ?name|employee|співробітник|сотрудник|піб|фио)$/), iDept = col(/(department|відділ|отдел|підрозділ|dept)/), iMail = col(/(e-?mail|пошта|почта)/);
+  if (iFirst >= 0 || iFull >= 0 || iDept >= 0 || iMail >= 0) {
     rows = rows.slice(1);
-    return rows.map(r => ({ name: iFull >= 0 ? r[iFull] : [r[iFirst], r[iLast]].filter(Boolean).join(' '), dept: iDept >= 0 ? r[iDept] || '' : '' }));
+    return rows.map(r => ({ name: iFull >= 0 ? r[iFull] : [r[iFirst], r[iLast]].filter(Boolean).join(' '), dept: iDept >= 0 ? r[iDept] || '' : '', email: iMail >= 0 ? r[iMail] || '' : '' }));
   }
-  return rows.map(r => ({ name: r[0], dept: r[1] || '' }));
+  // no header: name, then department, and an e-mail wherever it is
+  return rows.map(r => ({ name: r[0], dept: r.slice(1).find(c => !c.includes('@')) || '', email: r.find(c => /@/.test(c)) || '' }));
 }
 // photos are made small in the browser (a 320 px square), so the page stays light
 function squarePhoto(file) {
@@ -66,13 +67,17 @@ async function showVotePeople(back) {
   let v; try { v = await api('GET', '/api/vote/admin'); } catch (e) { return toast(e.message, true); }
   $('app').innerHTML = `<div class="pageHead"><div><h1>People</h1><p class="muted">${v.people.length} on the list. Colleagues pick themselves from it and vote for others on it.</p></div>
     <div class="headBtns"><button id="pBack" class="btn-ghost">&larr; Back</button></div></div>
+    <div class="${v.auth === 'zoho' ? 'hint' : 'warnBox'}" style="margin-bottom:14px">${v.auth === 'zoho'
+      ? 'Sign-in with Zoho is on: colleagues are recognised by their work e-mail. Someone without an e-mail here is matched once by name and surname as Zoho spells them, then the e-mail is filled in.'
+      : 'Sign-in with Zoho is not set up yet, so colleagues pick their own name. Add ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET in Render to turn it on.'}</div>
     <div class="panel card"><div class="sectT">Add people</div>
-      <textarea id="pText" class="input" rows="6" style="width:100%;font-family:inherit" placeholder="One person per line: Name Surname, then a tab, ; or , and the department.&#10;You can paste columns straight from Zoho People or Google Sheets (with or without the header row)."></textarea>
+      <textarea id="pText" class="input" rows="6" style="width:100%;font-family:inherit" placeholder="One person per line: Name Surname, then a tab, ; or , the department and the work e-mail.&#10;You can paste columns straight from Zoho People or Google Sheets (with or without the header row)."></textarea>
       <div class="qbar" style="border:0;padding-top:0"><button id="pAdd" class="btn-primary small">Add to the list</button><label class="btn-ghost small upl">Load a CSV file<input id="pFile" type="file" accept=".csv,.tsv,.txt,text/csv" hidden></label>
       <span class="hint" style="margin:0">People already on the list are not doubled; their department is updated.</span></div></div>
-    <div class="card" style="overflow:auto">${v.people.length ? `<table class="rtab"><thead><tr><th></th><th>Name</th><th>Department</th><th>Photo</th><th></th></tr></thead><tbody>
+    <div class="card" style="overflow:auto">${v.people.length ? `<table class="rtab"><thead><tr><th></th><th>Name</th><th>Department</th><th>Zoho e-mail</th><th>Photo</th><th></th></tr></thead><tbody>
       ${v.people.map(p => `<tr><td style="width:44px">${vAva(p)}</td><td><input class="input small" data-name="${p.id}" value="${esc(p.name)}" style="width:100%;padding:6px 8px"></td>
         <td><input class="input small" data-dept="${p.id}" value="${esc(p.dept)}" style="width:100%;padding:6px 8px"></td>
+        <td><input class="input small" data-mail="${p.id}" value="${esc(p.email)}" placeholder="name@retenza.com" style="width:100%;padding:6px 8px"></td>
         <td style="white-space:nowrap"><label class="btn-ghost small upl">${p.photo ? 'Replace' : 'Upload'}<input type="file" accept="image/*" data-photo="${p.id}" hidden></label>${p.photo ? ` <button class="btn-ghost small" data-nophoto="${p.id}">Remove</button>` : ''}</td>
         <td><button class="btn-ghost small danger" data-del="${p.id}" data-who="${esc(p.name)}">Delete</button></td></tr>`).join('')}</tbody></table>`
       : '<p class="muted" style="padding:16px">The list is empty. Paste it above.</p>'}</div>`;
@@ -88,6 +93,7 @@ async function showVotePeople(back) {
   const put = async (id, body) => { try { await api('PUT', '/api/vote/people/' + id, body); toast('Saved'); } catch (e) { toast(e.message, true); again(); } };
   $('app').querySelectorAll('[data-name]').forEach(i => (i.onchange = () => put(i.dataset.name, { name: i.value })));
   $('app').querySelectorAll('[data-dept]').forEach(i => (i.onchange = () => put(i.dataset.dept, { dept: i.value })));
+  $('app').querySelectorAll('[data-mail]').forEach(i => (i.onchange = () => put(i.dataset.mail, { email: i.value })));
   $('app').querySelectorAll('[data-nophoto]').forEach(b => (b.onclick = async () => { await put(b.dataset.nophoto, { photo: '' }); again(); }));
   $('app').querySelectorAll('[data-photo]').forEach(i => (i.onchange = async () => {
     const f = i.files[0]; if (!f) return;

@@ -536,28 +536,85 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   const person = id => vote.people.find(p => p.id === id);
   const normName = s => String(s || '').toLowerCase().replace(/['’`ʼ]/g, '').replace(/\s+/g, ' ').trim();
   const pubPerson = p => ({ id: p.id, name: p.name, dept: p.dept || '', photo: p.photo || '' });
-  app.get('/api/vote', (req, res) => {
-    const c = voteCfg();
-    res.json({ ...c, people: c.active ? vote.people.map(pubPerson) : [] });
+  const adminPerson = p => ({ ...pubPerson(p), email: p.email || '' });
+  const normEmail = e => String(e || '').trim().toLowerCase();
+
+  // ----- sign-in with the company Zoho account (Zoho Accounts OAuth). Turned on by ZOHO_CLIENT_ID + ZOHO_CLIENT_SECRET in Render.
+  // The person is found on our list by the e-mail Zoho gives back; a signed cookie keeps them signed in for 30 days.
+  const Z_ID = process.env.ZOHO_CLIENT_ID || '', Z_SECRET = process.env.ZOHO_CLIENT_SECRET || '';
+  const Z_ACCOUNTS = 'https://accounts.' + (process.env.ZOHO_DOMAIN || 'zoho.com');
+  const zohoOn = () => !!(Z_ID && Z_SECRET);
+  const SIGN = crypto.createHash('sha256').update('vote-session:' + (process.env.VOTE_SECRET || Z_SECRET || ADMIN_CODE)).digest();
+  const sign = v => v + '.' + crypto.createHmac('sha256', SIGN).update(v).digest('base64url');
+  const unsign = t => { const i = String(t || '').lastIndexOf('.'); if (i < 1) return null; const v = t.slice(0, i), a = Buffer.from(sign(v)), b = Buffer.from(t); return a.length === b.length && crypto.timingSafeEqual(a, b) ? v : null; };
+  const cookie = (req, name) => { const m = String(req.headers.cookie || '').split(/;\s*/).find(x => x.startsWith(name + '=')); return m ? decodeURIComponent(m.slice(name.length + 1)) : ''; };
+  const baseUrl = req => process.env.PUBLIC_URL || (String(req.get('x-forwarded-proto') || req.protocol).split(',')[0] + '://' + req.get('host'));
+  const sessionPerson = req => {
+    const v = unsign(cookie(req, 'vs')); if (!v) return null;
+    const [id, exp] = v.split(':'); if (!(+exp > Date.now())) return null;
+    return person(id) || null;
+  };
+  const setSession = (res, id) => res.append('Set-Cookie', `vs=${encodeURIComponent(sign(id + ':' + (Date.now() + 30 * 864e5)))}; Path=/; Max-Age=${30 * 86400}; HttpOnly; Secure; SameSite=Lax`);
+  app.get('/api/vote/zoho/login', (req, res) => {
+    if (!zohoOn()) return res.redirect('/vote.html?err=' + encodeURIComponent('Вхід через Zoho ще не налаштований'));
+    const state = crypto.randomBytes(12).toString('hex');
+    res.append('Set-Cookie', `vstate=${state}; Path=/api/vote/zoho; Max-Age=600; HttpOnly; Secure; SameSite=Lax`);
+    const q = new URLSearchParams({ response_type: 'code', client_id: Z_ID, scope: 'AaaServer.profile.READ', redirect_uri: baseUrl(req) + '/api/vote/zoho/callback', state, access_type: 'online', prompt: 'select_account' });
+    res.redirect(Z_ACCOUNTS + '/oauth/v2/auth?' + q);
   });
+  app.get('/api/vote/zoho/callback', async (req, res) => {
+    const back = msg => res.redirect('/vote.html' + (msg ? '?err=' + encodeURIComponent(msg) : ''));
+    if (!zohoOn()) return back('Вхід через Zoho ще не налаштований');
+    if (!req.query.code || !req.query.state || req.query.state !== cookie(req, 'vstate')) return back('Вхід не завершено. Спробуйте ще раз.');
+    // Zoho tells which data centre the account lives in; only its own domains are trusted
+    let acc = String(req.query['accounts-server'] || Z_ACCOUNTS);
+    if (!/^https:\/\/accounts\.zoho\.(com|eu|in|com\.au|jp|com\.cn|ca|sa|uk)$/.test(acc)) acc = Z_ACCOUNTS;
+    try {
+      const t = await fetch(acc + '/oauth/v2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ grant_type: 'authorization_code', client_id: Z_ID, client_secret: Z_SECRET, redirect_uri: baseUrl(req) + '/api/vote/zoho/callback', code: String(req.query.code) }), signal: AbortSignal.timeout(10000) }).then(r => r.json());
+      if (!t.access_token) { console.error('[vote] zoho token:', t.error || 'no token'); return back('Zoho не підтвердив вхід. Спробуйте ще раз.'); }
+      const u = await fetch(acc + '/oauth/user/info', { headers: { Authorization: 'Zoho-oauthtoken ' + t.access_token }, signal: AbortSignal.timeout(10000) }).then(r => r.json());
+      const email = normEmail(u.Email);
+      if (!email) return back('Zoho не передав пошту. Напишіть організатору.');
+      let p = vote.people.find(x => normEmail(x.email) === email);
+      // a person on the list without an e-mail yet is matched once by name, then the e-mail is remembered
+      if (!p) { const full = normName((u.First_Name || '') + ' ' + (u.Last_Name || '')), rev = normName((u.Last_Name || '') + ' ' + (u.First_Name || ''));
+        const c = vote.people.filter(x => !x.email && (normName(x.name) === full || normName(x.name) === rev));
+        if (c.length === 1) { p = c[0]; p.email = email; await saveVote(); } }
+      if (!p) { console.log('[vote] not on the list:', email); return back(`Пошти ${email} немає у списку співробітників. Напишіть організатору.`); }
+      setSession(res, p.id);
+      res.append('Set-Cookie', 'vstate=; Path=/api/vote/zoho; Max-Age=0');
+      back('');
+    } catch (e) { console.error('[vote] zoho:', e.message); back('Не вдалося зв’язатися із Zoho. Спробуйте ще раз.'); }
+  });
+  app.post('/api/vote/logout', (req, res) => { res.append('Set-Cookie', 'vs=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax'); res.json({ ok: true }); });
+
+  app.get('/api/vote', (req, res) => {
+    const c = voteCfg(), me = zohoOn() ? sessionPerson(req) : null;
+    res.json({ ...c, auth: zohoOn() ? 'zoho' : 'name', me: me ? pubPerson(me) : null, people: c.active ? vote.people.map(pubPerson) : [] });
+  });
+  // who votes: with Zoho sign-in it is the signed-in person; without it, the name picked from the list
+  const voterOf = (req, given) => zohoOn() ? (sessionPerson(req) || {}).id || '' : given;
   // what this browser already gave in the current period (a name used on another device shows as taken)
   app.get('/api/vote/mine', (req, res) => {
-    const c = voteCfg(), voter = str(req.query.voter, 40), pid = ownerOf(req);
+    const c = voteCfg(), voter = voterOf(req, str(req.query.voter, 40)), pid = ownerOf(req);
+    if (!voter) return res.status(401).json({ error: 'Увійдіть через Zoho' });
     const mine = vote.votes.filter(x => x.period === c.period && x.voter === voter);
-    const other = mine.some(x => x.pid !== pid);
+    const other = !zohoOn() && mine.some(x => x.pid !== pid);
     res.json({ used: other ? [] : mine.map(x => x.cand), count: mine.length, taken: other });
   });
   app.post('/api/vote', json, async (req, res) => {
     const c = voteCfg();
     if (!c.active) return res.status(403).json({ error: 'Голосування зараз закрите' });
     if (slow(req)) return res.status(429).json({ error: 'Too fast. Wait a little' });
-    const voter = str(req.body && req.body.voter, 40), cand = str(req.body && req.body.cand, 40), pid = ownerOf(req);
+    const voter = voterOf(req, str(req.body && req.body.voter, 40)), cand = str(req.body && req.body.cand, 40), pid = ownerOf(req) || (zohoOn() ? 'zoho' : '');
+    if (zohoOn() && !voter) return res.status(401).json({ error: 'Увійдіть через Zoho' });
     if (!pid) return res.status(400).json({ error: 'Оновіть сторінку і спробуйте ще раз' });
     if (!person(voter)) return res.status(400).json({ error: 'Оберіть себе зі списку' });
     if (!person(cand)) return res.status(400).json({ error: 'Цього колеги немає у списку' });
     if (voter === cand) return res.status(400).json({ error: 'За себе голосувати не можна' });
     const mine = vote.votes.filter(x => x.period === c.period && x.voter === voter);
-    if (mine.some(x => x.pid !== pid)) return res.status(409).json({ error: 'Цим ім’ям уже голосували з іншого пристрою. Якщо це не ви, напишіть організатору.' });
+    if (!zohoOn() && mine.some(x => x.pid !== pid)) return res.status(409).json({ error: 'Цим ім’ям уже голосували з іншого пристрою. Якщо це не ви, напишіть організатору.' });
     if (mine.some(x => x.cand === cand)) return res.status(409).json({ error: 'Ви вже голосували за цього колегу' });
     if (mine.length >= c.max) return res.status(409).json({ error: 'Ви використали всі голоси' });
     vote.votes.push({ id: newId(), period: c.period, voter, cand, pid, at: Date.now() });
@@ -574,7 +631,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const results = [...by].map(([cand, xs]) => ({ ...pubPerson(person(cand) || { id: cand, name: '(видалено)' }), votes: xs.length,
       voters: xs.sort((a, b) => a.at - b.at).map(x => ({ id: x.id, name: nm(x.voter), at: x.at })) })).sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name));
     const periods = [...new Set(vote.votes.map(x => x.period).concat(c.period))].sort().reverse();
-    res.json({ ...c, viewing: period, periods, voters: new Set(list.map(x => x.voter)).size, total: list.length, results, people: vote.people.map(pubPerson) });
+    res.json({ ...c, auth: zohoOn() ? 'zoho' : 'name', viewing: period, periods, voters: new Set(list.map(x => x.voter)).size, total: list.length, results, people: vote.people.map(adminPerson) });
   });
   app.post('/api/vote/settings', guard, json, async (req, res) => {
     const b = req.body || {}, prev = { ...settings };
@@ -590,21 +647,22 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const backup = JSON.stringify(vote.people);
     let added = 0;
     for (const r of rows.slice(0, 2000)) {
-      const name = str(r && r.name, 80), dept = str(r && r.dept, 80);
+      const name = str(r && r.name, 80), dept = str(r && r.dept, 80), email = /^[^@\s]+@[^@\s]+\.\w+$/.test(normEmail(r && r.email)) ? normEmail(r.email) : '';
       if (!/\S\s+\S/.test(name)) continue;
-      const old = vote.people.find(p => normName(p.name) === normName(name));
-      if (old) { if (dept) old.dept = dept; } else { vote.people.push({ id: newId(), name, dept, photo: '' }); added++; }
+      const old = vote.people.find(p => (email && normEmail(p.email) === email) || normName(p.name) === normName(name));
+      if (old) { if (dept) old.dept = dept; if (email) old.email = email; } else { vote.people.push({ id: newId(), name, dept, email, photo: '' }); added++; }
     }
     vote.people.sort((a, b) => a.name.localeCompare(b.name, 'uk'));
-    try { await saveVote(); res.json({ added, people: vote.people.map(pubPerson) }); } catch (e) { vote.people = JSON.parse(backup); fail(res, e); }
+    try { await saveVote(); res.json({ added, people: vote.people.map(adminPerson) }); } catch (e) { vote.people = JSON.parse(backup); fail(res, e); }
   });
   app.put('/api/vote/people/:id', guard, json, async (req, res) => {
     const p = person(req.params.id); if (!p) return res.status(404).json({ error: 'Not found' });
     const backup = { ...p }, b = req.body || {};
     if ('name' in b) { const n = str(b.name, 80); if (!/\S\s+\S/.test(n)) return res.status(400).json({ error: 'Enter name and surname' }); p.name = n; }
     if ('dept' in b) p.dept = str(b.dept, 80);
+    if ('email' in b) { const e = normEmail(b.email); if (e && !/^[^@\s]+@[^@\s]+\.\w+$/.test(e)) return res.status(400).json({ error: 'Not an e-mail' }); p.email = e; }
     if ('photo' in b) { const u = str(b.photo, 200); p.photo = /^\/media\/[\w.\-]+$/.test(u) ? u : ''; }
-    try { await saveVote(); res.json(pubPerson(p)); } catch (e) { Object.assign(p, backup); fail(res, e); }
+    try { await saveVote(); res.json(adminPerson(p)); } catch (e) { Object.assign(p, backup); fail(res, e); }
   });
   app.delete('/api/vote/people/:id', guard, async (req, res) => {
     const i = vote.people.findIndex(p => p.id === req.params.id); if (i < 0) return res.status(404).json({ error: 'Not found' });

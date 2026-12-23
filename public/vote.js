@@ -33,9 +33,19 @@ async function init() {
   if (!cfg.active) return $('app').innerHTML = `<div class="card msg"><h2>Голосування зараз закрите</h2><p class="muted">Організатор відкриє його, коли настане час. Тоді оновіть цю сторінку.</p></div>`;
   people = cfg.people;
   if (!people.length) return $('app').innerHTML = `<div class="card msg"><h2>Список ще не готовий</h2><p class="muted">Організатор ще не додав співробітників. Спробуйте трохи пізніше.</p></div>`;
+  const err = new URLSearchParams(location.search).get('err');
+  if (err != null) history.replaceState(null, '', location.pathname);
+  if (cfg.auth === 'zoho') { me = cfg.me; return me ? loadMine() : askZoho(err); }
   let saved = null; try { saved = localStorage.getItem('voteMe'); } catch (e) {}
   me = people.find(p => p.id === saved) || null;
-  me ? loadMine() : askWho();
+  me ? loadMine() : askWho(err);
+}
+
+// sign-in with the company Zoho account: the server finds the person by their e-mail
+function askZoho(err) {
+  $('app').innerHTML = head() + `<div class="card who"><h2>Хто голосує?</h2><p class="muted" style="margin:0">Увійдіть своїм робочим акаунтом Zoho, і система сама знайде вас у списку.</p>
+    <a class="btn-primary" href="/api/vote/zoho/login" style="display:block;padding:12px">Увійти через Zoho</a>
+    ${err ? `<p class="err">${esc(err)}</p>` : ''}<p class="muted" style="margin:0;font-size:12px">Ваш голос бачить лише організатор.</p></div>`;
 }
 
 function askWho(err) {
@@ -79,7 +89,11 @@ function draw() {
       ${depts.length > 1 ? `<select id="dept" class="input" style="flex:none"><option value="">Усі відділи</option>${depts.map(d => `<option${d === dept ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select>` : ''}</div>
     <div class="grid">${list.map(p => `<div class="card cand${used.includes(p.id) ? ' done' : ''}">${ava(p)}<div class="nm">${esc(p.name)}</div><div class="dp">${esc(p.dept)}</div>
       ${used.includes(p.id) ? '<div class="ok">✓ Зараховано</div>' : left > 0 ? `<button class="btn-primary" data-v="${p.id}">Проголосувати</button>` : ''}</div>`).join('') || '<p class="muted">Нікого не знайдено.</p>'}</div>`;
-  $('notMe').onclick = () => { me = null; used = []; try { localStorage.removeItem('voteMe'); } catch (e) {} askWho(); };
+  $('notMe').onclick = async () => {
+    me = null; used = [];
+    if (cfg.auth === 'zoho') { await fetch('/api/vote/logout', { method: 'POST' }).catch(() => {}); return askZoho(); }
+    try { localStorage.removeItem('voteMe'); } catch (e) {} askWho();
+  };
   const qi = $('q'); qi.oninput = () => { query = qi.value; const pos = qi.selectionStart; draw(); const n = $('q'); n.focus(); n.setSelectionRange(pos, pos); };
   if ($('dept')) $('dept').onchange = e => { dept = e.target.value; draw(); };
   $('app').querySelectorAll('[data-v]').forEach(b => (b.onclick = async () => {
