@@ -49,7 +49,15 @@ const periodName = () => cfg.mode === 'year' ? (cfg.period + ' ' + T('рік')).
 const title = () => T(cfg.mode === 'year' ? 'Співробітник року' : 'Співробітник місяця');
 const initials = n => n.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
 const color = id => COLORS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
-const ava = p => p.photo ? `<img class="ava" src="${esc(p.photo)}" alt="" loading="lazy">` : `<div class="ava" style="background:${color(p.id)}">${esc(initials(p.name))}</div>`;
+const ava = (p, cls = 'ava') => p.photo ? `<img class="${cls}" src="${esc(p.photo)}" alt="" loading="lazy">` : `<div class="${cls}" style="background:${color(p.id)}">${esc(initials(p.name))}</div>`;
+// each department gets its own colour (the same every time)
+const HUES = [[99, 102, 241], [236, 72, 153], [20, 184, 166], [245, 158, 11], [139, 92, 246], [14, 165, 233], [34, 197, 94], [239, 68, 68]];
+const hue = g => HUES[[...(g || '-')].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length].join(',');
+const deptMark = g => esc((g || '?').replace(/\b(Department|Team)\b/gi, '').replace(/&/g, ' ').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '·');
+const MEDAL = `<svg class="medal" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset=".55" stop-color="#f59e0b"/><stop offset="1" stop-color="#b45309"/></linearGradient><linearGradient id="rb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#c084fc"/></linearGradient></defs><path d="M20 4h10l6 18h-10zM44 4H34l-6 18h10z" fill="url(#rb)"/><circle cx="32" cy="40" r="19" fill="url(#mg)"/><circle cx="32" cy="40" r="13.5" fill="none" stroke="#fff7d6" stroke-opacity=".55" stroke-width="2"/><path d="M32 31.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="#fff7d6"/></svg>`;
+const ICON_SEARCH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+const countWord = (n, kind) => lang === 'en' ? n + ' ' + (kind === 'p' ? (n === 1 ? 'colleague' : 'colleagues') : (n === 1 ? 'team' : 'teams'))
+  : n + ' ' + (kind === 'p' ? (lang === 'ru' ? plural(n, 'коллега', 'коллеги', 'коллег') : plural(n, 'колега', 'колеги', 'колег')) : (lang === 'ru' ? plural(n, 'команда', 'команды', 'команд') : plural(n, 'команда', 'команди', 'команд')));
 const LAT = { а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia', ы: 'y', э: 'e', ё: 'e', ъ: '' };
 const norm = s => s.toLowerCase().replace(/['’`ʼ]/g, '');
 // one spelling for both alphabets, loose on the letters people spell differently (h/g, i/y, kh/h)
@@ -61,7 +69,7 @@ async function api(path, body) {
   if (!r.ok) throw new Error(d.error || T('Щось пішло не так'));
   return d;
 }
-const head = () => `<div class="head"><span class="pill"><i></i>${esc(periodName().toUpperCase())}</span><h1 class="gradient-text">${title()}</h1>
+const head = () => `<div class="head"><div class="glow"></div>${MEDAL}<span class="pill"><i></i>${esc(periodName().toUpperCase())}</span><h1 class="gradient-text">${title()}</h1>
   <p class="sub muted">${esc(T('sub', { when: T(cfg.mode === 'year' ? 'цього року' : 'цього місяця'), max: cfg.max, votes: T(plural(cfg.max, 'голос', 'голоси', 'голосів')) }))}</p></div>`;
 
 async function init() {
@@ -81,7 +89,7 @@ async function init() {
 // sign-in with the company Zoho account: the server finds the person by their e-mail
 function askZoho(err) {
   $('app').innerHTML = head() + `<div class="card who"><h2>${T('Хто голосує?')}</h2><p class="muted" style="margin:0">${T('Увійдіть своїм робочим акаунтом Zoho, і система сама знайде вас у списку.')}</p>
-    <a class="btn-primary" href="/api/vote/zoho/login" style="display:block;padding:12px">${T('Увійти через Zoho')}</a>
+    <a class="btn-primary" href="/api/vote/zoho/login" style="display:block;padding:13px;text-decoration:none">${T('Увійти через Zoho')}</a>
     ${err ? `<p class="err">${esc(err)}</p>` : ''}<p class="muted" style="margin:0;font-size:12px">${T('Ваш голос бачить лише організатор.')}</p></div>`;
 }
 
@@ -123,8 +131,10 @@ function draw() {
   const groups = new Map();
   for (const p of others) { const g = p.group || p.dept || ''; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(p); }
   const order = [...groups.keys()].sort((a, b) => (!a) - (!b) || groups.get(b).length - groups.get(a).length || a.localeCompare(b));
-  const card = p => `<div class="card cand${used.includes(p.id) ? ' done' : ''}">${ava(p)}<div class="nm">${esc(p.name)}</div><div class="dp">${esc(p.title || '')}</div>
-      ${used.includes(p.id) ? `<div class="ok">${T('✓ Зараховано')}</div>` : left > 0 ? `<button class="btn-primary" data-v="${p.id}">${T('Проголосувати')}</button>` : ''}</div>`;
+  const card = (p, i) => { const done = used.includes(p.id);
+    return `<div class="cand${done ? ' done' : ''}" style="animation-delay:${Math.min(i, 12) * 25}ms"><div class="avWrap">${ava(p)}${done ? '<span class="tick">✓</span>' : ''}</div>
+      <div class="nm">${esc(p.name)}</div><div class="dp">${esc(p.title || '')}</div>
+      ${done ? `<div class="ok">${T('✓ Зараховано')}</div>` : left > 0 ? `<button class="voteBtn" data-v="${p.id}"><span>♥</span>${T('Проголосувати')}</button>` : '<div class="ok off"></div>'}</div>`; };
   const section = g => {
     const all = groups.get(g), list = all.filter(hit);
     if (!list.length) return '';
@@ -132,17 +142,24 @@ function draw() {
     const isOpen = q || openAll || open.has(g);
     const teams = new Map(); for (const p of list) { const t = p.dept && p.dept !== g ? p.dept : ''; if (!teams.has(t)) teams.set(t, []); teams.get(t).push(p); }
     const tk = [...teams.keys()].sort((a, b) => (a ? 1 : 0) - (b ? 1 : 0) || a.localeCompare(b));
-    return `<section class="dep${isOpen ? ' open' : ''}"><button type="button" class="depHead" data-g="${esc(g)}"><span class="chev">›</span><span class="dn">${esc(g || T('Без відділу'))}</span>
-        ${mine ? `<span class="mine">✓ ${mine}</span>` : ''}<span class="cnt">${q ? list.length + ' / ' : ''}${all.length}</span></button>
-      ${isOpen ? `<div class="depBody">${tk.map(t => `${t ? `<div class="team"><span>${esc(t)}</span><i>${teams.get(t).length}</i></div>` : ''}<div class="grid">${teams.get(t).map(card).join('')}</div>`).join('')}</div>` : ''}</section>`;
+    const nTeams = new Set(all.map(p => p.dept && p.dept !== g ? p.dept : '').filter(Boolean)).size;
+    const faces = all.filter(p => p.photo).slice(0, 5);
+    let n = 0;
+    return `<section class="dep${isOpen ? ' open' : ''}" style="--h:${hue(g)}"><button type="button" class="depHead" data-g="${esc(g)}">
+        <span class="mark">${deptMark(g)}</span>
+        <span class="dt"><span class="dn">${esc(g || T('Без відділу'))}</span><span class="ds">${countWord(all.length, 'p')}${nTeams ? ' · ' + countWord(nTeams, 't') : ''}</span></span>
+        <span class="faces">${faces.map(p => ava(p, 'face')).join('')}${all.length > faces.length && faces.length ? `<span class="face more">+${all.length - faces.length}</span>` : ''}</span>
+        ${mine ? `<span class="mine">✓ ${mine}</span>` : ''}${q ? `<span class="cnt">${list.length}</span>` : ''}<span class="chev">›</span></button>
+      ${isOpen ? `<div class="depBody">${tk.map(t => `${t ? `<div class="team"><span>${esc(t)}</span><i>${teams.get(t).length}</i></div>` : ''}<div class="grid">${teams.get(t).map(p => card(p, n++)).join('')}</div>`).join('')}</div>` : ''}</section>`;
   };
   const body = order.map(section).join('');
-  $('app').innerHTML = head() + `<div class="vbar"><div class="me">${T('Ви голосуєте як')} <b>${esc(me.name)}</b><button id="notMe" type="button">${T('Це не я')}</button></div>
-      <div class="left">${left > 0 ? T('Залишилось {n} з {m}', { n: left, m: cfg.max }) : T('Усі голоси віддано 💛')}</div></div>
-    ${left > 0 ? '' : `<div class="card msg" style="margin:0 auto 18px"><h2>${T('Дякуємо!')}</h2><p class="muted" style="margin:0">${T('Ви віддали всі голоси. Результати оголосить організатор.')}</p></div>`}
-    <div class="filters"><input id="q" class="input" placeholder="${T('Пошук колеги')}" value="${esc(query)}">
+  const slots = Array.from({ length: cfg.max }, (_, i) => { const p = people.find(x => x.id === used[i]); return p ? `<span class="slot full" title="${esc(p.name)}">${ava(p, 'sav')}</span>` : `<span class="slot"></span>`; }).join('');
+  $('app').innerHTML = head() + `<div class="ballot"><div class="meBox">${ava(me, 'meAva')}<div><div class="lbl">${T('Ви голосуєте як')}</div><div class="meName">${esc(me.name)} <button id="notMe" type="button">${T('Це не я')}</button></div></div></div>
+      <div class="slotsBox"><div class="slots">${slots}</div><div class="left${left ? '' : ' all'}">${left > 0 ? T('Залишилось {n} з {m}', { n: left, m: cfg.max }) : T('Усі голоси віддано 💛')}</div></div></div>
+    ${left > 0 ? '' : `<div class="thanks"><b>${T('Дякуємо!')}</b> ${T('Ви віддали всі голоси. Результати оголосить організатор.')}</div>`}
+    <div class="filters"><label class="search">${ICON_SEARCH}<input id="q" placeholder="${T('Пошук колеги')}" value="${esc(query)}" autocomplete="off"></label>
       <button type="button" id="allBtn" class="btn-ghost">${T(openAll ? 'Згорнути всі' : 'Розгорнути всі')}</button></div>
-    <div class="tree">${body || `<p class="muted">${T('Нікого не знайдено.')}</p>`}</div>`;
+    <div class="tree">${body || `<p class="muted" style="text-align:center">${T('Нікого не знайдено.')}</p>`}</div>`;
   $('notMe').onclick = async () => {
     me = null; used = [];
     if (cfg.auth === 'zoho') { await fetch('/api/vote/logout', { method: 'POST' }).catch(() => {}); return askZoho(); }
@@ -156,7 +173,9 @@ function draw() {
     b.disabled = true;
     try { used = (await api('/api/vote', { voter: me.id, cand: p.id })).used; toast(T('Голос за {name} зараховано', { name: p.name })); }
     catch (e) { toast(e.message, true); b.disabled = false; return; }
-    draw();
+    const y = b.getBoundingClientRect().top; draw();
+    const nc = [...$('app').querySelectorAll('.cand.done')].find(c => c.querySelector('.nm').textContent === p.name);
+    if (nc) { scrollBy(0, nc.getBoundingClientRect().top - y + 140); nc.classList.add('pop'); }
   }));
 }
 
