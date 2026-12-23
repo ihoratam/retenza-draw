@@ -97,7 +97,9 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     // ornaments from the single-picture tree had (x, y) in its 612 x 680 box, where the picture took the middle 82.3 % of the width
     for (const o of tree.orn) if (o.u == null) { o.u = Math.min(1, Math.max(0, ((o.x ?? 0.5) - 0.0886) / 0.8229)); o.v = o.y ?? 0.5; delete o.x; delete o.y; delete o.slotId; }
     const v = await store.get('vote');
-    if (v && typeof v === 'object') vote = { people: Array.isArray(v.people) ? v.people : [], votes: Array.isArray(v.votes) ? v.votes : [] };
+    if (v && typeof v === 'object') vote = { people: Array.isArray(v.people) ? v.people : [], votes: Array.isArray(v.votes) ? v.votes : [], seeded: v.seeded || 0 };
+    // once: the test accounts and the integrator are not candidates (the host can show them again in the dashboard)
+    if (!vote.seeded) { vote.seeded = 1; for (const p of vote.people) if (['ihor test ihor test', 'rp test', 'ivan osotov'].includes(p.name.toLowerCase())) p.hidden = true; await persist('vote', vote); }
     TreeGeo.settle(tree.orn, tree.orn.length, tree.floor); // anything off the branches of the current picture or too close to another one moves a little
     await persist('tree', tree);
     for (const { quizId, ...x } of (await store.get('attempts')) || []) {
@@ -536,7 +538,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   const person = id => vote.people.find(p => p.id === id);
   const normName = s => String(s || '').toLowerCase().replace(/['’`ʼ]/g, '').replace(/\s+/g, ' ').trim();
   const pubPerson = p => ({ id: p.id, name: p.name, dept: p.dept || '', group: p.group || p.dept || '', title: p.title || '', photo: p.photo || '' });
-  const adminPerson = p => ({ ...pubPerson(p), email: p.email || '', zoho: !!p.zid });
+  const adminPerson = p => ({ ...pubPerson(p), email: p.email || '', zoho: !!p.zid, hidden: !!p.hidden });
   const normEmail = e => String(e || '').trim().toLowerCase();
 
   // ----- sign-in with the company Zoho account (Zoho Accounts OAuth). Turned on by ZOHO_CLIENT_ID + ZOHO_CLIENT_SECRET in Render.
@@ -704,7 +706,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
 
   app.get('/api/vote', (req, res) => {
     const c = voteCfg(), me = zohoOn() ? sessionPerson(req) : null;
-    res.json({ ...c, auth: zohoOn() ? 'zoho' : 'name', me: me ? pubPerson(me) : null, people: c.active ? vote.people.map(pubPerson) : [] });
+    res.json({ ...c, auth: zohoOn() ? 'zoho' : 'name', me: me ? pubPerson(me) : null, people: c.active ? vote.people.filter(p => !p.hidden).map(pubPerson) : [] });
   });
   // who votes: with Zoho sign-in it is the signed-in person; without it, the name picked from the list
   const voterOf = (req, given) => zohoOn() ? (sessionPerson(req) || {}).id || '' : given;
@@ -724,7 +726,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     if (zohoOn() && !voter) return res.status(401).json({ error: 'Увійдіть через Zoho' });
     if (!pid) return res.status(400).json({ error: 'Оновіть сторінку і спробуйте ще раз' });
     if (!person(voter)) return res.status(400).json({ error: 'Оберіть себе зі списку' });
-    if (!person(cand)) return res.status(400).json({ error: 'Цього колеги немає у списку' });
+    if (!person(cand) || person(cand).hidden) return res.status(400).json({ error: 'Цього колеги немає у списку' });
     if (voter === cand) return res.status(400).json({ error: 'За себе голосувати не можна' });
     const mine = vote.votes.filter(x => x.period === c.period && x.voter === voter);
     if (!zohoOn() && mine.some(x => x.pid !== pid)) return res.status(409).json({ error: 'Цим ім’ям уже голосували з іншого пристрою. Якщо це не ви, напишіть організатору.' });
@@ -775,6 +777,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const backup = { ...p }, b = req.body || {};
     if ('name' in b) { const n = str(b.name, 80); if (!/\S\s+\S/.test(n)) return res.status(400).json({ error: 'Enter name and surname' }); p.name = n; }
     if ('dept' in b) p.dept = str(b.dept, 80);
+    if ('hidden' in b) p.hidden = !!b.hidden;
     if ('email' in b) { const e = normEmail(b.email); if (e && !/^[^@\s]+@[^@\s]+\.\w+$/.test(e)) return res.status(400).json({ error: 'Not an e-mail' }); p.email = e; }
     if ('photo' in b) { const u = str(b.photo, 200); p.photo = /^\/media\/[\w.\-]+$/.test(u) ? u : ''; }
     try { await saveVote(); res.json(adminPerson(p)); } catch (e) { Object.assign(p, backup); fail(res, e); }

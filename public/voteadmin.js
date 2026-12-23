@@ -79,12 +79,12 @@ async function showVotePeople(back) {
       <div class="qbar" style="border:0;padding-top:0"><button id="pAdd" class="btn-primary small">Add to the list</button><label class="btn-ghost small upl">Load a CSV file<input id="pFile" type="file" accept=".csv,.tsv,.txt,text/csv" hidden></label>
       <span class="hint" style="margin:0">People already on the list are not doubled; their department is updated.</span></div></div></details>
     <div class="card" style="overflow:auto">${v.people.length ? `<table class="rtab"><thead><tr><th></th><th>Name</th><th>Department</th><th>Position</th><th>E-mail</th><th>Photo</th><th></th></tr></thead><tbody>
-      ${v.people.map(p => p.zoho ? `<tr><td style="width:44px">${vAva(p)}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.dept)}</td><td>${esc(p.title)}</td><td>${esc(p.email)}</td><td class="muted" style="font-size:12px">from Zoho</td><td></td></tr>`
+      ${v.people.map(p => p.zoho ? `<tr${p.hidden ? ' style="opacity:.45"' : ''}><td style="width:44px">${vAva(p)}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.dept)}</td><td>${esc(p.title)}</td><td>${esc(p.email)}</td><td class="muted" style="font-size:12px">from Zoho${p.hidden ? ' · hidden' : ''}</td><td><button class="btn-ghost small" data-hide="${p.id}" data-h="${p.hidden ? '' : '1'}">${p.hidden ? 'Show' : 'Hide'}</button></td></tr>`
         : `<tr><td style="width:44px">${vAva(p)}</td><td><input class="input small" data-name="${p.id}" value="${esc(p.name)}" style="width:100%;padding:6px 8px"></td>
         <td><input class="input small" data-dept="${p.id}" value="${esc(p.dept)}" style="width:100%;padding:6px 8px"></td><td></td>
         <td><input class="input small" data-mail="${p.id}" value="${esc(p.email)}" placeholder="name@retenza.com" style="width:100%;padding:6px 8px"></td>
         <td style="white-space:nowrap"><label class="btn-ghost small upl">${p.photo ? 'Replace' : 'Upload'}<input type="file" accept="image/*" data-photo="${p.id}" hidden></label>${p.photo ? ` <button class="btn-ghost small" data-nophoto="${p.id}">Remove</button>` : ''}</td>
-        <td><button class="btn-ghost small danger" data-del="${p.id}" data-who="${esc(p.name)}">Delete</button></td></tr>`).join('')}</tbody></table>`
+        <td style="white-space:nowrap"><button class="btn-ghost small" data-hide="${p.id}" data-h="${p.hidden ? '' : '1'}">${p.hidden ? 'Show' : 'Hide'}</button> <button class="btn-ghost small danger" data-del="${p.id}" data-who="${esc(p.name)}">Delete</button></td></tr>`).join('')}</tbody></table>`
       : '<p class="muted" style="padding:16px">The list is empty. Paste it above.</p>'}</div>`;
   $('pBack').onclick = back;
   const again = () => showVotePeople(back);
@@ -112,6 +112,10 @@ async function showVotePeople(back) {
       const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Upload failed');
       await api('PUT', '/api/vote/people/' + i.dataset.photo, { photo: d.url }); toast('Photo saved'); again();
     } catch (e) { toast(e.message, true); }
+  }));
+  // hidden people stay on the list (and in Zoho) but are not shown to voters and cannot be voted for
+  $('app').querySelectorAll('[data-hide]').forEach(b => (b.onclick = async () => {
+    try { await api('PUT', '/api/vote/people/' + b.dataset.hide, { hidden: !!b.dataset.h }); again(); } catch (e) { toast(e.message, true); }
   }));
   $('app').querySelectorAll('[data-del]').forEach(b => (b.onclick = async () => {
     if (!confirm('Remove ' + b.dataset.who + ' from the list? Votes already given stay in the results.')) return;
