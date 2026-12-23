@@ -1,5 +1,61 @@
 // Колесо фортуни: a colleague signs in with Zoho and spins once. The server picks the prize; a prize that is gone leaves the wheel.
 const $ = id => document.getElementById(id);
+// language: Ukrainian / English / Russian, the same choice as in the games and the voting (localStorage uiLang)
+let lang = 'uk'; try { lang = localStorage.getItem('uiLang') || ''; } catch (e) {}
+if (!['uk', 'en', 'ru'].includes(lang)) { const n = (navigator.language || '').slice(0, 2); lang = n === 'ru' ? 'ru' : n === 'en' ? 'en' : 'uk'; }
+document.documentElement.lang = lang;
+const L = {
+  eyebrow: ['Retenza · Новий рік', 'Retenza · New Year', 'Retenza · Новый год'],
+  title: ['Колесо фортуни', 'Wheel of Fortune', 'Колесо фортуны'],
+  sub: ['Крутіть колесо та забирайте свій приз. Кожен крутить один раз, а приз, який уже виграли, зникає з колеса.', 'Spin the wheel and take your prize. Everyone spins once, and a prize that is won leaves the wheel.', 'Крутите колесо и забирайте свой приз. Каждый крутит один раз, а приз, который уже выиграли, исчезает с колеса.'],
+  closed: ['Колесо зараз закрите. Загляньте пізніше 🎄', 'The wheel is closed right now. Come back later 🎄', 'Колесо сейчас закрыто. Загляните позже 🎄'],
+  noZoho: ['Вхід через Zoho ще не налаштований. Напишіть організатору.', 'Zoho sign-in is not set up yet. Write to the organiser.', 'Вход через Zoho ещё не настроен. Напишите организатору.'],
+  signIn: ['Увійти через Zoho', 'Sign in with Zoho', 'Войти через Zoho'],
+  signNote: ['Щоб крутити, увійдіть робочим акаунтом Zoho. Кожен крутить один раз.', 'Sign in with your work Zoho account to spin. Everyone spins once.', 'Чтобы крутить, войдите рабочим аккаунтом Zoho. Каждый крутит один раз.'],
+  pickBtn: ['Обрати свій приз', 'Choose your prize', 'Выбрать свой приз'],
+  pickNote: ['Вам випав «Your Choice»: оберіть будь-який приз, що залишився.', 'You got “Your Choice”: pick any prize that is left.', 'Вам выпал «Your Choice»: выберите любой оставшийся приз.'],
+  yours: ['Ваш приз', 'Your prize', 'Ваш приз'],
+  contact: ["Організатор зв'яжеться з вами 💛", 'The organiser will get in touch 💛', 'Организатор свяжется с вами 💛'],
+  allGone: ['Усі призи вже розіграно. Дякуємо всім! 🎉', 'All prizes have been won. Thank you all! 🎉', 'Все призы уже разыграны. Спасибо всем! 🎉'],
+  spin: ['Крутити колесо', 'Spin the wheel', 'Крутить колесо'],
+  spinning: ['Крутиться…', 'Spinning…', 'Крутится…'],
+  prizes: ['Призи', 'Prizes', 'Призы'],
+  won: ['Уже виграли', 'Already won', 'Уже выиграли'],
+  gone: ['розіграно', 'won', 'разыграно'],
+  congrats: ['Вітаємо', 'Congratulations', 'Поздравляем'],
+  handOver: ["Організатор зв'яжеться з вами, щоб передати приз.", 'The organiser will get in touch to hand over the prize.', 'Организатор свяжется с вами, чтобы передать приз.'],
+  great: ['Чудово!', 'Great!', 'Отлично!'],
+  youGot: ['Вам випав', 'You got', 'Вам выпал'],
+  yourChoice: ['Ваш вибір', 'Your choice', 'Ваш выбор'],
+  pickAny: ['Оберіть будь-який приз, що залишився:', 'Pick any prize that is left:', 'Выберите любой оставшийся приз:'],
+  noneLeft: ['На жаль, призів уже не залишилось.', 'Sorry, there are no prizes left.', 'К сожалению, призов уже не осталось.'],
+  later: ['Оберу пізніше', "I'll choose later", 'Выберу позже'],
+  confirm: ['Обрати «{p}»?', 'Choose “{p}”?', 'Выбрать «{p}»?'],
+  empty: ['Призів більше немає', 'No prizes left', 'Призов больше нет'],
+  loading: ['Завантаження…', 'Loading…', 'Загрузка…'],
+};
+const LI = { uk: 0, en: 1, ru: 2 }[lang];
+const T = (k, v) => String(L[k][LI]).replace(/\{(\w+)\}/g, (_, x) => v[x]);
+// the prize texts come from the server in Ukrainian; the default ones are translated here
+const DESC = {
+  'Early Finish': ['Finish the working day or shift an hour early, twice', 'Дважды закончить рабочий день или смену на час раньше'],
+  'Slow Start': ['Start the working day or shift an hour later, twice', 'Дважды начать рабочий день или смену на час позже'],
+  'Mentor of Your Choice': ['A one-to-one meeting with a company leader of your choice', 'Индивидуальная встреча с руководителем компании на выбор'],
+  'Coffee & Dessert': ['Coffee and dessert on the company ($5)', 'Кофе и десерт за счёт компании ($5)'],
+  'Pizza Day': ['Pizza on the company ($7)', 'Пицца за счёт компании ($7)'],
+  'Christmas Drink': ['A bottle of rum or its cash value ($15)', 'Бутылка рома или её денежный эквивалент ($15)'],
+  'Cinema for Two': ['Two cinema tickets or their cash value ($11)', 'Два билета в кино или их денежный эквивалент ($11)'],
+  'Shopping Voucher': ['A gift card for a shop of the winner’s choice ($11)', 'Подарочный сертификат магазина на выбор победителя ($11)'],
+  'Netflix Pass': ['A month of Netflix on the company ($11)', 'Месяц подписки на Netflix за счёт компании ($11)'],
+  'Retenza Backpack': ['A backpack with the company logo', 'Фирменный рюкзак с логотипом компании'],
+  'Your Choice': ['Pick any of the prizes still on the wheel yourself', 'Возможность самостоятельно выбрать любой из доступных призов колеса'],
+};
+const desc = p => (LI && DESC[p.name] ? DESC[p.name][LI - 1] : p.desc);
+const ERR = { 'Колесо зараз закрите': 1, 'Увійдіть через Zoho': 1, 'Ви вже крутили колесо': 1, 'Усі призи вже розіграно': 1, 'Цей приз уже забрали, оберіть інший': 1 };
+const ERR_T = { 'Колесо зараз закрите': ['The wheel is closed', 'Колесо сейчас закрыто'], 'Увійдіть через Zoho': ['Sign in with Zoho', 'Войдите через Zoho'], 'Ви вже крутили колесо': ['You have already spun the wheel', 'Вы уже крутили колесо'], 'Усі призи вже розіграно': ['All prizes have been won', 'Все призы уже разыграны'], 'Цей приз уже забрали, оберіть інший': ['Someone has just taken this prize, pick another one', 'Этот приз уже забрали, выберите другой'] };
+const trErr = m => (LI && ERR[m] ? ERR_T[m][LI - 1] : m);
+const langBar = () => `<div class="langs">${[['uk', 'УКР'], ['en', 'EN'], ['ru', 'РУС']].map(([k, t]) => `<button type="button" data-lang="${k}" class="${k === lang ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+document.addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (!b || b.dataset.lang === lang) return; try { localStorage.setItem('uiLang', b.dataset.lang); } catch (x) {} location.reload(); });
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const COLORS = ['#6d28d9', '#1d4ed8', '#be185d', '#047857', '#b45309', '#0e7490', '#9f1239', '#4338ca', '#15803d', '#a16207', '#7e22ce', '#0f766e'];
 const colorOf = id => COLORS[(parseInt(String(id).replace(/\D/g, ''), 10) || 0) % COLORS.length];
@@ -9,7 +65,7 @@ let st = null, rot = 0, spinning = false, cv = null;
 async function api(method, url, body) {
   const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || 'Помилка, спробуйте ще раз');
+  if (!r.ok) throw new Error(trErr(d.error || 'Помилка, спробуйте ще раз'));
   return d;
 }
 
@@ -27,7 +83,7 @@ function drawWheel(prizes) {
   g.beginPath(); g.arc(0, 0, R - 4, 0, Math.PI * 2); g.fillStyle = rim; g.fill();
   g.beginPath(); g.arc(0, 0, R - 30, 0, Math.PI * 2); g.fillStyle = '#07080f'; g.fill();
   const r = R - 36;
-  if (!n) { g.fillStyle = '#94a3b8'; g.font = '600 34px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('Призів більше немає', 0, 10); g.restore(); return; }
+  if (!n) { g.fillStyle = '#94a3b8'; g.font = '600 34px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(T('empty'), 0, 10); g.restore(); return; }
   g.save(); g.rotate(rot);
   const seg = Math.PI * 2 / n;
   prizes.forEach((p, i) => {
@@ -70,27 +126,31 @@ function render() {
   const err = new URLSearchParams(location.search).get('err');
   const s = st;
   let action;
-  if (!s.active) action = '<p class="note">Колесо зараз закрите. Загляньте пізніше 🎄</p>';
-  else if (!s.auth) action = '<p class="note">Вхід через Zoho ще не налаштований. Напишіть організатору.</p>';
-  else if (!s.me) action = `<a class="spinBtn" href="/api/vote/zoho/login?next=wheel" style="text-align:center;text-decoration:none">Увійти через Zoho</a><p class="note">Щоб крутити, увійдіть робочим акаунтом Zoho. Кожен крутить один раз.</p>`;
-  else if (s.mine && s.mine.pending) action = `<button class="spinBtn" id="pick">Обрати свій приз</button><p class="note">Вам випав «Your Choice»: оберіть будь-який приз, що залишився.</p>`;
-  else if (s.mine) action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><p class="note">Ваш приз: <b style="color:#fbbf24">${esc(s.mine.prize)}</b>. Організатор зв'яжеться з вами 💛</p>`;
-  else if (!s.prizes.length) action = '<p class="note">Усі призи вже розіграно. Дякуємо всім! 🎉</p>';
-  else action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><button class="spinBtn" id="spin">Крутити колесо</button>`;
+  if (!s.active) action = `<p class="note">${T('closed')}</p>`;
+  else if (!s.auth) action = `<p class="note">${T('noZoho')}</p>`;
+  else if (!s.me) action = `<a class="spinBtn" href="/api/vote/zoho/login?next=wheel" style="text-align:center;text-decoration:none">${T('signIn')}</a><p class="note">${T('signNote')}</p>`;
+  else if (s.mine && s.mine.pending) action = `<button class="spinBtn" id="pick">${T('pickBtn')}</button><p class="note">${T('pickNote')}</p>`;
+  else if (s.mine) action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><p class="note">${T('yours')}: <b>${esc(s.mine.prize)}</b>. ${T('contact')}</p>`;
+  else if (!s.prizes.length) action = `<p class="note">${T('allGone')}</p>`;
+  else action = `<div class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></div><button class="spinBtn" id="spin">${T('spin')}</button>`;
   const open = new Set(s.prizes.map(p => p.id));
-  const cards = s.all.concat(s.prizes.filter(p => p.choice));
-  $('app').innerHTML = `
-    <div class="head"><div class="eyebrow"><i></i>Retenza · Новий рік<i></i></div><h1>Колесо фортуни</h1>
-      <p class="sub">Крутіть колесо та забирайте свій приз. Кожен крутить один раз, а приз, який уже виграли, зникає з колеса.</p></div>
+  // the prizes stand at both sides of the wheel (below it on a narrow screen)
+  const cards = s.all.concat(s.prizes.filter(p => p.choice)).map(p => `<div class="prz${open.has(p.id) ? '' : ' gone'}"><b>${esc(p.name)}</b><small>${esc(desc(p))}</small>${p.left > 1 ? `<span class="cnt">×${p.left}</span>` : ''}${open.has(p.id) ? '' : `<span class="tag">${T('gone')}</span>`}</div>`);
+  const half = Math.ceil(cards.length / 2);
+  $('app').innerHTML = `${langBar()}
+    <div class="head"><div class="eyebrow"><i></i>${T('eyebrow')}<i></i></div><h1>${T('title')}</h1>
+      <p class="sub">${T('sub')}</p></div>
     ${err ? `<p class="err">${esc(err)}</p>` : ''}
-    <div class="wheelBox">
-      <div class="wheelWrap"><svg class="pointer" viewBox="0 0 60 78"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#f2c04b"/><stop offset="1" stop-color="#a8740f"/></linearGradient></defs><path d="M30 76 L6 26 A26 26 0 1 1 54 26 Z" fill="url(#pg)" stroke="#5c3d05" stroke-width="2"/><circle cx="30" cy="26" r="9" fill="#0b0c14"/></svg>
-        <canvas id="wheel" width="1200" height="1200"></canvas><div class="hubC"><img src="logo.png" alt=""></div></div>
-      <div class="action">${action}</div>
+    <div class="stage">
+      <div class="col left">${cards.slice(0, half).join('')}</div>
+      <div class="wheelBox">
+        <div class="wheelWrap"><svg class="pointer" viewBox="0 0 60 78"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#f2c04b"/><stop offset="1" stop-color="#a8740f"/></linearGradient></defs><path d="M30 76 L6 26 A26 26 0 1 1 54 26 Z" fill="url(#pg)" stroke="#5c3d05" stroke-width="2"/><circle cx="30" cy="26" r="9" fill="#0b0c14"/></svg>
+          <canvas id="wheel" width="1200" height="1200"></canvas><div class="hubC"><img src="logo.png" alt=""></div></div>
+        <div class="action">${action}</div>
+      </div>
+      <div class="col right">${cards.slice(half).join('')}</div>
     </div>
-    <div class="sectT"><i></i>Призи<i></i></div>
-    <div class="prizes">${cards.map(p => `<div class="prz${open.has(p.id) ? '' : ' gone'}"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small>${p.left > 1 ? `<span class="cnt">×${p.left}</span>` : ''}${open.has(p.id) ? '' : '<span class="tag">розіграно</span>'}</div>`).join('')}</div>
-    ${s.recent.length ? `<div class="sectT"><i></i>Уже виграли<i></i></div><div class="recent">${s.recent.map(x => `<span class="rec"><b>${esc(x.name)}</b> — ${esc(x.prize)}</span>`).join('')}</div>` : ''}`;
+    ${s.recent.length ? `<div class="sectT"><i></i>${T('won')}<i></i></div><div class="recent">${s.recent.map(x => `<span class="rec"><b>${esc(x.name)}</b> — ${esc(x.prize)}</span>`).join('')}</div>` : ''}`;
   cv = $('wheel'); drawWheel(s.prizes);
   if ($('spin')) $('spin').onclick = spin;
   if ($('pick')) $('pick').onclick = showChoice;
@@ -103,9 +163,9 @@ async function load() {
 
 async function spin() {
   if (spinning) return;
-  const btn = $('spin'); btn.disabled = true; btn.textContent = 'Крутиться…';
+  const btn = $('spin'); btn.disabled = true; btn.textContent = T('spinning');
   let r;
-  try { r = await api('POST', '/api/wheel/spin'); } catch (e) { btn.disabled = false; btn.textContent = 'Крутити колесо'; alert(e.message); return load(); }
+  try { r = await api('POST', '/api/wheel/spin'); } catch (e) { btn.disabled = false; btn.textContent = T('spin'); alert(e.message); return load(); }
   spinning = true;
   // the wheel shows exactly the prizes the server chose from, then turns to the won slice
   const prizes = r.prizes, n = prizes.length, seg = Math.PI * 2 / n, i = prizes.findIndex(p => p.id === r.prizeId);
@@ -114,10 +174,10 @@ async function spin() {
   const want = -((i + .5) * seg + jitter);
   const norm = a => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
   const from = rot, to = from + Math.PI * 2 * 7 + norm(want - from);
-  const T = 6500, t0 = performance.now();
+  const DUR = 6500, t0 = performance.now();
   await new Promise(done => {
     const step = now => {
-      const k = Math.min(1, (now - t0) / T), e = 1 - Math.pow(1 - k, 4);
+      const k = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - k, 4);
       rot = from + (to - from) * e; drawWheel(prizes);
       if (k < 1) requestAnimationFrame(step); else done();
     };
@@ -127,27 +187,27 @@ async function spin() {
   confetti();
   const pr = prizes[i];
   if (r.pending) { spinning = false; await load(); showChoice(true); return; }
-  showWin(pr.name, pr.desc);
+  showWin(pr.name, desc(pr));
   spinning = false;
 }
 
-function showWin(name, desc) {
-  $('win').innerHTML = `<div class="eyebrow"><i></i>Вітаємо<i></i></div><h2>${esc(name)}</h2><p>${esc(desc || '')}</p>
-    <p style="font-size:13px;color:#94a3b8">Організатор зв'яжеться з вами, щоб передати приз.</p><button class="spinBtn" id="ok" style="min-width:160px">Чудово!</button>`;
+function showWin(name, text) {
+  $('win').innerHTML = `<div class="eyebrow"><i></i>${T('congrats')}<i></i></div><h2>${esc(name)}</h2><p>${esc(text || '')}</p>
+    <p style="font-size:13px;color:#94a3b8">${T('handOver')}</p><button class="spinBtn" id="ok" style="min-width:160px">${T('great')}</button>`;
   $('modal').hidden = false; $('ok').onclick = () => { $('modal').hidden = true; load(); };
 }
 
 function showChoice(fresh) {
   const left = st.all.filter(p => p.left > 0);
-  $('win').innerHTML = `<div class="eyebrow"><i></i>${fresh ? 'Вам випав' : 'Ваш вибір'}<i></i></div><h2>Your Choice</h2><p>Оберіть будь-який приз, що залишився:</p>
-    <div class="choices">${left.map(p => `<button data-id="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></button>`).join('') || '<p class="note">На жаль, призів уже не залишилось.</p>'}</div>
-    <button class="btn-ghost small" id="later">Оберу пізніше</button>`;
+  $('win').innerHTML = `<div class="eyebrow"><i></i>${fresh ? T('youGot') : T('yourChoice')}<i></i></div><h2>Your Choice</h2><p>${T('pickAny')}</p>
+    <div class="choices">${left.map(p => `<button data-id="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(desc(p))}</small></button>`).join('') || `<p class="note">${T('noneLeft')}</p>`}</div>
+    <button class="btn-ghost small" id="later">${T('later')}</button>`;
   $('modal').hidden = false;
   $('later').onclick = () => { $('modal').hidden = true; load(); };
   $('win').querySelectorAll('[data-id]').forEach(b => (b.onclick = async () => {
     const p = left.find(x => x.id === b.dataset.id);
-    if (!confirm(`Обрати «${p.name}»?`)) return;
-    try { await api('POST', '/api/wheel/choose', { prizeId: p.id }); showWin(p.name, p.desc); confetti(); }
+    if (!confirm(T('confirm', { p: p.name }))) return;
+    try { await api('POST', '/api/wheel/choose', { prizeId: p.id }); showWin(p.name, desc(p)); confetti(); }
     catch (e) { alert(e.message); await load(); showChoice(); }
   }));
 }
