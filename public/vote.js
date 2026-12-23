@@ -87,7 +87,7 @@ function draw() {
     ${left > 0 ? '' : `<div class="card msg" style="margin:0 auto 18px"><h2>Дякуємо!</h2><p class="muted" style="margin:0">Ви віддали всі голоси. Результати оголосить організатор.</p></div>`}
     <div class="filters"><input id="q" class="input" placeholder="Пошук колеги" value="${esc(query)}">
       ${depts.length > 1 ? `<select id="dept" class="input" style="flex:none"><option value="">Усі відділи</option>${depts.map(d => `<option${d === dept ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select>` : ''}</div>
-    <div class="grid">${list.map(p => `<div class="card cand${used.includes(p.id) ? ' done' : ''}">${ava(p)}<div class="nm">${esc(p.name)}</div><div class="dp">${esc(p.dept)}</div>
+    <div class="grid">${list.map(p => `<div class="card cand${used.includes(p.id) ? ' done' : ''}">${ava(p)}<div class="nm">${esc(p.name)}</div><div class="dp">${esc([p.title, p.dept].filter(Boolean).join(' · '))}</div>
       ${used.includes(p.id) ? '<div class="ok">✓ Зараховано</div>' : left > 0 ? `<button class="btn-primary" data-v="${p.id}">Проголосувати</button>` : ''}</div>`).join('') || '<p class="muted">Нікого не знайдено.</p>'}</div>`;
   $('notMe').onclick = async () => {
     me = null; used = [];

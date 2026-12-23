@@ -535,8 +535,8 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   };
   const person = id => vote.people.find(p => p.id === id);
   const normName = s => String(s || '').toLowerCase().replace(/['’`ʼ]/g, '').replace(/\s+/g, ' ').trim();
-  const pubPerson = p => ({ id: p.id, name: p.name, dept: p.dept || '', photo: p.photo || '' });
-  const adminPerson = p => ({ ...pubPerson(p), email: p.email || '' });
+  const pubPerson = p => ({ id: p.id, name: p.name, dept: p.dept || '', title: p.title || '', photo: p.photo || '' });
+  const adminPerson = p => ({ ...pubPerson(p), email: p.email || '', zoho: !!p.zid });
   const normEmail = e => String(e || '').trim().toLowerCase();
 
   // ----- sign-in with the company Zoho account (Zoho Accounts OAuth). Turned on by ZOHO_CLIENT_ID + ZOHO_CLIENT_SECRET in Render.
@@ -559,16 +559,99 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     if (!zohoOn()) return res.redirect('/vote.html?err=' + encodeURIComponent('Вхід через Zoho ще не налаштований'));
     const state = crypto.randomBytes(12).toString('hex');
     res.append('Set-Cookie', `vstate=${state}; Path=/api/vote/zoho; Max-Age=600; HttpOnly; Secure; SameSite=Lax`);
-    const q = new URLSearchParams({ response_type: 'code', client_id: Z_ID, scope: 'AaaServer.profile.READ', redirect_uri: baseUrl(req) + '/api/vote/zoho/callback', state, access_type: 'online', prompt: 'select_account' });
+    const q = new URLSearchParams({ response_type: 'code', client_id: Z_ID, scope: 'AaaServer.profile.READ', redirect_uri: baseUrl(req) + '/api/vote/zoho/callback', state, access_type: 'online' });
     res.redirect(Z_ACCOUNTS + '/oauth/v2/auth?' + q);
   });
+  // ----- the list of people comes from Zoho People: the host connects it once (their Zoho account, read-only access to the
+  // employee forms); the server keeps the refresh token and reads the active employees every day and on "Sync now".
+  const Z_PEOPLE = 'https://people.' + (process.env.ZOHO_DOMAIN || 'zoho.com');
+  const goodAcc = a => (/^https:\/\/accounts\.zoho\.(com|eu|in|com\.au|jp|com\.cn|ca|sa|uk)$/.test(a) ? a : Z_ACCOUNTS);
+  let zSync = null; // the last sync: { at, total, added, updated, removed, photos, error }
+  app.post('/api/vote/zoho/connect', guard, (req, res) => {
+    if (!zohoOn()) return res.status(400).json({ error: 'Add ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET in Render first' });
+    const state = 'p' + crypto.randomBytes(12).toString('hex');
+    res.append('Set-Cookie', `vstate=${state}; Path=/api/vote/zoho; Max-Age=600; HttpOnly; Secure; SameSite=Lax`);
+    const q = new URLSearchParams({ response_type: 'code', client_id: Z_ID, scope: 'ZOHOPEOPLE.forms.READ,AaaServer.profile.READ', redirect_uri: baseUrl(req) + '/api/vote/zoho/callback', state, access_type: 'offline', prompt: 'consent' });
+    res.json({ url: Z_ACCOUNTS + '/oauth/v2/auth?' + q });
+  });
+  async function zohoAccess() {
+    const z = settings.zohoPeople; if (!z || !z.refresh) throw new Error('Zoho People is not connected');
+    const t = await fetch(goodAcc(z.acc) + '/oauth/v2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', client_id: Z_ID, client_secret: Z_SECRET, refresh_token: z.refresh }), signal: AbortSignal.timeout(10000) }).then(r => r.json());
+    if (!t.access_token) throw new Error('Zoho refused the connection (' + (t.error || 'no token') + '). Connect Zoho People again.');
+    return t.access_token;
+  }
+  async function syncPeople() {
+    const tok = await zohoAccess(), H = { Authorization: 'Zoho-oauthtoken ' + tok };
+    const rows = [];
+    for (let i = 1; i < 5000; i += 200) {
+      const d = await fetch(`${Z_PEOPLE}/people/api/forms/employee/getRecords?sIndex=${i}&limit=200`, { headers: H, signal: AbortSignal.timeout(20000) }).then(r => r.json());
+      const r = d && d.response;
+      if (!r || r.status !== 0) { if (r && r.errors && /no records/i.test(JSON.stringify(r.errors))) break; throw new Error('Zoho People: ' + JSON.stringify((r && (r.errors || r.message)) || d).slice(0, 200)); }
+      const page = (r.result || []).map(o => { const id = Object.keys(o)[0]; return { zid: id, ...(o[id] && o[id][0]) }; });
+      rows.push(...page);
+      if (page.length < 200) break;
+    }
+    const pick = (o, ...k) => { for (const x of k) if (o[x] != null && String(o[x]).trim()) return String(o[x]).trim(); return ''; };
+    const active = rows.filter(o => !/(resign|terminat|exit|inactive|left|звільн)/i.test(pick(o, 'Employeestatus', 'Employee_status')));
+    const backup = JSON.stringify(vote.people), seen = new Set();
+    let added = 0, updated = 0, photos = 0;
+    for (const o of active) {
+      const name = [pick(o, 'FirstName', 'First_Name'), pick(o, 'LastName', 'Last_Name')].filter(Boolean).join(' ');
+      if (!/\S\s+\S/.test(name)) continue;
+      const email = normEmail(pick(o, 'EmailID', 'Email', 'Email_ID'));
+      let p = vote.people.find(x => x.zid === o.zid) || (email && vote.people.find(x => normEmail(x.email) === email)) || vote.people.find(x => !x.zid && normName(x.name) === normName(name));
+      if (!p) { p = { id: newId(), photo: '' }; vote.people.push(p); added++; } else updated++;
+      Object.assign(p, { zid: o.zid, name, email, dept: pick(o, 'Department', 'Department.Department'), title: pick(o, 'Designation', 'Designation.Designation', 'Title') });
+      seen.add(p.id);
+      // the photo is copied to our storage once (and again when Zoho has a new one), so the page never asks Zoho
+      const src = pick(o, 'Photo_downloadUrl', 'Photo');
+      if (src && /^https:\/\//.test(src) && src !== p.photoSrc) {
+        try {
+          const r = await fetch(src, { headers: H, signal: AbortSignal.timeout(15000) });
+          const mime = String(r.headers.get('content-type') || '').split(';')[0];
+          if (r.ok && /^image\/(jpeg|png|webp|gif)$/.test(mime)) {
+            const buf = Buffer.from(await r.arrayBuffer());
+            if (buf.length > 200 && buf.length < 3e6) { const name2 = 'zp-' + p.id + '-' + Date.now().toString(36) + '.' + (EXT[mime] || 'jpg'); await store.putMedia(name2, mime, buf); p.photo = '/media/' + name2; p.photoSrc = src; photos++; }
+          }
+        } catch (e) { /* a photo that does not come keeps the initials */ }
+      } else if (!src && p.zid && p.photoSrc) { p.photo = ''; p.photoSrc = ''; }
+    }
+    // people who left (or are no longer in Zoho) leave the list; their votes stay in the results
+    const before = vote.people.length;
+    vote.people = vote.people.filter(p => !p.zid || seen.has(p.id));
+    const removed = before - vote.people.length;
+    vote.people.sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+    try { await saveVote(); } catch (e) { vote.people = JSON.parse(backup); throw e; }
+    zSync = { at: Date.now(), total: vote.people.length, added, updated, removed, photos };
+    console.log('[vote] Zoho People sync:', JSON.stringify(zSync));
+    return zSync;
+  }
+  const syncSafe = () => syncPeople().catch(e => { zSync = { at: Date.now(), error: e.message }; console.error('[vote] sync:', e.message); return zSync; });
+  setInterval(() => { if (settings.zohoPeople && settings.zohoPeople.refresh) syncSafe(); }, 24 * 3600 * 1000).unref();
+  app.post('/api/vote/sync', guard, async (req, res) => { const r = await syncSafe(); res.status(r.error ? 502 : 200).json(r.error ? { error: r.error } : r); });
+  app.post('/api/vote/zoho/disconnect', guard, async (req, res) => { delete settings.zohoPeople; try { await saveSettings(); res.json({ ok: true }); } catch (e) { fail(res, e); } });
+
   app.get('/api/vote/zoho/callback', async (req, res) => {
     const back = msg => res.redirect('/vote.html' + (msg ? '?err=' + encodeURIComponent(msg) : ''));
     if (!zohoOn()) return back('Вхід через Zoho ще не налаштований');
     if (!req.query.code || !req.query.state || req.query.state !== cookie(req, 'vstate')) return back('Вхід не завершено. Спробуйте ще раз.');
     // Zoho tells which data centre the account lives in; only its own domains are trusted
-    let acc = String(req.query['accounts-server'] || Z_ACCOUNTS);
-    if (!/^https:\/\/accounts\.zoho\.(com|eu|in|com\.au|jp|com\.cn|ca|sa|uk)$/.test(acc)) acc = Z_ACCOUNTS;
+    const acc = goodAcc(String(req.query['accounts-server'] || Z_ACCOUNTS));
+    if (String(req.query.state).startsWith('p')) { // the host connecting Zoho People
+      const dash = m => res.redirect('/quizzes.html?zoho=' + encodeURIComponent(m));
+      try {
+        const t = await fetch(acc + '/oauth/v2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ grant_type: 'authorization_code', client_id: Z_ID, client_secret: Z_SECRET, redirect_uri: baseUrl(req) + '/api/vote/zoho/callback', code: String(req.query.code) }), signal: AbortSignal.timeout(10000) }).then(r => r.json());
+        if (!t.refresh_token) return dash('Zoho did not give access (' + (t.error || 'no refresh token') + ')');
+        const u = await fetch(acc + '/oauth/user/info', { headers: { Authorization: 'Zoho-oauthtoken ' + t.access_token }, signal: AbortSignal.timeout(10000) }).then(r => r.json()).catch(() => ({}));
+        settings.zohoPeople = { refresh: t.refresh_token, acc, by: normEmail(u.Email), at: Date.now() };
+        await saveSettings();
+        res.append('Set-Cookie', 'vstate=; Path=/api/vote/zoho; Max-Age=0');
+        const r = await syncSafe();
+        return dash(r.error ? 'Connected, but the first sync failed: ' + r.error : `Connected. ${r.total} people, ${r.photos} photos`);
+      } catch (e) { console.error('[vote] zoho connect:', e.message); return dash('Could not reach Zoho: ' + e.message); }
+    }
     try {
       const t = await fetch(acc + '/oauth/v2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ grant_type: 'authorization_code', client_id: Z_ID, client_secret: Z_SECRET, redirect_uri: baseUrl(req) + '/api/vote/zoho/callback', code: String(req.query.code) }), signal: AbortSignal.timeout(10000) }).then(r => r.json());
@@ -631,7 +714,8 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const results = [...by].map(([cand, xs]) => ({ ...pubPerson(person(cand) || { id: cand, name: '(видалено)' }), votes: xs.length,
       voters: xs.sort((a, b) => a.at - b.at).map(x => ({ id: x.id, name: nm(x.voter), at: x.at })) })).sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name));
     const periods = [...new Set(vote.votes.map(x => x.period).concat(c.period))].sort().reverse();
-    res.json({ ...c, auth: zohoOn() ? 'zoho' : 'name', viewing: period, periods, voters: new Set(list.map(x => x.voter)).size, total: list.length, results, people: vote.people.map(adminPerson) });
+    const zp = settings.zohoPeople;
+    res.json({ ...c, auth: zohoOn() ? 'zoho' : 'name', zohoPeople: zp && zp.refresh ? { by: zp.by, at: zp.at, last: zSync } : null, zohoReady: zohoOn(), viewing: period, periods, voters: new Set(list.map(x => x.voter)).size, total: list.length, results, people: vote.people.map(adminPerson) });
   });
   app.post('/api/vote/settings', guard, json, async (req, res) => {
     const b = req.body || {}, prev = { ...settings };
@@ -650,6 +734,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
       const name = str(r && r.name, 80), dept = str(r && r.dept, 80), email = /^[^@\s]+@[^@\s]+\.\w+$/.test(normEmail(r && r.email)) ? normEmail(r.email) : '';
       if (!/\S\s+\S/.test(name)) continue;
       const old = vote.people.find(p => (email && normEmail(p.email) === email) || normName(p.name) === normName(name));
+      if (old && old.zid) continue; // people from Zoho People are kept as Zoho has them
       if (old) { if (dept) old.dept = dept; if (email) old.email = email; } else { vote.people.push({ id: newId(), name, dept, email, photo: '' }); added++; }
     }
     vote.people.sort((a, b) => a.name.localeCompare(b.name, 'uk'));

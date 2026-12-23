@@ -67,22 +67,31 @@ async function showVotePeople(back) {
   let v; try { v = await api('GET', '/api/vote/admin'); } catch (e) { return toast(e.message, true); }
   $('app').innerHTML = `<div class="pageHead"><div><h1>People</h1><p class="muted">${v.people.length} on the list. Colleagues pick themselves from it and vote for others on it.</p></div>
     <div class="headBtns"><button id="pBack" class="btn-ghost">&larr; Back</button></div></div>
-    <div class="${v.auth === 'zoho' ? 'hint' : 'warnBox'}" style="margin-bottom:14px">${v.auth === 'zoho'
-      ? 'Sign-in with Zoho is on: colleagues are recognised by their work e-mail. Someone without an e-mail here is matched once by name and surname as Zoho spells them, then the e-mail is filled in.'
-      : 'Sign-in with Zoho is not set up yet, so colleagues pick their own name. Add ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET in Render to turn it on.'}</div>
-    <div class="panel card"><div class="sectT">Add people</div>
+    <div class="panel card"><div class="sectT">Zoho People</div>${!v.zohoReady
+      ? '<div class="warnBox" style="margin:0">Zoho is not set up yet. Add <b>ZOHO_CLIENT_ID</b> and <b>ZOHO_CLIENT_SECRET</b> in Render (Environment). Then the list comes from Zoho People by itself and colleagues sign in with their Zoho account.</div>'
+      : v.zohoPeople ? `<div class="qbar" style="border:0;padding:0;margin:0"><span class="badge on" style="margin:0">Connected</span>
+          <span class="muted" style="font-size:13px">${v.zohoPeople.by ? 'by ' + esc(v.zohoPeople.by) + ' · ' : ''}${v.zohoPeople.last ? (v.zohoPeople.last.error ? '<span style="color:#f87171">last sync failed: ' + esc(v.zohoPeople.last.error) + '</span>' : 'last sync ' + new Date(v.zohoPeople.last.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) + ': ' + v.zohoPeople.last.total + ' people, ' + v.zohoPeople.last.added + ' new, ' + v.zohoPeople.last.removed + ' left, ' + v.zohoPeople.last.photos + ' photos updated') : 'updates every day'}</span>
+          <span class="grow"></span><button id="zSync" class="btn-primary small">Sync now</button><button id="zOff" class="btn-ghost small danger">Disconnect</button></div>
+          <div class="hint">Active employees with name, department, position, e-mail and photo come from Zoho People every day. People who left disappear from the list (their votes stay in the results).</div>`
+      : `<div class="qbar" style="border:0;padding:0;margin:0"><button id="zOn" class="btn-primary small">Connect Zoho People</button><span class="muted" style="font-size:13px">Sign in with a Zoho account that can see all employees in Zoho People (HR). Access is read-only.</span></div>`}</div>
+    <details class="panel card"><summary class="sectT" style="cursor:pointer;margin:0">Add someone by hand</summary><div style="margin-top:12px">
       <textarea id="pText" class="input" rows="6" style="width:100%;font-family:inherit" placeholder="One person per line: Name Surname, then a tab, ; or , the department and the work e-mail.&#10;You can paste columns straight from Zoho People or Google Sheets (with or without the header row)."></textarea>
       <div class="qbar" style="border:0;padding-top:0"><button id="pAdd" class="btn-primary small">Add to the list</button><label class="btn-ghost small upl">Load a CSV file<input id="pFile" type="file" accept=".csv,.tsv,.txt,text/csv" hidden></label>
-      <span class="hint" style="margin:0">People already on the list are not doubled; their department is updated.</span></div></div>
-    <div class="card" style="overflow:auto">${v.people.length ? `<table class="rtab"><thead><tr><th></th><th>Name</th><th>Department</th><th>Zoho e-mail</th><th>Photo</th><th></th></tr></thead><tbody>
-      ${v.people.map(p => `<tr><td style="width:44px">${vAva(p)}</td><td><input class="input small" data-name="${p.id}" value="${esc(p.name)}" style="width:100%;padding:6px 8px"></td>
-        <td><input class="input small" data-dept="${p.id}" value="${esc(p.dept)}" style="width:100%;padding:6px 8px"></td>
+      <span class="hint" style="margin:0">People already on the list are not doubled; their department is updated.</span></div></div></details>
+    <div class="card" style="overflow:auto">${v.people.length ? `<table class="rtab"><thead><tr><th></th><th>Name</th><th>Department</th><th>Position</th><th>E-mail</th><th>Photo</th><th></th></tr></thead><tbody>
+      ${v.people.map(p => p.zoho ? `<tr><td style="width:44px">${vAva(p)}</td><td><b>${esc(p.name)}</b></td><td>${esc(p.dept)}</td><td>${esc(p.title)}</td><td>${esc(p.email)}</td><td class="muted" style="font-size:12px">from Zoho</td><td></td></tr>`
+        : `<tr><td style="width:44px">${vAva(p)}</td><td><input class="input small" data-name="${p.id}" value="${esc(p.name)}" style="width:100%;padding:6px 8px"></td>
+        <td><input class="input small" data-dept="${p.id}" value="${esc(p.dept)}" style="width:100%;padding:6px 8px"></td><td></td>
         <td><input class="input small" data-mail="${p.id}" value="${esc(p.email)}" placeholder="name@retenza.com" style="width:100%;padding:6px 8px"></td>
         <td style="white-space:nowrap"><label class="btn-ghost small upl">${p.photo ? 'Replace' : 'Upload'}<input type="file" accept="image/*" data-photo="${p.id}" hidden></label>${p.photo ? ` <button class="btn-ghost small" data-nophoto="${p.id}">Remove</button>` : ''}</td>
         <td><button class="btn-ghost small danger" data-del="${p.id}" data-who="${esc(p.name)}">Delete</button></td></tr>`).join('')}</tbody></table>`
       : '<p class="muted" style="padding:16px">The list is empty. Paste it above.</p>'}</div>`;
   $('pBack').onclick = back;
   const again = () => showVotePeople(back);
+  if ($('zOn')) $('zOn').onclick = async () => { try { location.href = (await api('POST', '/api/vote/zoho/connect')).url; } catch (e) { toast(e.message, true); } };
+  if ($('zSync')) $('zSync').onclick = async () => { $('zSync').disabled = true; $('zSync').textContent = 'Syncing…';
+    try { const r = await api('POST', '/api/vote/sync'); toast(`${r.total} people · ${r.added} new · ${r.removed} left · ${r.photos} photos`); } catch (e) { toast(e.message, true); } again(); };
+  if ($('zOff')) $('zOff').onclick = async () => { if (!confirm('Disconnect Zoho People? The list stays as it is, it just stops updating.')) return; try { await api('POST', '/api/vote/zoho/disconnect'); again(); } catch (e) { toast(e.message, true); } };
   const add = async text => {
     const people = parsePeople(text);
     if (!people.length) return toast('Nothing to add', true);
@@ -157,8 +166,16 @@ async function winnersPicture(v) {
     g.restore(); g.lineWidth = 8; g.strokeStyle = '#fbbf24'; g.beginPath(); g.arc(x, y, R + 4, 0, 7); g.stroke();
     g.fillStyle = '#fff'; g.font = `800 ${n <= 3 ? 38 : 30}px system-ui, sans-serif`;
     const words = p.name.split(/\s+/); g.fillText(words[0], x, y + R + 62); g.fillText(words.slice(1).join(' '), x, y + R + 62 + (n <= 3 ? 44 : 36));
-    g.fillStyle = '#c7d2fe'; g.font = `500 ${n <= 3 ? 26 : 22}px system-ui, sans-serif`; if (p.dept) g.fillText(p.dept.slice(0, 26), x, y + R + 150);
+    g.fillStyle = '#c7d2fe'; g.font = `500 ${n <= 3 ? 26 : 22}px system-ui, sans-serif`; const sub = p.title || p.dept; if (sub) g.fillText(sub.slice(0, 26), x, y + R + 150);
   }
   g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '600 28px system-ui, sans-serif'; g.fillText('Дякуємо всім за голоси! 💛', S / 2, S - 70);
   const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'winners-' + v.viewing + '.png'; a.click();
 }
+
+(() => {
+  const m = new URLSearchParams(location.search).get('zoho');
+  if (m == null) return;
+  history.replaceState(null, '', location.pathname);
+  const wait = setInterval(() => { if (typeof showList === 'function' && $('vPeople')) { clearInterval(wait); toast(m, /fail|not|could/i.test(m)); showVotePeople(showList); } }, 300);
+  setTimeout(() => clearInterval(wait), 15000);
+})();
