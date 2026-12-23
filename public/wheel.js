@@ -8,15 +8,15 @@ const L = {
   eyebrow: ['Retenza · Новий рік', 'Retenza · New Year', 'Retenza · Новый год'],
   title: ['Колесо фортуни', 'Wheel of Fortune', 'Колесо фортуны'],
   sub: ['Крутіть колесо та забирайте свій приз. Кожен крутить один раз, а приз, який уже виграли, зникає з колеса.', 'Spin the wheel and take your prize. Everyone spins once, and a prize that is won leaves the wheel.', 'Крутите колесо и забирайте свой приз. Каждый крутит один раз, а приз, который уже выиграли, исчезает с колеса.'],
-  closed: ['Колесо зараз закрите. Загляньте пізніше 🎄', 'The wheel is closed right now. Come back later 🎄', 'Колесо сейчас закрыто. Загляните позже 🎄'],
+  closed: ['Колесо зараз закрите. Загляньте пізніше', 'The wheel is closed right now. Come back later', 'Колесо сейчас закрыто. Загляните позже'],
   noZoho: ['Вхід через Zoho ще не налаштований. Напишіть організатору.', 'Zoho sign-in is not set up yet. Write to the organiser.', 'Вход через Zoho ещё не настроен. Напишите организатору.'],
   signIn: ['Увійти через Zoho', 'Sign in with Zoho', 'Войти через Zoho'],
   signNote: ['Щоб крутити, увійдіть робочим акаунтом Zoho. Кожен крутить один раз.', 'Sign in with your work Zoho account to spin. Everyone spins once.', 'Чтобы крутить, войдите рабочим аккаунтом Zoho. Каждый крутит один раз.'],
   pickBtn: ['Обрати свій приз', 'Choose your prize', 'Выбрать свой приз'],
   pickNote: ['Вам випав «Your Choice»: оберіть будь-який приз, що залишився.', 'You got “Your Choice”: pick any prize that is left.', 'Вам выпал «Your Choice»: выберите любой оставшийся приз.'],
   yours: ['Ваш приз', 'Your prize', 'Ваш приз'],
-  contact: ["Організатор зв'яжеться з вами 💛", 'The organiser will get in touch 💛', 'Организатор свяжется с вами 💛'],
-  allGone: ['Усі призи вже розіграно. Дякуємо всім! 🎉', 'All prizes have been won. Thank you all! 🎉', 'Все призы уже разыграны. Спасибо всем! 🎉'],
+  contact: ["Організатор зв'яжеться з вами", 'The organiser will get in touch', 'Организатор свяжется с вами'],
+  allGone: ['Усі призи вже розіграно. Дякуємо всім!', 'All prizes have been won. Thank you all!', 'Все призы уже разыграны. Спасибо всем!'],
   spin: ['Крутити колесо', 'Spin the wheel', 'Крутить колесо'],
   spinning: ['Крутиться…', 'Spinning…', 'Крутится…'],
   prizes: ['Призи', 'Prizes', 'Призы'],
@@ -35,9 +35,9 @@ const L = {
   loading: ['Завантаження…', 'Loading…', 'Загрузка…'],
   notIn: ['Колесо лише для учасників розіграшу. Якщо ви теж учасник, напишіть організатору.', 'The wheel is only for the participants of the draw. If you are one, write to the organiser.', 'Колесо только для участников розыгрыша. Если вы тоже участник, напишите организатору.'],
   noneSlice: ['Не цього разу', 'Next time', 'Не в этот раз'],
-  noneTitle: ['Не цього разу 🎄', 'Not this time 🎄', 'Не в этот раз 🎄'],
+  noneTitle: ['Не цього разу', 'Not this time', 'Не в этот раз'],
   noneText: ['Цього разу приз не випав. Дякуємо, що взяли участь, і гарних свят!', 'No prize this time. Thank you for taking part, and happy holidays!', 'В этот раз приз не выпал. Спасибо за участие и хороших праздников!'],
-  noneMine: ['Цього разу приз не випав 🎄 Дякуємо за участь!', 'No prize this time 🎄 Thank you for taking part!', 'В этот раз приз не выпал 🎄 Спасибо за участие!'],
+  noneMine: ['Цього разу приз не випав Дякуємо за участь!', 'No prize this time Thank you for taking part!', 'В этот раз приз не выпал Спасибо за участие!'],
   ok: ['Дякую!', 'Thanks!', 'Спасибо!'],
   odds: ['Призів залишилось: <b>{p}</b> · ще не крутили: <b>{n}</b>. У кожного однаковий шанс.', 'Prizes left: <b>{p}</b> · still to spin: <b>{n}</b>. Everyone has the same chance.', 'Призов осталось: <b>{p}</b> · ещё не крутили: <b>{n}</b>. У каждого одинаковый шанс.'],
 };
@@ -57,7 +57,22 @@ const DESC = {
   'Retenza Backpack': ['A backpack with the company logo', 'Фирменный рюкзак с логотипом компании'],
   'Your Choice': ['Pick any of the prizes still on the wheel yourself', 'Возможность самостоятельно выбрать любой из доступных призов колеса'],
 };
-const ICON = { 'Early Finish': '🌇', 'Slow Start': '😴', 'Mentor of Your Choice': '🤝', 'Coffee & Dessert': '☕', 'Pizza Day': '🍕', 'Christmas Drink': '🥃', 'Cinema for Two': '🎬', 'Shopping Voucher': '🛍️', 'Netflix Pass': '📺', 'Retenza Backpack': '🎒', 'Your Choice': '✨' };
+// line icons in one style (24 px grid, 1.6 px gold stroke)
+const ICO = {
+  'Early Finish': '<path d="M12 10V2"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/><path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="m16 6-4 4-4-4"/><path d="M16 18a4 4 0 0 0-8 0"/>',
+  'Slow Start': '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/>',
+  'Mentor of Your Choice': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  'Coffee & Dessert': '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M6 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/>',
+  'Pizza Day': '<path d="M15 11h.01"/><path d="M11 15h.01"/><path d="M16 16h.01"/><path d="m2 16 20 6-6-20A20 20 0 0 0 2 16"/><path d="M5.71 17.11a17.04 17.04 0 0 1 11.4-11.4"/>',
+  'Christmas Drink': '<path d="M8 22h8"/><path d="M7 10h10"/><path d="M12 15v7"/><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z"/>',
+  'Cinema for Two': '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 11v2"/><path d="M13 17v2"/>',
+  'Shopping Voucher': '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+  'Netflix Pass': '<rect width="20" height="15" x="2" y="7" rx="2"/><path d="m17 2-5 5-5-5"/><path d="m10 11.5 4 2.5-4 2.5Z"/>',
+  'Retenza Backpack': '<path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M8 10h8"/><path d="M8 18h8"/><path d="M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>',
+  'Your Choice': '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+};
+const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICO[name] || ICO.gift}</svg>`;
 const desc = p => (LI && DESC[p.name] ? DESC[p.name][LI - 1] : p.desc);
 const ERR = { 'Колесо зараз закрите': 1, 'Увійдіть через Zoho': 1, 'Ви вже крутили колесо': 1, 'Усі призи вже розіграно': 1, 'Цей приз уже забрали, оберіть інший': 1, 'Колесо лише для учасників розіграшу': 1 };
 const ERR_T = { 'Колесо зараз закрите': ['The wheel is closed', 'Колесо сейчас закрыто'], 'Увійдіть через Zoho': ['Sign in with Zoho', 'Войдите через Zoho'], 'Ви вже крутили колесо': ['You have already spun the wheel', 'Вы уже крутили колесо'], 'Усі призи вже розіграно': ['All prizes have been won', 'Все призы уже разыграны'], 'Цей приз уже забрали, оберіть інший': ['Someone has just taken this prize, pick another one', 'Этот приз уже забрали, выберите другой'], 'Колесо лише для учасників розіграшу': ['The wheel is only for the participants', 'Колесо только для участников'] };
@@ -105,7 +120,7 @@ function drawWheel(prizes) {
     const mid = a0 + seg / 2, flip = Math.cos(mid + rot) < 0;
     g.save(); g.rotate(mid + (flip ? Math.PI : 0)); g.fillStyle = tn.t; g.textAlign = flip ? 'left' : 'right'; g.textBaseline = 'middle';
     let fs = p.none ? 22 : 30; const F = s => `${p.none ? 700 : 800} ${s}px Montserrat, "Helvetica Neue", Arial, sans-serif`; g.font = F(fs);
-    const label = p.none ? '❄  ' + T('noneSlice').toUpperCase() : p.name.toUpperCase(), maxW = r * .6;
+    const label = p.none ? '' + T('noneSlice').toUpperCase() : p.name.toUpperCase(), maxW = r * .6;
     while (g.measureText(label).width > maxW && fs > 16) g.font = F(--fs);
     g.letterSpacing = '1px';
     g.fillText(label, flip ? -(r - 34) : r - 34, 0); g.restore();
@@ -149,7 +164,7 @@ function render() {
   const open = new Set(s.prizes.map(p => p.id));
   // the prizes stand at both sides of the wheel (below it on a narrow screen)
   const cards = s.all.concat(s.prizes.filter(p => p.choice)).map(p => { const on = open.has(p.id), w = p.winners && p.winners.length;
-    return `<div class="prz${on ? '' : ' gone'}"><span class="ic">${ICON[p.name] || '🎁'}</span><div class="tx"><b>${esc(p.name)}${p.left > 1 ? ` <span class="cnt">×${p.left}</span>` : ''}</b><small>${esc(desc(p))}</small>${w ? `<em class="who">🏆 ${esc(p.winners.join(', '))}</em>` : ''}</div></div>`; });
+    return `<div class="prz${on ? '' : ' gone'}"><span class="ic">${icon(p.name)}</span><div class="tx"><b>${esc(p.name)}${p.left > 1 ? ` <span class="cnt">×${p.left}</span>` : ''}</b><small>${esc(desc(p))}</small>${w ? `<em class="who">${esc(p.winners.join(', '))}</em>` : ''}</div></div>`; });
   const half = Math.ceil(cards.length / 2);
   $('app').innerHTML = `<div class="topR">${s.me ? `<span class="me">${avatar(s.me)}<span>${esc(s.me.name)}</span></span>` : ''}${langBar()}</div>
     <div class="head"><div class="eyebrow"><i></i>${T('eyebrow')}<i></i></div><h1>${T('title')}</h1>
