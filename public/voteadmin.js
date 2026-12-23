@@ -143,7 +143,7 @@ async function showVoteResults(period, back) {
   </style>`);
   $('app').innerHTML = `<div class="pageHead"><div><h1>Results</h1><p class="muted">${esc(vPeriodName(v.viewing))} &middot; ${v.old ? `from the old voting &middot; ${v.results.reduce((a, r) => a + r.votes, 0)} votes` : `${v.voters} people voted &middot; ${v.total} votes`}</p></div>
     <div class="headBtns"><select id="rPer" class="input" style="width:auto">${v.periods.map(p => `<option value="${p}"${p === v.viewing ? ' selected' : ''}>${esc(vPeriodName(p))}</option>`).join('')}</select>
-      <button id="rBack" class="btn-ghost">&larr; Back</button><label class="btn-ghost" style="cursor:pointer" title="CSV with the columns: month (2026-07), name, team, votes">Import past results<input type="file" id="rImp" accept=".csv,text/csv" hidden></label>${v.results.length ? '<button id="rCsv" class="btn-ghost">Download CSV</button><button id="rPng" class="btn-primary">Winners picture</button>' : ''}</div></div>
+      <button id="rBack" class="btn-ghost">&larr; Back</button><label class="btn-ghost" style="cursor:pointer" title="CSV with the columns: month (2026-07), name, team, votes">Import past results<input type="file" id="rImp" accept=".csv,text/csv" hidden></label>${v.results.length ? '<button id="rCsv" class="btn-ghost">Download CSV</button><button id="rPng" class="btn-primary">Winners picture</button>' : ''}${!v.old && v.results.length ? '<button id="rClear" class="btn-ghost danger">Clear all votes</button>' : ''}</div></div>
     ${v.periods.length <= 1 ? `<div class="card" style="padding:16px 18px;margin-bottom:14px;border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.06)"><b style="color:#fbbf24">Past months are not loaded yet.</b>
       <span class="muted">Click <b>Import past results</b> above and choose the file <b>«Старе голосування — імпорт.csv»</b> on the Desktop. After that the months appear in the list on the left.</span></div>` : ''}
     ${v.results.length ? `<div class="card" style="overflow:auto"><table class="rtab"><thead><tr><th>#</th><th></th><th>Name</th><th>Department</th><th>Votes</th><th>Who voted</th></tr></thead><tbody>
@@ -151,6 +151,10 @@ async function showVoteResults(period, back) {
         <td class="whoCell">${!r.voters.length ? '<span class="muted">—</span>' : `<div class="vchips${r.voters.length > 6 ? ' clip' : ''}">${r.voters.map(x => `<span class="vchip" title="${esc(x.name)}${x.at ? ' · ' + fmt(x.at) : ''}"><i style="background:${vColor(x.name)}">${esc(vInitials(x.name))}</i><span class="vn">${esc(x.name)}</span>${x.at ? `<span class="vt">${fmtD(x.at)}</span>` : ''}${r.old ? '' : `<button class="vx" data-dv="${x.id}" data-who="${esc(x.name)}" data-for="${esc(r.name)}" title="Delete this vote">&times;</button>`}</span>`).join('')}${r.voters.length > 6 ? `<button class="vmore">+${r.voters.length - 6} more</button>` : ''}</div>`}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="muted">No votes for this period yet.</p>'}`;
   $('rBack').onclick = back;
+  if ($('rClear')) $('rClear').onclick = async () => {
+    if (!confirm(`Delete ALL votes for ${vPeriodName(v.viewing)}? Everybody can vote again. This cannot be undone.`)) return;
+    try { const r = await api('DELETE', '/api/vote/period/' + encodeURIComponent(v.viewing)); toast(`Deleted ${r.removed} votes`); showVoteResults(v.viewing, back); } catch (e) { toast(e.message, true); }
+  };
   $('rPer').onchange = e => showVoteResults(e.target.value, back);
   // past months from the old voting: a CSV with month, name, team, votes (a header row is skipped)
   $('rImp').onchange = async e => {

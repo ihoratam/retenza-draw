@@ -922,6 +922,13 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const [gone] = vote.people.splice(i, 1);
     try { await saveVote(); res.json({ ok: true }); } catch (e) { vote.people.splice(i, 0, gone); fail(res, e); }
   });
+  // all votes of one month or year at once (back to zero)
+  app.delete('/api/vote/period/:period', guard, async (req, res) => {
+    const period = str(req.params.period, 7), keep = vote.votes;
+    vote.votes = vote.votes.filter(x => x.period !== period);
+    const n = keep.length - vote.votes.length;
+    try { await saveVote(); res.json({ ok: true, removed: n }); } catch (e) { vote.votes = keep; fail(res, e); }
+  });
   app.delete('/api/vote/votes/:id', guard, async (req, res) => {
     const i = vote.votes.findIndex(x => x.id === req.params.id); if (i < 0) return res.status(404).json({ error: 'Not found' });
     const [gone] = vote.votes.splice(i, 1);
