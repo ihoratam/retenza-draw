@@ -96,6 +96,8 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     tree.wish = tree.wish.filter(x => x.at > 1e9); tree.thanks = tree.thanks.filter(x => x.at > 1e9);
     // ornaments from the single-picture tree had (x, y) in its 612 x 680 box, where the picture took the middle 82.3 % of the width
     for (const o of tree.orn) if (o.u == null) { o.u = Math.min(1, Math.max(0, ((o.x ?? 0.5) - 0.0886) / 0.8229)); o.v = o.y ?? 0.5; delete o.x; delete o.y; delete o.slotId; }
+    const w = await store.get('wheel');
+    if (w && Array.isArray(w.prizes)) wheel = { prizes: w.prizes, spins: Array.isArray(w.spins) ? w.spins : [] };
     const v = await store.get('vote');
     if (v && typeof v === 'object') vote = { people: Array.isArray(v.people) ? v.people : [], votes: Array.isArray(v.votes) ? v.votes : [], seeded: v.seeded || 0, history: v.history && typeof v.history === 'object' ? v.history : {} };
     // once: the test accounts and the integrator are not candidates (the host can show them again in the dashboard)
@@ -527,6 +529,30 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   // A period is 'YYYY-MM' (month) or 'YYYY' (year); the host sets it in the dashboard, so nothing depends on the server clock.
   let vote = { people: [], votes: [] };
   const saveVote = () => persist('vote', vote);
+  // ----- Wheel of fortune: every colleague (signed in with Zoho) spins once; the server picks the prize, so a prize that is gone
+  // is gone for everybody. prizes: [{ id, name, desc, qty, choice }], spins: [{ id, pid, name, prizeId, prize, at, pending }]
+  const WHEEL_DEFAULT = [
+    ['Early Finish', 'Двічі завершити робочий день або зміну на годину раніше'],
+    ['Slow Start', 'Двічі розпочати робочий день або зміну на годину пізніше'],
+    ['Mentor of Your Choice', 'Індивідуальна зустріч із керівником компанії на вибір'],
+    ['Coffee & Dessert', 'Кава та десерт за рахунок компанії ($5)'],
+    ['Pizza Day', 'Піца за рахунок компанії ($7)'],
+    ['Christmas Drink', 'Пляшка рому або її грошовий еквівалент ($15)'],
+    ['Cinema for Two', 'Два квитки в кіно або їхній грошовий еквівалент ($11)'],
+    ['Shopping Voucher', 'Подарунковий сертифікат магазину на вибір переможця ($11)'],
+    ['Netflix Pass', 'Місяць підписки на Netflix за рахунок компанії ($11)'],
+    ['Retenza Backpack', 'Фірмовий рюкзак із логотипом компанії'],
+    ['Your Choice', 'Можливість самостійно обрати будь-який із доступних призів колеса фортуни', true]];
+  let wheel = { prizes: WHEEL_DEFAULT.map(([name, desc, choice], i) => ({ id: 'p' + (i + 1), name, desc, qty: 1, choice: !!choice })), spins: [] };
+  const saveWheel = () => persist('wheel', wheel);
+  const wLeft = pr => pr.qty - wheel.spins.filter(x => x.prizeId === pr.id).length;
+  // "Your Choice" only makes sense while there is something else to choose
+  // and whoever won it but has not chosen yet keeps one prize in reserve
+  const wOpen = () => {
+    const free = wheel.prizes.filter(o => !o.choice).reduce((a, o) => a + Math.max(0, wLeft(o)), 0) - wheel.spins.filter(x => x.pending).length;
+    return free <= 0 ? [] : wheel.prizes.filter(pr => wLeft(pr) > 0);
+  };
+  const wPub = pr => ({ id: pr.id, name: pr.name, desc: pr.desc, left: wLeft(pr), choice: !!pr.choice });
   const kyivMonth = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Kyiv' }).slice(0, 7);
   const voteCfg = () => {
     const mode = settings.voteMode === 'year' ? 'year' : 'month';
@@ -559,7 +585,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   const setSession = (res, id) => res.append('Set-Cookie', `vs=${encodeURIComponent(sign(id + ':' + (Date.now() + 30 * 864e5)))}; Path=/; Max-Age=${30 * 86400}; HttpOnly; Secure; SameSite=Lax`);
   app.get('/api/vote/zoho/login', (req, res) => {
     if (!zohoOn()) return res.redirect('/vote.html?err=' + encodeURIComponent('Вхід через Zoho ще не налаштований'));
-    const state = crypto.randomBytes(12).toString('hex');
+    const state = (req.query.next === 'wheel' ? 'w' : '') + crypto.randomBytes(12).toString('hex');
     res.append('Set-Cookie', `vstate=${state}; Path=/api/vote/zoho; Max-Age=600; HttpOnly; Secure; SameSite=Lax`);
     const q = new URLSearchParams({ response_type: 'code', client_id: Z_ID, scope: 'AaaServer.profile.READ', redirect_uri: baseUrl(req) + '/api/vote/zoho/callback', state, access_type: 'online' });
     res.redirect(Z_ACCOUNTS + '/oauth/v2/auth?' + q);
@@ -668,7 +694,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   app.post('/api/vote/zoho/disconnect', guard, async (req, res) => { delete settings.zohoPeople; try { await saveSettings(); res.json({ ok: true }); } catch (e) { fail(res, e); } });
 
   app.get('/api/vote/zoho/callback', async (req, res) => {
-    const back = msg => res.redirect('/vote.html' + (msg ? '?err=' + encodeURIComponent(msg) : ''));
+    const back = msg => res.redirect((String(req.query.state || '').startsWith('w') ? '/wheel.html' : '/vote.html') + (msg ? '?err=' + encodeURIComponent(msg) : ''));
     if (!zohoOn()) return back('Вхід через Zoho ще не налаштований');
     if (!req.query.code || !req.query.state || req.query.state !== cookie(req, 'vstate')) return back('Вхід не завершено. Спробуйте ще раз.');
     // Zoho tells which data centre the account lives in; only its own domains are trusted
@@ -706,6 +732,56 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     } catch (e) { console.error('[vote] zoho:', e.message); back('Не вдалося зв’язатися із Zoho. Спробуйте ще раз.'); }
   });
   app.post('/api/vote/logout', (req, res) => { res.append('Set-Cookie', 'vs=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax'); res.json({ ok: true }); });
+
+  // ----- wheel API
+  app.get('/api/wheel', (req, res) => {
+    const me = zohoOn() ? sessionPerson(req) : null, mine = me && wheel.spins.find(x => x.pid === me.id);
+    res.json({ active: !!settings.wheelActive, auth: zohoOn(), me: me ? pubPerson(me) : null, prizes: wOpen().map(wPub),
+      all: wheel.prizes.filter(pr => !pr.choice).map(wPub), mine: mine ? { prizeId: mine.prizeId, prize: mine.chosen || mine.prize, choice: !!mine.chosen || !!mine.pending, pending: !!mine.pending, at: mine.at } : null,
+      recent: wheel.spins.filter(x => !x.pending && !x.via).slice(-8).reverse().map(x => ({ name: x.name, prize: x.chosen || x.prize, at: x.at })) });
+  });
+  app.post('/api/wheel/spin', async (req, res) => {
+    if (!settings.wheelActive) return res.status(403).json({ error: 'Колесо зараз закрите' });
+    const me = zohoOn() ? sessionPerson(req) : null;
+    if (!me) return res.status(401).json({ error: 'Увійдіть через Zoho' });
+    if (wheel.spins.some(x => x.pid === me.id)) return res.status(409).json({ error: 'Ви вже крутили колесо' });
+    const open = wOpen(); if (!open.length) return res.status(410).json({ error: 'Усі призи вже розіграно' });
+    // every prize on the wheel has the same chance (as the equal slices show)
+    const pr = open[crypto.randomInt(open.length)];
+    const sp = { id: newId(), pid: me.id, name: me.name, prizeId: pr.id, prize: pr.name, at: Date.now(), pending: !!pr.choice };
+    wheel.spins.push(sp);
+    try { await saveWheel(); } catch (e) { wheel.spins = wheel.spins.filter(x => x !== sp); return fail(res, e); }
+    res.json({ prizeId: pr.id, prize: pr.name, pending: sp.pending, prizes: open.map(wPub) });
+  });
+  // "Your Choice": the winner picks one of the prizes still left; it then counts as given
+  app.post('/api/wheel/choose', json, async (req, res) => {
+    const me = zohoOn() ? sessionPerson(req) : null;
+    const sp = me && wheel.spins.find(x => x.pid === me.id && x.pending);
+    if (!sp) return res.status(400).json({ error: 'Немає вибору' });
+    const pr = wheel.prizes.find(x => x.id === str(req.body && req.body.prizeId, 20) && !x.choice);
+    if (!pr || wLeft(pr) <= 0) return res.status(409).json({ error: 'Цей приз уже забрали, оберіть інший' });
+    const ch = { id: newId(), pid: me.id + ':choice', name: me.name, prizeId: pr.id, prize: pr.name, at: Date.now(), via: sp.id };
+    sp.pending = false; sp.chosen = pr.name; wheel.spins.push(ch);
+    try { await saveWheel(); } catch (e) { sp.pending = true; wheel.spins = wheel.spins.filter(x => x !== ch); return fail(res, e); }
+    res.json({ prize: pr.name });
+  });
+  app.get('/api/wheel/admin', guard, (req, res) => {
+    res.json({ active: !!settings.wheelActive, auth: zohoOn(), prizes: wheel.prizes.map(pr => ({ ...wPub(pr), qty: pr.qty })),
+      spins: wheel.spins.filter(x => !x.via).map(x => { const c = wheel.spins.find(y => y.via === x.id);
+        return { id: x.id, name: x.name, prize: x.pending ? x.prize + ' (ще обирає)' : c ? `${x.prize} → ${c.prize}` : x.prize, at: x.at }; }).reverse() });
+  });
+  app.post('/api/wheel/settings', guard, json, async (req, res) => {
+    const b = req.body || {};
+    if ('active' in b) settings.wheelActive = !!b.active;
+    if (Array.isArray(b.qty)) for (const q of b.qty) { const pr = wheel.prizes.find(x => x.id === q.id); if (pr) pr.qty = Math.max(0, Math.min(1000, Math.round(Number(q.qty)) || 0)); }
+    try { await saveSettings(); await saveWheel(); res.json({ ok: true }); } catch (e) { fail(res, e); }
+  });
+  // a spin taken back: the prize goes back on the wheel and the person can spin again
+  app.delete('/api/wheel/spins/:id', guard, async (req, res) => {
+    const id = req.params.id; wheel.spins = wheel.spins.filter(x => x.id !== id && x.via !== id);
+    try { await saveWheel(); res.json({ ok: true }); } catch (e) { fail(res, e); }
+  });
+  app.post('/api/wheel/reset', guard, async (req, res) => { wheel.spins = []; try { await saveWheel(); res.json({ ok: true }); } catch (e) { fail(res, e); } });
 
   app.get('/api/vote', (req, res) => {
     const c = voteCfg(), me = zohoOn() ? sessionPerson(req) : null;

@@ -45,6 +45,9 @@ fetch('/api/tree').then(r => r.json()).then(g => {
 fetch('/api/vote').then(r => r.json()).then(g => {
   if (g.active) document.querySelector('.tiles').insertAdjacentHTML('beforeend', `<a class="tile" href="vote.html"><div class="tIcon">&#127942;</div><h2>${g.mode === 'year' ? 'Employee of the Year' : 'Employee of the Month'}</h2><p>Vote for the colleagues who impressed you most.</p><div class="tFoot"><span>${g.max} votes each</span><b>Vote &rarr;</b></div></a>`);
 }).catch(() => {});
+fetch('/api/wheel').then(r => r.json()).then(g => {
+  if (g.active) document.querySelector('.tiles').insertAdjacentHTML('beforeend', '<a class="tile" href="wheel.html"><div class="tIcon">&#127905;</div><h2>Wheel of Fortune</h2><p>Spin the wheel once and take your prize.</p><div class="tFoot"><span>Zoho sign-in</span><b>Spin &rarr;</b></div></a>');
+}).catch(() => {});
 fetch('/api/quizzes').then(r => r.json()).then(l => {
   const a = l.filter(q => q.active); if (!a.length) return;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

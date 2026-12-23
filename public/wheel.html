@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Колесо фортуни · Retenza</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="style.css">
+<style>
+  body { min-height: 100vh; padding: 70px 16px 40px; }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  .head { text-align: center; margin: 4px 0 26px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 14px; color: #fbbf24; font-size: 12px; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; }
+  .eyebrow i { width: 34px; height: 1px; background: linear-gradient(90deg, transparent, rgba(251,191,36,.8)); }
+  .eyebrow i:last-child { transform: scaleX(-1); }
+  .head h1 { margin: 12px 0 10px; font-family: Montserrat, "Helvetica Neue", Arial, sans-serif; font-size: 46px; font-weight: 900; letter-spacing: .03em; line-height: 1.05; color: #fff; text-transform: uppercase; }
+  .head .sub { max-width: 560px; margin: 0 auto; font-size: 16px; line-height: 1.5; color: #a3abbd; text-wrap: balance; }
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
+  .wheelBox { position: relative; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+  .wheelWrap { position: relative; width: min(560px, 92vw); aspect-ratio: 1; }
+  .wheelWrap canvas { width: 100%; height: 100%; display: block; filter: drop-shadow(0 24px 60px rgba(0,0,0,.55)); }
+  .pointer { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); width: 0; height: 0; border-left: 20px solid transparent; border-right: 20px solid transparent; border-top: 40px solid #fbbf24; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); z-index: 2; }
+  .hubC { position: absolute; left: 50%; top: 50%; width: 19%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #2a2d45, #0b0c14); border: 4px solid #fbbf24; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 20px rgba(0,0,0,.6); }
+  .hubC img { width: 58%; }
+  .spinBtn { min-width: 260px; padding: 16px 30px; font-size: 18px; font-weight: 800; letter-spacing: .04em; border-radius: 14px; border: 0; cursor: pointer; color: #1a1300; background: linear-gradient(180deg, #fcd34d, #f59e0b); box-shadow: 0 10px 30px rgba(245,158,11,.35); transition: transform .15s, filter .15s; }
+  .spinBtn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.05); }
+  .spinBtn:disabled { opacity: .55; cursor: default; }
+  .note { color: #a3abbd; font-size: 14px; text-align: center; max-width: 460px; }
+  .me { display: inline-flex; align-items: center; gap: 10px; color: #e5e9f2; font-size: 14px; }
+  .me img, .me span.ini { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+  .me span.ini { display: inline-flex; align-items: center; justify-content: center; background: #6366f1; font-weight: 800; font-size: 12px; color: #fff; }
+  .side { display: flex; flex-direction: column; gap: 16px; }
+  .panel { padding: 18px; }
+  .panel h3 { margin: 0 0 12px; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: #fbbf24; }
+  .prz { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.06); }
+  .prz:first-of-type { border-top: 0; }
+  .prz .dot { flex: none; width: 12px; height: 12px; margin-top: 4px; border-radius: 3px; }
+  .prz b { display: block; color: #fff; font-size: 14px; }
+  .prz small { color: #94a3b8; font-size: 12px; line-height: 1.35; }
+  .prz .cnt { margin-left: auto; flex: none; color: #cbd5e1; font-size: 12px; }
+  .prz.gone { opacity: .35; }
+  .prz.gone b { text-decoration: line-through; }
+  .rec { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; font-size: 13px; color: #e5e9f2; border-top: 1px solid rgba(255,255,255,.06); }
+  .rec:first-of-type { border-top: 0; }
+  .rec span { color: #fbbf24; text-align: right; }
+  /* the result */
+  .modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(4,5,10,.72); backdrop-filter: blur(6px); }
+  .modal[hidden] { display: none; }
+  .win { position: relative; max-width: 460px; width: 100%; padding: 34px 28px 26px; text-align: center; border-radius: 22px; background: linear-gradient(180deg, #1b1d2e, #10111b); border: 1px solid rgba(251,191,36,.35); box-shadow: 0 30px 80px rgba(0,0,0,.6); animation: pop .35s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } }
+  .win .eyebrow { justify-content: center; }
+  .win h2 { margin: 14px 0 8px; font-size: 30px; font-weight: 900; color: #fff; }
+  .win p { margin: 0 0 20px; color: #cbd5e1; font-size: 15px; line-height: 1.5; }
+  .choices { display: grid; gap: 8px; margin: 6px 0 18px; text-align: left; max-height: 320px; overflow: auto; }
+  .choices button { display: block; width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); color: #fff; cursor: pointer; text-align: left; }
+  .choices button:hover { border-color: rgba(251,191,36,.6); background: rgba(251,191,36,.08); }
+  .choices button small { display: block; color: #94a3b8; font-size: 12px; margin-top: 2px; }
+  .err { color: #fca5a5; text-align: center; }
+  canvas { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
+  #confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
+  @media (max-width: 860px) { .stage { grid-template-columns: 1fr; } .head h1 { font-size: 32px; } }
+</style>
+</head>
+<body>
+<a class="brand" href="/" id="home" style="position:fixed;top:14px;left:16px;z-index:10;display:flex;align-items:center;gap:8px;color:#fff;font-weight:800;text-decoration:none"><img src="logo.png" alt="" style="width:26px;height:26px">Retenza</a>
+<div class="wrap" id="app"><p class="note" style="margin:80px auto">Завантаження…</p></div>
+<div class="modal" id="modal" hidden><div class="win" id="win"></div></div>
+<canvas id="confetti"></canvas>
+<script src="wheel.js"></script>
+<script src="snow.js"></script>
+</body>
+</html>
