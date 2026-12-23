@@ -537,7 +537,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   };
   const person = id => vote.people.find(p => p.id === id);
   const normName = s => String(s || '').toLowerCase().replace(/['’`ʼ]/g, '').replace(/\s+/g, ' ').trim();
-  const pubPerson = p => ({ id: p.id, name: p.name, dept: p.dept || '', group: p.group || p.dept || '', title: p.title || '', photo: p.photo || '' });
+  const pubPerson = p => ({ id: p.id, name: p.name, dept: p.dept || '', group: p.group || p.dept || '', title: p.title || '', photo: p.photo || '', photoBig: p.photoBig || p.photo || '' });
   const adminPerson = p => ({ ...pubPerson(p), email: p.email || '', zoho: !!p.zid, hidden: !!p.hidden });
   const normEmail = e => String(e || '').trim().toLowerCase();
 
@@ -625,7 +625,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
       seen.add(p.id);
       // the photo is copied to our storage once (and again when Zoho has a new one), so the page never asks Zoho
       const src = pick(o, 'Photo_downloadUrl', 'Photo');
-      if (src && /^https:\/\//.test(src) && (src !== p.photoSrc || !p.photoHash || p.photoV !== 2)) {
+      if (src && /^https:\/\//.test(src) && (src !== p.photoSrc || !p.photoHash || p.photoV !== 3)) {
         try {
           const r = await fetch(src, { headers: H, signal: AbortSignal.timeout(15000) });
           const buf = r.ok ? Buffer.from(await r.arrayBuffer()) : Buffer.alloc(0);
@@ -633,18 +633,21 @@ module.exports = function attach(app, io, ADMIN_CODE) {
           if (mime) {
             if (buf.length > 200 && buf.length < 8e6) {
               // Zoho sends the full-size original (often 1-4 MB): it is kept as a small square avatar (~10 KB)
-              let out = buf, type = mime;
-              try { out = await require('sharp')(buf).rotate().resize(256, 256, { fit: 'cover', position: 'attention' }).webp({ quality: 78 }).toBuffer(); type = 'image/webp'; } catch (e) { /* keep the original */ }
-              const name2 = 'zp-' + p.id + '-' + Date.now().toString(36) + '.' + (type === 'image/webp' ? 'webp' : EXT[type] || 'jpg');
-              await store.putMedia(name2, type, out); p.photo = '/media/' + name2; p.photoSrc = src; p.photoV = 2; p.photoHash = crypto.createHash('sha1').update(buf).digest('hex'); photos++;
+              // and a bigger copy (640 px) for the winners picture, so faces stay sharp there
+              let out = buf, big = null, type = mime;
+              try { const sh = require('sharp'); out = await sh(buf).rotate().resize(256, 256, { fit: 'cover', position: 'attention' }).webp({ quality: 80 }).toBuffer();
+                big = await sh(buf).rotate().resize(640, 640, { fit: 'cover', position: 'attention', withoutEnlargement: true }).webp({ quality: 88 }).toBuffer(); type = 'image/webp'; } catch (e) { /* keep the original */ }
+              const stamp = Date.now().toString(36), ext = type === 'image/webp' ? 'webp' : EXT[type] || 'jpg', name2 = 'zp-' + p.id + '-' + stamp + '.' + ext;
+              await store.putMedia(name2, type, out); p.photo = '/media/' + name2; p.photoSrc = src; p.photoV = 3;
+              if (big) { const nb = 'zp-' + p.id + '-' + stamp + '-big.webp'; await store.putMedia(nb, 'image/webp', big); p.photoBig = '/media/' + nb; } else p.photoBig = p.photo; p.photoHash = crypto.createHash('sha1').update(buf).digest('hex'); photos++;
             }
           }
         } catch (e) { /* a photo that does not come keeps the initials */ }
-      } else if (!src && p.zid && p.photoSrc) { p.photo = ''; p.photoSrc = ''; }
+      } else if (!src && p.zid && p.photoSrc) { p.photo = ''; p.photoBig = ''; p.photoSrc = ''; }
     }
     // Zoho gives everyone without a photo the same grey silhouette: a picture shared by several people is that, not a photo
     const same = new Map(); for (const p of vote.people) if (p.photoHash) same.set(p.photoHash, (same.get(p.photoHash) || 0) + 1);
-    for (const p of vote.people) if (p.photoHash && same.get(p.photoHash) >= 3) p.photo = '';
+    for (const p of vote.people) if (p.photoHash && same.get(p.photoHash) >= 3) { p.photo = ''; p.photoBig = ''; }
     photos = vote.people.filter(p => p.photo).length;
     // people who left (or are no longer in Zoho) leave the list; their votes stay in the results
     const before = vote.people.length;
@@ -653,7 +656,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     vote.people.sort((a, b) => a.name.localeCompare(b.name, 'uk'));
     try { await saveVote(); } catch (e) { vote.people = JSON.parse(backup); throw e; }
     // photos no longer used by anyone (replaced, cleared, or of people who left) are removed from storage
-    try { const used = new Set(vote.people.map(p => (p.photo || '').replace('/media/', ''))); const old = (await store.listMedia('zp-')).filter(n => !used.has(n)); await store.delMedia(old); old.forEach(n => mediaCache.delete(n)); } catch (e) { console.error('[vote] photo cleanup:', e.message); }
+    try { const used = new Set(vote.people.flatMap(p => [p.photo, p.photoBig]).map(u => (u || '').replace('/media/', ''))); const old = (await store.listMedia('zp-')).filter(n => !used.has(n)); await store.delMedia(old); old.forEach(n => mediaCache.delete(n)); } catch (e) { console.error('[vote] photo cleanup:', e.message); }
     zSync = { at: Date.now(), total: vote.people.length, added, updated, removed, photos };
     console.log('[vote] Zoho People sync:', JSON.stringify(zSync));
     return zSync;
@@ -736,6 +739,19 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     try { await saveVote(); } catch (e) { vote.votes.pop(); return fail(res, e); }
     res.json({ used: mine.map(x => x.cand).concat(cand) });
   });
+  // taking back one's own vote (a click on the wrong colleague) while the voting is open; the vote can be given again
+  app.post('/api/vote/undo', json, async (req, res) => {
+    const c = voteCfg();
+    if (!c.active) return res.status(403).json({ error: 'Голосування зараз закрите' });
+    if (slow(req)) return res.status(429).json({ error: 'Too fast. Wait a little' });
+    const voter = voterOf(req, str(req.body && req.body.voter, 40)), cand = str(req.body && req.body.cand, 40), pid = ownerOf(req) || (zohoOn() ? 'zoho' : '');
+    if (zohoOn() && !voter) return res.status(401).json({ error: 'Увійдіть через Zoho' });
+    const i = vote.votes.findIndex(x => x.period === c.period && x.voter === voter && x.cand === cand && (zohoOn() || x.pid === pid));
+    if (i < 0) return res.status(404).json({ error: 'Цього голосу немає' });
+    const [gone] = vote.votes.splice(i, 1);
+    try { await saveVote(); } catch (e) { vote.votes.splice(i, 0, gone); return fail(res, e); }
+    res.json({ used: vote.votes.filter(x => x.period === c.period && x.voter === voter).map(x => x.cand) });
+  });
   // the host: settings, the list of people, results of any period, removing a vote
   app.get('/api/vote/admin', guard, (req, res) => {
     const c = voteCfg(), period = str(req.query.period, 7) || c.period;
@@ -750,26 +766,31 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const hist = (vote.history || {})[period];
     if (!list.length && Array.isArray(hist)) for (const h of hist) {
       const p = vote.people.find(x => normName(x.name) === normName(h.name));
-      results.push({ ...pubPerson(p || { id: 'h-' + h.name, name: h.name, dept: h.dept }), dept: h.dept || (p && p.dept) || '', gone: !p || !!p.hidden, votes: h.votes, reached: 0, voters: [], old: true });
+      results.push({ ...pubPerson(p || { id: 'h-' + h.name, name: h.name, dept: h.dept }), dept: h.dept || (p && p.dept) || '', gone: !p || !!p.hidden, votes: h.votes, reached: Math.max(0, ...(h.voters || []).map(x => x.at)), voters: (h.voters || []).slice().sort((a, b) => a.at - b.at), old: true });
     }
-    results.sort((a, b) => a.gone - b.gone || b.votes - a.votes || a.reached - b.reached || a.name.localeCompare(b.name)); // people no longer on the list go last
+    results.sort((a, b) => (a.gone && !a.old) - (b.gone && !b.old) || b.votes - a.votes || a.reached - b.reached || a.name.localeCompare(b.name)); // people no longer on the list go last
     const periods = [...new Set(vote.votes.map(x => x.period).concat(c.period, Object.keys(vote.history || {})))].sort().reverse();
     const zp = settings.zohoPeople;
     res.json({ ...c, old: !list.length && Array.isArray(hist), auth: zohoOn() ? 'zoho' : 'name', zohoPeople: zp && zp.refresh ? { by: zp.by, at: zp.at, last: zSync } : null, zohoReady: zohoOn(), viewing: period, periods, voters: new Set(list.map(x => x.voter)).size, total: list.length, results, people: vote.people.map(adminPerson) });
   });
-  // results of past months from the old voting, loaded once from a CSV in the dashboard: { rows: [{ period, name, dept, votes }] }
+  // results of past months from the old voting, loaded once from a CSV in the dashboard:
+  // { rows: [{ period, name, dept, votes }] } (totals) or [{ period, name, dept, voter, at }] (one row per vote)
   app.post('/api/vote/history', guard, json, async (req, res) => {
     const rows = Array.isArray(req.body && req.body.rows) ? req.body.rows.slice(0, 20000) : [];
     const add = {};
     for (const r of rows) {
-      const period = str(r.period, 7), name = str(r.name, 80), votes = Math.round(Number(r.votes));
+      const period = str(r.period, 7), name = str(r.name, 80), voter = str(r.voter, 80), votes = voter ? 1 : Math.round(Number(r.votes));
       if (!/^\d{4}(-\d{2})?$/.test(period) || !name || !(votes > 0)) continue;
-      (add[period] = add[period] || []).push({ name, dept: str(r.dept, 80), votes: Math.min(votes, 100000) });
+      const list = add[period] = add[period] || [];
+      let x = list.find(y => y.name === name);
+      if (!x) list.push(x = { name, dept: str(r.dept, 80), votes: 0, voters: [] });
+      x.votes += Math.min(votes, 100000);
+      if (voter) { const at = Date.parse(str(r.at, 40)); x.voters.push({ name: voter, at: isFinite(at) ? at : 0 }); }
     }
     if (!Object.keys(add).length) return res.status(400).json({ error: 'No rows with month, name and votes' });
     const backup = JSON.stringify(vote.history || {});
     vote.history = { ...(vote.history || {}), ...add };
-    try { await saveVote(); res.json({ periods: Object.keys(add).sort(), rows: Object.values(add).reduce((a, x) => a + x.length, 0) }); } catch (e) { vote.history = JSON.parse(backup); fail(res, e); }
+    try { await saveVote(); res.json({ periods: Object.keys(add).sort(), rows: rows.length, people: Object.values(add).reduce((a, x) => a + x.length, 0) }); } catch (e) { vote.history = JSON.parse(backup); fail(res, e); }
   });
   app.post('/api/vote/settings', guard, json, async (req, res) => {
     const b = req.body || {}, prev = { ...settings };

@@ -18,7 +18,8 @@ const L = {
     '✓ Зараховано': '✓ Counted', 'Проголосувати': 'Vote', 'Нікого не знайдено.': 'Nobody found.', 'Голос за {name} зараховано': 'Vote for {name} counted', 'Щось пішло не так': 'Something went wrong',
     'Без відділу': 'No department', 'Розгорнути всі': 'Open all', 'Згорнути всі': 'Close all', 'ваш голос': 'your vote', 'ваші голоси': 'your votes', 'ваших голосів': 'your votes',
     'sub': 'Choose the colleagues who impressed you most {when}.', 'rule': '1 vote per colleague', 'цього року': 'this year', 'цього місяця': 'this month', 'голос': 'vote', 'голоси': 'votes', 'голосів': 'votes',
-    'taken': 'Someone has already voted as «{name}» from another device. If it was not you, write to the organizer.', 'Усі активності': 'All activities', 'Завантаження…': 'Loading…' },
+    'taken': 'Someone has already voted as «{name}» from another device. If it was not you, write to the organizer.', 'Усі активності': 'All activities', 'Завантаження…': 'Loading…',
+    'Скасувати голос': 'Take back', 'Скасувати голос за {name}? Його можна буде віддати іншому колезі.': 'Take back your vote for {name}? You can give it to another colleague.', 'Голос за {name} скасовано': 'Vote for {name} taken back' },
   ru: { 'Співробітники місяця': 'Сотрудники месяца', 'Співробітники року': 'Сотрудники года', 'рік': 'год', 'Немає зв’язку': 'Нет связи', 'Оновіть сторінку.': 'Обновите страницу.',
     'Голосування зараз закрите': 'Голосование сейчас закрыто', 'Організатор відкриє його, коли настане час. Тоді оновіть цю сторінку.': 'Организатор откроет его, когда придёт время. Тогда обновите эту страницу.',
     'Список ще не готовий': 'Список ещё не готов', 'Організатор ще не додав співробітників. Спробуйте трохи пізніше.': 'Организатор ещё не добавил сотрудников. Попробуйте чуть позже.',
@@ -30,7 +31,8 @@ const L = {
     '✓ Зараховано': '✓ Засчитано', 'Проголосувати': 'Проголосовать', 'Нікого не знайдено.': 'Никого не найдено.', 'Голос за {name} зараховано': 'Голос за {name} засчитан', 'Щось пішло не так': 'Что-то пошло не так',
     'Без відділу': 'Без отдела', 'Розгорнути всі': 'Развернуть все', 'Згорнути всі': 'Свернуть все', 'ваш голос': 'ваш голос', 'ваші голоси': 'ваши голоса', 'ваших голосів': 'ваших голосов',
     'sub': 'Выберите коллег, которые больше всего впечатлили вас {when}.', 'rule': '1 голос — 1 коллеге', 'цього року': 'в этом году', 'цього місяця': 'в этом месяце', 'голос': 'голос', 'голоси': 'голоса', 'голосів': 'голосов',
-    'taken': 'От имени «{name}» уже голосовали с другого устройства. Если это были не вы, напишите организатору.', 'Усі активності': 'Все активности', 'Завантаження…': 'Загрузка…' },
+    'taken': 'От имени «{name}» уже голосовали с другого устройства. Если это были не вы, напишите организатору.', 'Усі активності': 'Все активности', 'Завантаження…': 'Загрузка…',
+    'Скасувати голос': 'Отменить голос', 'Скасувати голос за {name}? Його можна буде віддати іншому колезі.': 'Отменить голос за {name}? Его можно будет отдать другому коллеге.', 'Голос за {name} скасовано': 'Голос за {name} отменён' },
   uk: { 'sub': 'Оберіть колег, які найбільше вразили вас {when}.', 'rule': '1 голос — 1 колезі', 'taken': 'Від імені «{name}» уже голосували з іншого пристрою. Якщо це не ви, напишіть організатору.' }
 };
 const T = (k, v) => { let s = (L[lang] && L[lang][k] != null) ? L[lang][k] : k; if (v) s = s.replace(/\{(\w+)\}/g, (m, x) => (x in v ? v[x] : m)); return s; };
@@ -134,7 +136,7 @@ function draw() {
   const card = (p, i) => { const done = used.includes(p.id);
     return `<div class="cand${done ? ' done' : ''}" style="animation-delay:${Math.min(i, 12) * 25}ms"><div class="avWrap">${ava(p)}${done ? '<span class="tick">✓</span>' : ''}</div>
       <div class="nm">${esc(p.name)}</div><div class="dp">${esc(p.title || '')}</div>
-      ${done ? `<div class="ok">${T('✓ Зараховано')}</div>` : left > 0 ? `<button class="voteBtn" data-v="${p.id}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>${T('Проголосувати')}</button>` : '<div class="ok off"></div>'}</div>`; };
+      ${done ? `<div class="ok">${T('✓ Зараховано')}</div><button type="button" class="undo" data-u="${p.id}">${T('Скасувати голос')}</button>` : left > 0 ? `<button class="voteBtn" data-v="${p.id}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>${T('Проголосувати')}</button>` : '<div class="ok off"></div>'}</div>`; };
   const section = g => {
     const all = groups.get(g), list = all.filter(hit);
     if (!list.length) return '';
@@ -168,6 +170,15 @@ function draw() {
   const qi = $('q'); qi.oninput = () => { query = qi.value; const pos = qi.selectionStart; draw(); const n = $('q'); n.focus(); n.setSelectionRange(pos, pos); };
   $('allBtn').onclick = () => { openAll = !openAll; if (!openAll) open.clear(); draw(); };
   $('app').querySelectorAll('[data-g]').forEach(b => (b.onclick = () => { const g = b.dataset.g; if (openAll) { openAll = false; order.forEach(x => open.add(x)); } open.has(g) ? open.delete(g) : open.add(g); const y = b.getBoundingClientRect().top; draw(); const nb = [...$('app').querySelectorAll('[data-g]')].find(x => x.dataset.g === g); if (nb) scrollBy(0, nb.getBoundingClientRect().top - y); }));
+  $('app').querySelectorAll('[data-u]').forEach(b => (b.onclick = async () => {
+    const p = people.find(x => x.id === b.dataset.u);
+    if (!confirm(T('Скасувати голос за {name}? Його можна буде віддати іншому колезі.', { name: p.name }))) return;
+    b.disabled = true;
+    try { used = (await api('/api/vote/undo', { voter: me.id, cand: p.id })).used; toast(T('Голос за {name} скасовано', { name: p.name })); }
+    catch (e) { toast(e.message, true); b.disabled = false; return; }
+    const y = b.getBoundingClientRect().top; draw();
+    const nb = $('app').querySelector(`[data-v="${p.id}"]`); if (nb) scrollBy(0, nb.getBoundingClientRect().top - y);
+  }));
   $('app').querySelectorAll('[data-v]').forEach(b => (b.onclick = async () => {
     const p = people.find(x => x.id === b.dataset.v);
     b.disabled = true;

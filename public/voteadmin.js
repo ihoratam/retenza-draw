@@ -4,7 +4,7 @@ const V_MONTHS = ['Січень', 'Лютий', 'Березень', 'Квіте�
 const vPeriodName = p => /^\d{4}$/.test(p) ? p + ' рік' : V_MONTHS[+p.slice(5, 7) - 1] + ' ' + p.slice(0, 4);
 const vColors = ['#6366f1', '#ec4899', '#14b8a6', '#f59e0b', '#8b5cf6', '#ef4444', '#0ea5e9', '#22c55e'];
 const vColor = id => vColors[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % vColors.length];
-const vInitials = n => n.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+const vInitials = n => (n.replace(/[^\p{L}\s]/gu, '').trim() || '?').split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
 const vAva = (p, s = 34) => p.photo ? `<img src="${esc(p.photo)}" alt="" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;vertical-align:middle">`
   : `<span style="display:inline-flex;width:${s}px;height:${s}px;border-radius:50%;background:${vColor(p.id)};color:#fff;font-weight:800;font-size:${Math.round(s * .38)}px;align-items:center;justify-content:center;vertical-align:middle">${esc(vInitials(p.name))}</span>`;
 
@@ -131,9 +131,9 @@ async function showVoteResults(period, back) {
     <div class="headBtns"><select id="rPer" class="input" style="width:auto">${v.periods.map(p => `<option value="${p}"${p === v.viewing ? ' selected' : ''}>${esc(vPeriodName(p))}</option>`).join('')}</select>
       <button id="rBack" class="btn-ghost">&larr; Back</button><label class="btn-ghost" style="cursor:pointer" title="CSV with the columns: month (2026-07), name, team, votes">Import past results<input type="file" id="rImp" accept=".csv,text/csv" hidden></label>${v.results.length ? '<button id="rCsv" class="btn-ghost">Download CSV</button><button id="rPng" class="btn-primary">Winners picture</button>' : ''}</div></div>
     ${v.results.length ? `<div class="card" style="overflow:auto"><table class="rtab"><thead><tr><th>#</th><th></th><th>Name</th><th>Department</th><th>Votes</th><th>Who voted</th></tr></thead><tbody>
-      ${v.results.map((r, i) => `<tr${r.gone ? ' style="opacity:.45" title="No longer on the list (left, deleted or hidden): not on the winners picture"' : ''}><td>${r.gone ? '—' : i + 1}</td><td style="width:44px">${vAva(r)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.dept)}</td><td><b>${r.votes}</b></td>
-        <td>${r.old ? '<span class="muted">—</span>' : `<details><summary class="muted" style="cursor:pointer">${r.voters.length} ${r.voters.length === 1 ? 'person' : 'people'}</summary>
-          ${r.voters.map(x => `<div style="display:flex;gap:8px;align-items:center;margin-top:4px">${esc(x.name)} <span class="muted" style="font-size:11px">${fmt(x.at)}</span><button class="btn-ghost small danger" style="padding:2px 8px" data-dv="${x.id}" data-who="${esc(x.name)}" data-for="${esc(r.name)}">&times;</button></div>`).join('')}</details>`}</td></tr>`).join('')}</tbody></table></div>`
+      ${v.results.map((r, i) => `<tr${r.gone ? ` style="opacity:${r.old ? .6 : .45}" title="No longer on the list (left, deleted or hidden): not on the winners picture"` : ''}><td>${r.gone && !r.old ? '—' : i + 1}</td><td style="width:44px">${vAva(r)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.dept)}</td><td><b>${r.votes}</b></td>
+        <td>${r.old && !r.voters.length ? '<span class="muted">—</span>' : `<details><summary class="muted" style="cursor:pointer">${r.voters.length} ${r.voters.length === 1 ? 'person' : 'people'}</summary>
+          ${r.voters.map(x => `<div style="display:flex;gap:8px;align-items:center;margin-top:4px">${esc(x.name)} <span class="muted" style="font-size:11px">${x.at ? fmt(x.at) : ''}</span>${r.old ? '' : `<button class="btn-ghost small danger" style="padding:2px 8px" data-dv="${x.id}" data-who="${esc(x.name)}" data-for="${esc(r.name)}">&times;</button>`}</div>`).join('')}</details>`}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="muted">No votes for this period yet.</p>'}`;
   $('rBack').onclick = back;
   $('rPer').onchange = e => showVoteResults(e.target.value, back);
@@ -144,7 +144,7 @@ async function showVoteResults(period, back) {
       const text = (await f.text()).replace(/^\ufeff/, '');
       const sep = (text.split('\n')[0].match(/;/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? ';' : text.includes('\t') ? '\t' : ',';
       const cells = line => { const out = []; let cur = '', q = false; for (const ch of line) { if (ch === '"') q = !q; else if (ch === sep && !q) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map(x => x.trim()); };
-      const rows = text.split(/\r?\n/).filter(Boolean).map(cells).filter(c => /^\d{4}(-\d{2})?$/.test(c[0])).map(c => ({ period: c[0], name: c[1], dept: c[2], votes: +c[3] }));
+      const rows = text.split(/\r?\n/).filter(Boolean).map(cells).filter(c => /^\d{4}(-\d{2})?$/.test(c[0])).map(c => c.length >= 5 || isNaN(+c[3]) ? { period: c[0], name: c[1], dept: c[2], voter: c[3], at: c[4] } : { period: c[0], name: c[1], dept: c[2], votes: +c[3] });
       const r = await api('POST', '/api/vote/history', { rows });
       toast(`Imported ${r.rows} rows: ${r.periods.map(vPeriodName).join(', ')}`); showVoteResults(r.periods[r.periods.length - 1], back);
     } catch (err) { toast(err.message, true); }
@@ -190,7 +190,8 @@ async function winnersPicture(v) {
     const p = top[i], x = x0 + i * (W + gap), cx = x + W / 2, cy = y0 + 118, R = 62;
     round(x, y0, W, H, 22); g.fillStyle = 'rgba(255,255,255,0.045)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1.5; g.stroke();
     g.save(); g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.closePath(); g.fillStyle = vColor(p.id); g.fill(); g.clip();
-    const img = p.photo ? await load(p.photo) : null;
+    const img = p.photoBig || p.photo ? await load(p.photoBig || p.photo) : null;
+    g.imageSmoothingQuality = 'high';
     if (img) g.drawImage(img, cx - R, cy - R, R * 2, R * 2);
     else { g.fillStyle = '#fff'; g.font = '800 48px "Open Sans", "Segoe UI", Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText(vInitials(p.name), cx, cy + 2); g.textBaseline = 'alphabetic'; }
     g.restore();
