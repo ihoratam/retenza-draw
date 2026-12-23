@@ -743,8 +743,9 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const by = new Map();
     for (const x of list) { if (!by.has(x.cand)) by.set(x.cand, []); by.get(x.cand).push(x); }
     const nm = id => (person(id) || { name: '(видалено)' }).name;
-    const results = [...by].map(([cand, xs]) => ({ ...pubPerson(person(cand) || { id: cand, name: '(видалено)' }), votes: xs.length,
-      voters: xs.sort((a, b) => a.at - b.at).map(x => ({ id: x.id, name: nm(x.voter), at: x.at })) })).sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name));
+    // equal votes: the one who reached that number first is higher
+    const results = [...by].map(([cand, xs]) => ({ ...pubPerson(person(cand) || { id: cand, name: '(видалено)' }), gone: !person(cand), votes: xs.length, reached: Math.max(...xs.map(x => x.at)),
+      voters: xs.sort((a, b) => a.at - b.at).map(x => ({ id: x.id, name: nm(x.voter), at: x.at })) })).sort((a, b) => b.votes - a.votes || a.reached - b.reached || a.name.localeCompare(b.name));
     const periods = [...new Set(vote.votes.map(x => x.period).concat(c.period))].sort().reverse();
     const zp = settings.zohoPeople;
     res.json({ ...c, auth: zohoOn() ? 'zoho' : 'name', zohoPeople: zp && zp.refresh ? { by: zp.by, at: zp.at, last: zSync } : null, zohoReady: zohoOn(), viewing: period, periods, voters: new Set(list.map(x => x.voter)).size, total: list.length, results, people: vote.people.map(adminPerson) });

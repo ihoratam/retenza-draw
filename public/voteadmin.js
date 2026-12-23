@@ -150,29 +150,44 @@ async function showVoteResults(period, back) {
   $('rPng').onclick = () => winnersPicture(v).catch(e => toast(e.message, true));
 }
 
-// ---------- the winners picture: the top three (everyone tied for a place is shown), 1080 x 1080 ----------
+// ---------- the winners picture: the three best (people still on the list), on the company's poster, 1080 x 1080 ----------
 async function winnersPicture(v) {
-  const top = v.results.filter(r => r.votes >= (v.results[Math.min(2, v.results.length - 1)] || { votes: 0 }).votes).slice(0, 6);
+  const top = v.results.filter(r => !r.gone && r.name !== '(видалено)').slice(0, 3);
+  if (!top.length) throw new Error('No votes for people on the list yet');
+  const load = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
   const S = 1080, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
-  const bg = g.createLinearGradient(0, 0, S, S); bg.addColorStop(0, '#141833'); bg.addColorStop(1, '#2a1650'); g.fillStyle = bg; g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .5 + .1})`; g.beginPath(); g.arc(Math.random() * S, Math.random() * S, Math.random() * 2.4 + .6, 0, 7); g.fill(); }
-  const logo = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; });
-  if (logo) g.drawImage(logo, S / 2 - 40, 70, 80, 80);
-  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '900 72px system-ui, sans-serif';
-  g.fillText(/^\d{4}$/.test(v.viewing) ? 'Співробітники року' : 'Співробітники місяця', S / 2, 230);
-  g.fillStyle = '#a5b4fc'; g.font = '700 40px system-ui, sans-serif'; g.fillText(vPeriodName(v.viewing), S / 2, 290);
-  const n = top.length, R = n <= 3 ? 120 : 92, gap = (S - 120) / n;
-  for (let i = 0; i < n; i++) {
-    const p = top[i], x = 60 + gap * (i + .5), y = 560;
-    g.save(); g.beginPath(); g.arc(x, y, R, 0, 7); g.closePath(); g.fillStyle = vColor(p.id); g.fill(); g.clip();
-    const img = p.photo ? await new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = p.photo; }) : null;
-    if (img) g.drawImage(img, x - R, y - R, R * 2, R * 2); else { g.fillStyle = '#fff'; g.font = `900 ${R * .8}px system-ui, sans-serif`; g.textBaseline = 'middle'; g.fillText(vInitials(p.name), x, y + 4); g.textBaseline = 'alphabetic'; }
-    g.restore(); g.lineWidth = 8; g.strokeStyle = '#fbbf24'; g.beginPath(); g.arc(x, y, R + 4, 0, 7); g.stroke();
-    g.fillStyle = '#fff'; g.font = `800 ${n <= 3 ? 38 : 30}px system-ui, sans-serif`;
-    const words = p.name.split(/\s+/); g.fillText(words[0], x, y + R + 62); g.fillText(words.slice(1).join(' '), x, y + R + 62 + (n <= 3 ? 44 : 36));
-    g.fillStyle = '#c7d2fe'; g.font = `500 ${n <= 3 ? 26 : 22}px system-ui, sans-serif`; const sub = p.title || p.dept; if (sub) g.fillText(sub.slice(0, 26), x, y + R + 150);
+  const bg = await load('img/poster-bg.webp');
+  if (bg) g.drawImage(bg, 0, 0, S, S); else { g.fillStyle = '#050508'; g.fillRect(0, 0, S, S); }
+  const year = /^\d{4}$/.test(v.viewing);
+  if (year) { // the poster says "of the month": the title is drawn again over a piece of the same dark background
+    g.save(); g.translate(S / 2, 312); g.scale(1, 0.32); const dark = g.createRadialGradient(0, 0, 0, 0, 0, 470);
+    dark.addColorStop(0, 'rgba(4,4,7,1)'); dark.addColorStop(0.78, 'rgba(4,4,7,1)'); dark.addColorStop(1, 'rgba(4,4,7,0)');
+    g.fillStyle = dark; g.fillRect(-540, -470, 1080, 940); g.restore();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '900 80px Montserrat, "Helvetica Neue", Arial, sans-serif';
+    const k = Math.min(1, 682 / g.measureText('СПІВРОБІТНИКИ').width); g.font = `900 ${Math.round(80 * k)}px Montserrat, "Helvetica Neue", Arial, sans-serif`;
+    g.fillText('СПІВРОБІТНИКИ', S / 2, 300); g.fillText('РОКУ', S / 2, 384);
   }
-  g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '600 28px system-ui, sans-serif'; g.fillText('Дякуємо всім за голоси! 💛', S / 2, S - 70);
+  g.textAlign = 'center'; g.fillStyle = '#fbbf24'; g.font = '700 22px "Open Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+  if ('letterSpacing' in g) g.letterSpacing = '4px';
+  g.fillText(vPeriodName(v.viewing).toUpperCase(), S / 2, 428);
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+  const W = 300, H = 360, gap = 16, n = top.length, x0 = (S - (n * W + (n - 1) * gap)) / 2, y0 = 452;
+  const round = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const wrap = (text, max) => { const out = []; let line = ''; for (const w of String(text).split(/\s+/)) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > max && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out.slice(0, 2); };
+  for (let i = 0; i < n; i++) {
+    const p = top[i], x = x0 + i * (W + gap), cx = x + W / 2, cy = y0 + 118, R = 62;
+    round(x, y0, W, H, 22); g.fillStyle = 'rgba(255,255,255,0.045)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1.5; g.stroke();
+    g.save(); g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.closePath(); g.fillStyle = vColor(p.id); g.fill(); g.clip();
+    const img = p.photo ? await load(p.photo) : null;
+    if (img) g.drawImage(img, cx - R, cy - R, R * 2, R * 2);
+    else { g.fillStyle = '#fff'; g.font = '800 48px "Open Sans", "Segoe UI", Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText(vInitials(p.name), cx, cy + 2); g.textBaseline = 'alphabetic'; }
+    g.restore();
+    g.strokeStyle = '#d6a72e'; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, R + 3, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#fff'; g.font = '700 25px "Open Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+    const nl = wrap(p.name, W - 40); let y = cy + R + 54; nl.forEach(l => { g.fillText(l, cx, y); y += 32; });
+    g.fillStyle = '#9b9ba5'; g.font = '600 19px "Open Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+    y += 10; wrap(p.dept || p.title || '', W - 60).forEach(l => { g.fillText(l, cx, y); y += 27; });
+  }
   const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'winners-' + v.viewing + '.png'; a.click();
 }
 
