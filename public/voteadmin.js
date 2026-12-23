@@ -127,6 +127,20 @@ async function showVotePeople(back) {
 async function showVoteResults(period, back) {
   let v; try { v = await api('GET', '/api/vote/admin' + (period ? '?period=' + encodeURIComponent(period) : '')); } catch (e) { return toast(e.message, true); }
   const fmt = t => new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+  const fmtD = t => new Date(t).toLocaleDateString([], { day: '2-digit', month: '2-digit' });
+  if (!document.getElementById('vaCss')) document.head.insertAdjacentHTML('beforeend', `<style id="vaCss">
+    .whoCell { width: 55%; min-width: 320px; text-align: left; vertical-align: middle; }
+    .whoCell .vchips { justify-content: flex-start; }
+    .vchips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .vchips.clip .vchip:nth-child(n+7) { display: none; }
+    .vchip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); font-size: 13px; line-height: 1; white-space: nowrap; }
+    .vchip i { font-style: normal; display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; color: #fff; }
+    .vchip .vt { color: #7c7c8a; font-size: 11px; }
+    .vchip .vx { background: none; border: 0; color: #7c7c8a; cursor: pointer; font-size: 15px; padding: 0 0 0 2px; line-height: 1; }
+    .vchip .vx:hover { color: #f87171; }
+    .vmore { background: none; border: 1px dashed rgba(255,255,255,.18); color: #a5a5b4; border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+    .vmore:hover { color: #fff; border-color: rgba(255,255,255,.35); }
+  </style>`);
   $('app').innerHTML = `<div class="pageHead"><div><h1>Results</h1><p class="muted">${esc(vPeriodName(v.viewing))} &middot; ${v.old ? `from the old voting &middot; ${v.results.reduce((a, r) => a + r.votes, 0)} votes` : `${v.voters} people voted &middot; ${v.total} votes`}</p></div>
     <div class="headBtns"><select id="rPer" class="input" style="width:auto">${v.periods.map(p => `<option value="${p}"${p === v.viewing ? ' selected' : ''}>${esc(vPeriodName(p))}</option>`).join('')}</select>
       <button id="rBack" class="btn-ghost">&larr; Back</button><label class="btn-ghost" style="cursor:pointer" title="CSV with the columns: month (2026-07), name, team, votes">Import past results<input type="file" id="rImp" accept=".csv,text/csv" hidden></label>${v.results.length ? '<button id="rCsv" class="btn-ghost">Download CSV</button><button id="rPng" class="btn-primary">Winners picture</button>' : ''}</div></div>
@@ -134,8 +148,7 @@ async function showVoteResults(period, back) {
       <span class="muted">Click <b>Import past results</b> above and choose the file <b>«Старе голосування — імпорт.csv»</b> on the Desktop. After that the months appear in the list on the left.</span></div>` : ''}
     ${v.results.length ? `<div class="card" style="overflow:auto"><table class="rtab"><thead><tr><th>#</th><th></th><th>Name</th><th>Department</th><th>Votes</th><th>Who voted</th></tr></thead><tbody>
       ${v.results.map((r, i) => `<tr${r.gone ? ` style="opacity:${r.old ? .6 : .45}" title="No longer on the list (left, deleted or hidden): not on the winners picture"` : ''}><td>${r.gone && !r.old ? '—' : i + 1}</td><td style="width:44px">${vAva(r)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.dept)}</td><td><b>${r.votes}</b></td>
-        <td>${r.old && !r.voters.length ? '<span class="muted">—</span>' : `<details><summary class="muted" style="cursor:pointer">${r.voters.length} ${r.voters.length === 1 ? 'person' : 'people'}</summary>
-          ${r.voters.map(x => `<div style="display:flex;gap:8px;align-items:center;margin-top:4px">${esc(x.name)} <span class="muted" style="font-size:11px">${x.at ? fmt(x.at) : ''}</span>${r.old ? '' : `<button class="btn-ghost small danger" style="padding:2px 8px" data-dv="${x.id}" data-who="${esc(x.name)}" data-for="${esc(r.name)}">&times;</button>`}</div>`).join('')}</details>`}</td></tr>`).join('')}</tbody></table></div>`
+        <td class="whoCell">${!r.voters.length ? '<span class="muted">—</span>' : `<div class="vchips${r.voters.length > 6 ? ' clip' : ''}">${r.voters.map(x => `<span class="vchip" title="${esc(x.name)}${x.at ? ' · ' + fmt(x.at) : ''}"><i style="background:${vColor(x.name)}">${esc(vInitials(x.name))}</i><span class="vn">${esc(x.name)}</span>${x.at ? `<span class="vt">${fmtD(x.at)}</span>` : ''}${r.old ? '' : `<button class="vx" data-dv="${x.id}" data-who="${esc(x.name)}" data-for="${esc(r.name)}" title="Delete this vote">&times;</button>`}</span>`).join('')}${r.voters.length > 6 ? `<button class="vmore">+${r.voters.length - 6} more</button>` : ''}</div>`}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="muted">No votes for this period yet.</p>'}`;
   $('rBack').onclick = back;
   $('rPer').onchange = e => showVoteResults(e.target.value, back);
@@ -151,6 +164,7 @@ async function showVoteResults(period, back) {
       toast(`Imported ${r.rows} rows: ${r.periods.map(vPeriodName).join(', ')}`); showVoteResults(r.periods[r.periods.length - 1], back);
     } catch (err) { toast(err.message, true); }
   };
+  $('app').querySelectorAll('.vmore').forEach(b => (b.onclick = () => { b.parentNode.classList.remove('clip'); b.remove(); }));
   $('app').querySelectorAll('[data-dv]').forEach(b => (b.onclick = async () => {
     if (!confirm(`Delete the vote of ${b.dataset.who} for ${b.dataset.for}? They can vote again.`)) return;
     try { await api('DELETE', '/api/vote/votes/' + b.dataset.dv); showVoteResults(v.viewing, back); } catch (e) { toast(e.message, true); }
@@ -169,7 +183,7 @@ async function winnersPicture(v) {
   const top = v.results.filter(r => !r.gone && r.name !== '(видалено)').slice(0, 3);
   if (!top.length) throw new Error('No votes for people on the list yet');
   const load = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
-  const S = 1080, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  const S = 1080, c = document.createElement('canvas'); c.width = c.height = S * 2; const g = c.getContext('2d'); g.scale(2, 2); g.imageSmoothingQuality = 'high'; // drawn at 2160 px so the faces stay sharp when zoomed
   const bg = await load('img/poster-bg.webp');
   if (bg) g.drawImage(bg, 0, 0, S, S); else { g.fillStyle = '#050508'; g.fillRect(0, 0, S, S); }
   const year = /^\d{4}$/.test(v.viewing);
