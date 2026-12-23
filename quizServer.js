@@ -607,7 +607,9 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const chain = name => { const out = []; let x = deps.get(name); while (x && out.length < 12 && !out.includes(x.name)) { out.unshift(x.name); x = deps.get(x.parent) || depById.get(x.parentId); } return out.length ? out : (name ? [name] : []); };
     const roots = new Set([...deps.keys()].map(n => chain(n)[0]));
     const topOf = name => { const c = chain(name); return roots.size === 1 && c.length > 1 ? c[1] : c[0] || ''; }; // one company node on top: use the level under it
-    const active = rows.filter(o => !/(resign|terminat|exit|inactive|left|звільн)/i.test(pick(o, 'Employeestatus', 'Employee_status')));
+    // only the people who work now: status Active (when Zoho gives one) and a department, as in Zoho's department tree;
+    // former employees stay in Zoho without a department and are not on the voting list
+    const active = rows.filter(o => { const st = pick(o, 'Employeestatus', 'Employee_status'); return (!st || /^active$/i.test(st)) && pick(o, 'Department', 'Department.ID'); });
     const backup = JSON.stringify(vote.people), seen = new Set();
     let added = 0, updated = 0, photos = 0;
     for (const o of active) {
@@ -621,13 +623,19 @@ module.exports = function attach(app, io, ADMIN_CODE) {
       seen.add(p.id);
       // the photo is copied to our storage once (and again when Zoho has a new one), so the page never asks Zoho
       const src = pick(o, 'Photo_downloadUrl', 'Photo');
-      if (src && /^https:\/\//.test(src) && (src !== p.photoSrc || !p.photoHash)) {
+      if (src && /^https:\/\//.test(src) && (src !== p.photoSrc || !p.photoHash || p.photoV !== 2)) {
         try {
           const r = await fetch(src, { headers: H, signal: AbortSignal.timeout(15000) });
           const buf = r.ok ? Buffer.from(await r.arrayBuffer()) : Buffer.alloc(0);
           const mime = buf[0] === 0xff && buf[1] === 0xd8 ? 'image/jpeg' : buf[0] === 0x89 && buf[1] === 0x50 ? 'image/png' : buf.slice(0, 4).toString() === 'RIFF' ? 'image/webp' : buf.slice(0, 3).toString() === 'GIF' ? 'image/gif' : '';
           if (mime) {
-            if (buf.length > 200 && buf.length < 8e6) { const name2 = 'zp-' + p.id + '-' + Date.now().toString(36) + '.' + (EXT[mime] || 'jpg'); await store.putMedia(name2, mime, buf); p.photo = '/media/' + name2; p.photoSrc = src; p.photoHash = crypto.createHash('sha1').update(buf).digest('hex'); photos++; }
+            if (buf.length > 200 && buf.length < 8e6) {
+              // Zoho sends the full-size original (often 1-4 MB): it is kept as a small square avatar (~10 KB)
+              let out = buf, type = mime;
+              try { out = await require('sharp')(buf).rotate().resize(256, 256, { fit: 'cover', position: 'attention' }).webp({ quality: 78 }).toBuffer(); type = 'image/webp'; } catch (e) { /* keep the original */ }
+              const name2 = 'zp-' + p.id + '-' + Date.now().toString(36) + '.' + (type === 'image/webp' ? 'webp' : EXT[type] || 'jpg');
+              await store.putMedia(name2, type, out); p.photo = '/media/' + name2; p.photoSrc = src; p.photoV = 2; p.photoHash = crypto.createHash('sha1').update(buf).digest('hex'); photos++;
+            }
           }
         } catch (e) { /* a photo that does not come keeps the initials */ }
       } else if (!src && p.zid && p.photoSrc) { p.photo = ''; p.photoSrc = ''; }
@@ -642,6 +650,8 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     const removed = before - vote.people.length;
     vote.people.sort((a, b) => a.name.localeCompare(b.name, 'uk'));
     try { await saveVote(); } catch (e) { vote.people = JSON.parse(backup); throw e; }
+    // photos no longer used by anyone (replaced, cleared, or of people who left) are removed from storage
+    try { const used = new Set(vote.people.map(p => (p.photo || '').replace('/media/', ''))); const old = (await store.listMedia('zp-')).filter(n => !used.has(n)); await store.delMedia(old); old.forEach(n => mediaCache.delete(n)); } catch (e) { console.error('[vote] photo cleanup:', e.message); }
     zSync = { at: Date.now(), total: vote.people.length, added, updated, removed, photos };
     console.log('[vote] Zoho People sync:', JSON.stringify(zSync));
     return zSync;

@@ -53,4 +53,15 @@ async function getMedia(name) {
   return r.rows[0] || null;
 }
 
-module.exports = { init, get, set, putMedia, getMedia, usingDb, MEDIA_DIR, DATA_DIR };
+// the names of stored files that start with a prefix, and removing files no longer used
+async function listMedia(prefix) {
+  if (pool) return (await pool.query('select name from media where name like $1', [prefix.replace(/[%_\\]/g, '\\$&') + '%'])).rows.map(r => r.name);
+  try { return fs.readdirSync(MEDIA_DIR).filter(n => n.startsWith(prefix)); } catch (e) { return []; }
+}
+async function delMedia(names) {
+  if (!names.length) return;
+  if (pool) { await pool.query('delete from media where name = any($1)', [names]); return; }
+  for (const n of names) try { fs.unlinkSync(path.join(MEDIA_DIR, n)); } catch (e) {}
+}
+
+module.exports = { init, get, set, putMedia, getMedia, listMedia, delMedia, usingDb, MEDIA_DIR, DATA_DIR };
