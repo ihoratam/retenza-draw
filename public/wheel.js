@@ -160,7 +160,7 @@ function render() {
       </div>
       <div class="col right">${cards.slice(half).join('')}</div>
     </div>
-    ${s.recent.length ? `<div class="sectT"><i></i>${T('won')}<i></i></div><div class="recent">${s.recent.map(x => `<span class="rec"><b>${esc(x.name)}</b> — ${esc(x.prize)}</span>`).join('')}</div>` : ''}`;
+`;
   cv = $('wheel'); drawWheel(slicesOf(s.prizes));
   if ($('spin')) $('spin').onclick = spin;
   if ($('pick')) $('pick').onclick = showChoice;
