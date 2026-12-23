@@ -600,7 +600,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
         const d = await fetch(`${Z_PEOPLE}/people/api/forms/department/getRecords?sIndex=${i}&limit=200`, { headers: H, signal: AbortSignal.timeout(20000) }).then(r => r.json());
         const r = d && d.response; if (!r || r.status !== 0) { depDiag = { error: JSON.stringify((r && (r.errors || r.message)) || d).slice(0, 200) }; break; }
         const page = (r.result || []).map(o => { const id = Object.keys(o)[0]; return { zid: id, ...(o[id] && o[id][0]) }; });
-        if (i === 1) depDiag = { n: page.length, keys: page[0] ? Object.keys(page[0]) : [], filled: page[0] ? Object.keys(page[0]).filter(k => page[0][k] !== '' && page[0][k] != null) : [] };
+        if (i === 1) depDiag = { n: page.length, pairs: page.map(o => [o.zid, o.Zoho_ID, o.Department, o.Parent_Department, o['Parent_Department.ID']]) };
         for (const o of page) { const name = pick(o, 'Department', 'Department_Name'); if (!name) continue; const x = { name, parent: pick(o, 'Parent_Department', 'Parent_Department.Department'), parentId: pick(o, 'Parent_Department.ID', 'Parent_Department.id') }; deps.set(name, x); depById.set(o.zid, x); }
         if (page.length < 200) break;
       }
