@@ -566,7 +566,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   // employee forms); the server keeps the refresh token and reads the active employees every day and on "Sync now".
   const Z_PEOPLE = 'https://people.' + (process.env.ZOHO_DOMAIN || 'zoho.com');
   const goodAcc = a => (/^https:\/\/accounts\.zoho\.(com|eu|in|com\.au|jp|com\.cn|ca|sa|uk)$/.test(a) ? a : Z_ACCOUNTS);
-  let zSync = null; // the last sync: { at, total, added, updated, removed, photos, error }
+  let zSync = null, depDiag = null; // depDiag: the field names of Zoho's department form (no values), to see how the tree is kept // the last sync: { at, total, added, updated, removed, photos, error }
   app.post('/api/vote/zoho/connect', guard, (req, res) => {
     if (!zohoOn()) return res.status(400).json({ error: 'Add ZOHO_CLIENT_ID and ZOHO_CLIENT_SECRET in Render first' });
     const state = 'p' + crypto.randomBytes(12).toString('hex');
@@ -598,12 +598,13 @@ module.exports = function attach(app, io, ADMIN_CODE) {
     try {
       for (let i = 1; i < 2000; i += 200) {
         const d = await fetch(`${Z_PEOPLE}/people/api/forms/department/getRecords?sIndex=${i}&limit=200`, { headers: H, signal: AbortSignal.timeout(20000) }).then(r => r.json());
-        const r = d && d.response; if (!r || r.status !== 0) break;
+        const r = d && d.response; if (!r || r.status !== 0) { depDiag = { error: JSON.stringify((r && (r.errors || r.message)) || d).slice(0, 200) }; break; }
         const page = (r.result || []).map(o => { const id = Object.keys(o)[0]; return { zid: id, ...(o[id] && o[id][0]) }; });
+        if (i === 1) depDiag = { n: page.length, keys: page[0] ? Object.keys(page[0]) : [], filled: page[0] ? Object.keys(page[0]).filter(k => page[0][k] !== '' && page[0][k] != null) : [] };
         for (const o of page) { const name = pick(o, 'Department', 'Department_Name'); if (!name) continue; const x = { name, parent: pick(o, 'Parent_Department', 'Parent_Department.Department'), parentId: pick(o, 'Parent_Department.ID', 'Parent_Department.id') }; deps.set(name, x); depById.set(o.zid, x); }
         if (page.length < 200) break;
       }
-    } catch (e) { /* without the tree every team is shown on its own */ }
+    } catch (e) { depDiag = { error: e.message }; /* without the tree every team is shown on its own */ }
     const chain = name => { const out = []; let x = deps.get(name); while (x && out.length < 12 && !out.includes(x.name)) { out.unshift(x.name); x = deps.get(x.parent) || depById.get(x.parentId); } return out.length ? out : (name ? [name] : []); };
     const roots = new Set([...deps.keys()].map(n => chain(n)[0]));
     const topOf = name => { const c = chain(name); return roots.size === 1 && c.length > 1 ? c[1] : c[0] || ''; }; // one company node on top: use the level under it
@@ -692,6 +693,7 @@ module.exports = function attach(app, io, ADMIN_CODE) {
   });
   app.post('/api/vote/logout', (req, res) => { res.append('Set-Cookie', 'vs=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax'); res.json({ ok: true }); });
 
+  app.get('/api/vote/depdiag', (req, res) => res.json(depDiag)); // temporary: only field names of the department form
   app.get('/api/vote', (req, res) => {
     const c = voteCfg(), me = zohoOn() ? sessionPerson(req) : null;
     res.json({ ...c, auth: zohoOn() ? 'zoho' : 'name', me: me ? pubPerson(me) : null, people: c.active ? vote.people.map(pubPerson) : [] });
