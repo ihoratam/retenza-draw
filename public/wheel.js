@@ -204,11 +204,11 @@ async function spin() {
   const jitter = (Math.random() - .5) * seg * .7;
   const want = -((i + .5) * seg + jitter);
   const norm = a => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-  const from = rot, to = from + Math.PI * 2 * 7 + norm(want - from);
-  const DUR = 6500, t0 = performance.now();
+  const from = rot, to = from + Math.PI * 2 * 10 + norm(want - from);
+  const DUR = 11000, t0 = performance.now(); // a long spin that slows down gently
   await new Promise(done => {
     const step = now => {
-      const k = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - k, 4);
+      const k = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - k, 3.2);
       rot = from + (to - from) * e; drawWheel(prizes);
       if (k < 1) requestAnimationFrame(step); else done();
     };
