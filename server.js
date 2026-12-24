@@ -29,7 +29,7 @@ const quizReady = require('./quizServer')(app, io, ADMIN_CODE); // quizzes: buil
 const BOOT = Date.now(); // lets clients detect a restarted/updated server
 
 const pick = (arr, n) => [...arr].sort(() => Math.random() - 0.5).slice(0, n);
-const norm = s => s.toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+const norm = s => s.toLowerCase().replace(/ё/g, 'е').replace(/[’ʼ`]/g, "'").replace(/\s+/g, ' ').trim(); // м'яч = м’яч
 
 function publicState(r) {
   return {

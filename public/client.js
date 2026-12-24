@@ -114,8 +114,8 @@ function render() {
     const box = document.createElement('div'); box.style.marginTop = '12px';
     const opts = [5, 10, 15, 20, 25, 30].map(v => `<option value="${v}">${T('{n} pictures', { n: v })}</option>`).join('');
     box.innerHTML = `<div class="label" style="margin-bottom:6px">${T('Word language')}</div>` + (isAdmin()
-      ? `<select id="lang" class="input" style="width:100%"><option value="ru">Русский</option><option value="en">English</option></select>`
-      : `<div>${state.lang === 'ru' ? 'Русский' : 'English'}</div>`) +
+      ? `<select id="lang" class="input" style="width:100%"><option value="uk">Українська</option><option value="ru">Русский</option><option value="en">English</option></select>`
+      : `<div>${{ uk: 'Українська', ru: 'Русский', en: 'English' }[state.lang] || 'English'}</div>`) +
       `<div class="label" style="margin:12px 0 6px">${T('Game length')}</div>` + (isAdmin()
       ? `<select id="pics" class="input" style="width:100%">${opts}</select>`
       : `<div>${T('{n} pictures', { n: state.rounds })}</div>`);
